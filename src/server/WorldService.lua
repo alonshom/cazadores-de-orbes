@@ -342,9 +342,144 @@ local function volcano(i)
 	make("Fire", { Size = 10, Heat = 20, Parent = lava })
 end
 
+---------------------------------------------------------------------------
+-- AMBIENTACIÓN: casitas, arbustos para esconderse y un cofre secreto
+---------------------------------------------------------------------------
+local LOOK = {
+	Meadow = { Wall = Color3.fromRGB(205, 160, 110), WallMat = M.WoodPlanks, Roof = Color3.fromRGB(200, 70, 60), RoofMat = M.SmoothPlastic,
+		Bush = Color3.fromRGB(70, 150, 60), BushMat = M.Grass },
+	Desert = { Wall = Color3.fromRGB(225, 190, 130), WallMat = M.Sandstone, Roof = Color3.fromRGB(190, 120, 70), RoofMat = M.SmoothPlastic,
+		Bush = Color3.fromRGB(140, 150, 80), BushMat = M.Grass },
+	Ice = { Wall = Color3.fromRGB(150, 105, 70), WallMat = M.WoodPlanks, Roof = Color3.fromRGB(245, 250, 255), RoofMat = M.Snow,
+		Bush = Color3.fromRGB(220, 240, 250), BushMat = M.Snow },
+	Volcano = { Wall = Color3.fromRGB(70, 60, 60), WallMat = M.Basalt, Roof = Color3.fromRGB(150, 40, 30), RoofMat = M.Slate,
+		Bush = Color3.fromRGB(60, 45, 40), BushMat = M.Rock },
+	Cosmos = { Wall = Color3.fromRGB(70, 55, 120), WallMat = M.Slate, Roof = Color3.fromRGB(150, 90, 255), RoofMat = M.Neon,
+		Bush = Color3.fromRGB(160, 110, 255), BushMat = M.Glass },
+}
+
+local function wedge(props)
+	local w = Instance.new("WedgePart")
+	w.Anchored = true
+	w.CanQuery = false
+	for k, v in pairs(props) do
+		w[k] = v
+	end
+	w.Parent = Decor
+	return w
+end
+
+-- Casita con puerta abierta (puedes entrar a esconderte), ventanas, techo a dos aguas y chimenea
+local function house(pos, look)
+	local cf = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z)) -- la puerta mira al centro de la isla
+	local W, Dp, H, T = 12, 10, 8, 0.6
+	local function piece(size, offset, color, mat)
+		return deco({ Size = size, CFrame = cf * offset, Color = color, Material = mat })
+	end
+	local st = look.Style
+	piece(Vector3.new(W, 0.6, Dp), CFrame.new(0, 0.3, 0), Color3.fromRGB(120, 85, 55), M.WoodPlanks)
+	piece(Vector3.new(W, H, T), CFrame.new(0, H / 2, Dp / 2), st.Wall, st.WallMat) -- fondo
+	for _, side in ipairs({ -1, 1 }) do
+		piece(Vector3.new(T, H, Dp), CFrame.new(side * W / 2, H / 2, 0), st.Wall, st.WallMat)
+		piece(Vector3.new(0.2, 2.4, 3), CFrame.new(side * (W / 2 + 0.25), H * 0.55, 0), Color3.fromRGB(170, 220, 255), M.Glass).Transparency = 0.3
+		piece(Vector3.new((W - 4) / 2, H, T), CFrame.new(side * (W / 4 + 1), H / 2, -Dp / 2), st.Wall, st.WallMat) -- frente (con hueco de puerta)
+	end
+	piece(Vector3.new(4, 2, T), CFrame.new(0, H - 1, -Dp / 2), st.Wall, st.WallMat)
+	-- techo
+	for _, side in ipairs({ -1, 1 }) do
+		wedge({ Size = Vector3.new(W + 1.4, 3.5, Dp / 2 + 0.8), Color = st.Roof, Material = st.RoofMat,
+			CFrame = cf * CFrame.new(0, H + 1.75, side * (Dp / 4 + 0.4)) * CFrame.Angles(0, side == 1 and math.pi or 0, 0) })
+	end
+	piece(Vector3.new(1.4, 4, 1.4), CFrame.new(W / 4, H + 2.5, Dp / 4), Color3.fromRGB(120, 110, 105), M.Brick)
+	-- mesita adentro
+	piece(Vector3.new(2.5, 0.3, 2.5), CFrame.new(-2.5, 2.2, 2), Color3.fromRGB(140, 95, 60), M.Wood)
+	piece(Vector3.new(0.4, 1.9, 0.4), CFrame.new(-2.5, 1.2, 2), Color3.fromRGB(110, 75, 45), M.Wood)
+end
+
+-- Arbusto grande SIN colisión: te puedes meter adentro para esconderte
+local function hideBush(pos, st)
+	for k = 1, 3 do
+		local off = Vector3.new(math.cos(k * 2.1) * 2.2, 0, math.sin(k * 2.1) * 2.2)
+		deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6.5, 8.5), Position = pos + off + Vector3.new(0, 2.6, 0),
+			Color = st.Bush:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15)), Material = st.BushMat, CanCollide = false,
+			Transparency = st.BushMat == M.Glass and 0.35 or 0 })
+	end
+end
+
+-- Gruta secreta: rocas en U con techo y un cofre adentro (se reabre cada X minutos)
+local function secretGrotto(i, pos, look)
+	local cf = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z))
+	local rc = Color3.fromRGB(110, 105, 100)
+	local function rockAt(size, offset)
+		deco({ Size = size, CFrame = cf * offset * CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.2, 0.2)),
+			Color = rc, Material = M.Rock })
+	end
+	rockAt(Vector3.new(12, 9, 3.5), CFrame.new(0, 4, 4))
+	rockAt(Vector3.new(3.5, 8, 9), CFrame.new(-5, 4, 0.5))
+	rockAt(Vector3.new(3.5, 8, 9), CFrame.new(5, 4, 0.5))
+	rockAt(Vector3.new(13, 2.5, 10), CFrame.new(0, 8.6, 0.5))
+	rockAt(Vector3.new(4, 5, 3), CFrame.new(3.2, 2.5, -4.5)) -- tapa media entrada: hay que buscarla
+	-- cofre
+	local base = deco({ Size = Vector3.new(3, 1.8, 2), CFrame = cf * CFrame.new(0, 0.9, 2), Color = Color3.fromRGB(130, 80, 40), Material = M.WoodPlanks })
+	deco({ Size = Vector3.new(3.1, 0.9, 2.1), CFrame = cf * CFrame.new(0, 2.2, 2), Color = Color3.fromRGB(150, 95, 50), Material = M.WoodPlanks })
+	deco({ Size = Vector3.new(3.2, 0.25, 2.2), CFrame = cf * CFrame.new(0, 1.8, 2), Color = Color3.fromRGB(240, 190, 60), Material = M.Metal })
+	deco({ Size = Vector3.new(0.5, 0.6, 0.2), CFrame = cf * CFrame.new(0, 1.7, 0.95), Color = Color3.fromRGB(240, 190, 60), Material = M.Neon })
+	make("PointLight", { Color = Color3.fromRGB(255, 210, 120), Range = 9, Brightness = 1, Parent = base })
+	local prompt = make("ProximityPrompt", { ActionText = "Abrir cofre secreto", ObjectText = "🗝️ Cofre", HoldDuration = 1,
+		MaxActivationDistance = 8, RequiresLineOfSight = false, Parent = base })
+	prompt.Triggered:Connect(function(player)
+		local data = Deps.DataService.Get(player)
+		if not data or data.Zone < i then
+			return
+		end
+		local last = data.Chests[tostring(i)] or 0
+		local wait = Config.Chest.Cooldown - (os.time() - last)
+		if wait > 0 then
+			Deps.Notify(player, "🗝️ Este cofre está vacío. Vuelve en " .. Util.FormatTime(wait), "warn")
+			return
+		end
+		data.Chests[tostring(i)] = os.time()
+		local amount = math.floor(Config.Chest.Reward * Config.Zones[i].Mult * Config.Rebirth.Mult(data.Rebirths))
+		data.Coins += amount
+		data.TotalCoins += amount
+		Deps.Effect(player, "Reward", amount)
+		Deps.Stats.AddHistory(data, "🗝️ Encontraste el cofre secreto de " .. Config.Zones[i].Name .. ": +" .. Util.Format(amount) .. " 🪙")
+		Deps.Quests.Add(player, "Chest", 1)
+		Deps.MarkDirty(player)
+	end)
+end
+
+local function ambience(i)
+	local theme = Config.Zones[i].Theme
+	local st = LOOK[theme]
+	local c = zoneCenter(i)
+	for _ = 1, 2 do
+		local p = randomSpot(i, 45, R - 25, 12)
+		if p then
+			house(p, { Style = st, X = c.X, Z = c.Z })
+		end
+	end
+	for _ = 1, 4 do
+		local p = randomSpot(i, 35, R - 12, 7)
+		if p then
+			hideBush(p, st)
+		end
+	end
+	local p = randomSpot(i, R - 30, R - 18, 12)
+	if p then
+		-- la entrada mira hacia AFUERA de la isla: hay que rodearla para encontrarla
+		local away = p + (p - c) * Vector3.new(1, 0, 1)
+		secretGrotto(i, p, away)
+	end
+end
+
 local function decorate(i)
 	local theme = Config.Zones[i].Theme
 	local c = zoneCenter(i)
+	if theme == "Volcano" then
+		reserve(c + Vector3.new(-40, 0, -48), 30) -- el volcán va aquí
+	end
+	ambience(i)
 	if theme == "Meadow" then
 		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
 		for _ = 1, math.floor(8 * D) do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
@@ -464,9 +599,10 @@ function World.Build()
 				reserve(pos, 10)
 				k += 1
 				block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 10, 10), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-					Color = Color3.fromRGB(70, 70, 95), Material = M.Marble, Parent = eggs })
+					Color = Color3.fromRGB(70, 70, 95), Material = M.Marble, CastShadow = false, Parent = eggs })
+				-- (sin sombra: la sombra del huevo parpadeaba al moverse la cámara)
 				local eggPart = block({ Name = egg.Id, Size = Vector3.new(5, 7, 5), Position = pos + Vector3.new(0, 6, 0),
-					Color = egg.Color, Material = M.SmoothPlastic, Parent = eggs })
+					Color = egg.Color, Material = M.SmoothPlastic, CastShadow = false, Parent = eggs })
 				make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = eggPart })
 				make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = eggPart })
 				make("Sparkles", { SparkleColor = egg.Color, Parent = eggPart })
@@ -659,6 +795,7 @@ function World.Sell(player)
 	data.Coins += amount
 	data.TotalCoins += amount
 	Deps.Effect(player, "Sell", amount)
+	Deps.Quests.Add(player, "Sell", 1)
 	Deps.MarkDirty(player)
 end
 
@@ -726,6 +863,16 @@ local function collectFor(player)
 		end
 	end
 	if #fx > 0 then
+		Deps.Quests.Add(player, "Orbs", #fx)
+		local special = 0
+		for _, f in ipairs(fx) do
+			if f[4] then
+				special += 1
+			end
+		end
+		if special > 0 then
+			Deps.Quests.Add(player, "Golden", special)
+		end
 		Deps.Effect(player, "Collect", fx)
 		Deps.MarkDirty(player)
 	end

@@ -212,6 +212,29 @@ local function buildTool(def)
 		end
 	end
 
+	-- estela del golpe (se enciende solo al atacar)
+	local tipPos = ({ Stick = Vector3.new(0, 3, 0), Sword = Vector3.new(0, 4.6, 0), Katana = Vector3.new(0, 4.7, -0.4),
+		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8) })[def.Style] or Vector3.new(0, 3, 0)
+	local a0 = Instance.new("Attachment")
+	a0.Name = "TrailBase"
+	a0.Position = Vector3.new(0, 1.2, 0)
+	a0.Parent = handle
+	local a1 = Instance.new("Attachment")
+	a1.Name = "TrailTip"
+	a1.Position = tipPos
+	a1.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Name = "SwingTrail"
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.18
+	trail.MinLength = 0.05
+	trail.Color = ColorSequence.new(def.Neon and def.Color or Color3.new(1, 1, 1))
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	trail.LightEmission = def.Neon and 1 or 0.4
+	trail.Enabled = false
+	trail.Parent = handle
+
 	if def.Neon then
 		local light = Instance.new("PointLight")
 		light.Color = def.Color
@@ -226,12 +249,38 @@ end
 ---------------------------------------------------------------------------
 -- Ataque
 ---------------------------------------------------------------------------
-local function swingVisual(tool)
+-- Animación del golpe: animación de brazo de Roblox ("Slash") + giro del arma
+-- en varios pasos (preparación → golpe → regreso) + estela.
+local SWINGS = {
+	Light = { 20, -35, -95, -115, -80, -40, -12, 0 },
+	Heavy = { 35, 45, 30, -40, -120, -135, -120, -80, -40, -10, 0 },
+}
+local function swingVisual(tool, def)
 	local base = tool:GetAttribute("BaseGrip") or tool.Grip
-	tool.Grip = base * CFrame.Angles(math.rad(-80), 0, 0)
-	task.delay(0.15, function()
-		if tool.Parent then
-			tool.Grip = base
+	local anim = Instance.new("StringValue")
+	anim.Name = "toolanim"
+	anim.Value = "Slash"
+	anim.Parent = tool
+	task.delay(1, function()
+		anim:Destroy()
+	end)
+	local handle = tool:FindFirstChild("Handle")
+	local trail = handle and handle:FindFirstChild("SwingTrail")
+	if trail then
+		trail.Enabled = true
+	end
+	local seq = (def.Style == "Hammer" or def.Style == "Scythe") and SWINGS.Heavy or SWINGS.Light
+	task.spawn(function()
+		for _, angle in ipairs(seq) do
+			if not tool.Parent then
+				break
+			end
+			tool.Grip = base * CFrame.Angles(math.rad(angle), 0, 0)
+			task.wait(0.025)
+		end
+		tool.Grip = base
+		if trail then
+			trail.Enabled = false
 		end
 	end)
 end
@@ -250,7 +299,7 @@ local function attack(player, tool, def)
 		return
 	end
 
-	swingVisual(tool)
+	swingVisual(tool, def)
 	playSound(tool:FindFirstChild("Handle"), "Swing", 0.9 + math.random() * 0.25)
 
 	if Config.IsSafe(root.Position) then
@@ -267,7 +316,8 @@ local function attack(player, tool, def)
 		local oc = other ~= player and other.Character
 		local oRoot = oc and oc:FindFirstChild("HumanoidRootPart")
 		local oHum = oc and oc:FindFirstChildOfClass("Humanoid")
-		if oRoot and oHum and oHum.Health > 0 and not Config.IsSafe(oRoot.Position) then
+		if oRoot and oHum and oHum.Health > 0 and not Config.IsSafe(oRoot.Position)
+			and not Deps.Teams.SameTeam(player, other) then -- sin daño entre compañeros
 			local offset = oRoot.Position - root.Position
 			local dist = offset.Magnitude
 			-- margen extra por la latencia de red
@@ -278,6 +328,11 @@ local function attack(player, tool, def)
 				end
 			end
 		end
+	end
+	-- ¿le pegó al jefe de isla?
+	Deps.Boss.TryHit(player, root.Position, def.Range, def.BossDamage or def.Damage)
+	if def.Style == "Hammer" then
+		Deps.EffectAll("Slam", root.Position + root.CFrame.LookVector * 4 - Vector3.new(0, 2.5, 0), def.Color, 6)
 	end
 	if #targets == 0 then
 		return
@@ -290,6 +345,18 @@ local function attack(player, tool, def)
 	end
 
 	for _, t in ipairs(targets) do
+		if def.PushOnly then
+			-- el palo NO hace daño: solo empuja (sirve para alejar o tirar al agua)
+			if not t.root.Parent:FindFirstChildOfClass("ForceField") then
+				local dir = (t.root.Position - root.Position) * Vector3.new(1, 0, 1)
+				dir = dir.Magnitude > 0 and dir.Unit or root.CFrame.LookVector
+				lastCombat[player] = now
+				Deps.Effect(player, "Hit", t.root.Position, 0)
+				Deps.Effect(t.player, "Knockback", dir * def.Knockback + Vector3.new(0, 28, 0))
+				playSound(t.root, "Hit", 1.3)
+			end
+			continue
+		end
 		local before = t.hum.Health
 		t.hum:TakeDamage(def.Damage) -- respeta el ForceField (escudo)
 		local dealt = before - t.hum.Health
@@ -339,6 +406,7 @@ local function onDied(victim, position)
 		local kData = Deps.DataService.Get(killer)
 		if kData then
 			kData.Kills += 1
+			Deps.Quests.Add(killer, "Kill", 1)
 			-- RECOMPENSA: cazar a alguien con racha paga monedas extra
 			if victimStreak >= Config.PvP.BountyStreak then
 				local zone = data and Config.Zones[data.Zone] or Config.Zones[1]
@@ -419,7 +487,8 @@ function Combat.UpdateTag(player)
 	local streak = streaks[player] or 0
 	gui.NameLabel.Text = player.DisplayName
 	gui.NameLabel.TextColor3 = title.Color
-	gui.InfoLabel.Text = "⭐ " .. title.Name .. "  •  ⚔️ " .. data.Kills
+	local teamName = Deps.Teams.TeamName(player)
+	gui.InfoLabel.Text = "⭐ " .. title.Name .. "  •  ⚔️ " .. data.Kills .. (teamName and ("  •  🤝 " .. teamName) or "")
 	gui.InfoLabel.TextColor3 = title.Color
 	if streak >= Config.PvP.BountyStreak then
 		local zone = Config.Zones[data.Zone] or Config.Zones[1]

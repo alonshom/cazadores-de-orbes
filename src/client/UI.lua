@@ -160,7 +160,7 @@ local function buildHud()
 
 	-- botones del menú: cuadrícula de 3 columnas justo bajo las estadísticas
 	-- (compacta: cabe completa en celulares y no tapa el joystick)
-	local side = new("Frame", { Size = UDim2.fromOffset(222, 222), Position = UDim2.fromOffset(12, 196),
+	local side = new("Frame", { Size = UDim2.fromOffset(222, 222), Position = UDim2.fromOffset(12, 196), -- 3x3 botones
 		BackgroundTransparency = 1, Parent = gui },
 		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -171,6 +171,8 @@ local function buildHud()
 		{ "Rebirth", "🔁", "Renacer", Color3.fromRGB(200, 100, 255) },
 		{ "Gifts", "🎁", "Regalos", Color3.fromRGB(255, 80, 120) },
 		{ "Index", "📖", "Índice", Color3.fromRGB(60, 190, 200) },
+		{ "Quests", "📋", "Misiones", Color3.fromRGB(240, 170, 40) },
+		{ "Team", "🤝", "Equipo", Color3.fromRGB(80, 200, 160) },
 		{ "Passes", "💎", "Pases", Color3.fromRGB(70, 170, 255) },
 	}
 	for i, d in ipairs(defs) do
@@ -179,10 +181,14 @@ local function buildHud()
 		end)
 		text({ Size = UDim2.new(1, 0, 0.62, 0), Text = d[2], Parent = b })
 		text({ Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.68), Text = d[3], Parent = b })
-		if d[1] == "Gifts" then
-			hud.giftBadge = new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -16, 0, -10),
-				BackgroundColor3 = Color3.fromRGB(255, 50, 50), Visible = false, Parent = b }, { corner(14), stroke(2) })
-			hud.giftBadgeText = text({ Size = UDim2.fromScale(1, 1), Text = "!", Parent = hud.giftBadge })
+		if d[1] == "Gifts" or d[1] == "Quests" or d[1] == "Team" then
+			local badge = new("Frame", { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -16, 0, -8),
+				BackgroundColor3 = Color3.fromRGB(255, 50, 50), Visible = false, Parent = b }, { corner(13), stroke(2) })
+			hud.badges = hud.badges or {}
+			hud.badges[d[1]] = { frame = badge, label = text({ Size = UDim2.fromScale(1, 1), Text = "!", Parent = badge }) }
+			if d[1] == "Gifts" then
+				hud.giftBadge, hud.giftBadgeText = badge, hud.badges.Gifts.label
+			end
 		end
 	end
 
@@ -341,7 +347,8 @@ Panels.Weapons = {
 			text({ Size = UDim2.fromOffset(58, 58), Position = UDim2.fromOffset(8, 8), Text = w.Icon, Parent = r })
 			text({ Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(74, 6), Text = w.Name,
 				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = w.Color, Parent = r })
-			local stats = "💥 " .. w.Damage .. "  ⏱️ " .. w.Cooldown .. "s  📏 " .. w.Range .. (w.AoE and "  🌀 En área" or "")
+			local stats = (w.PushOnly and "💨 Solo empuja (sin daño)" or ("💥 " .. w.Damage)) .. "  ⏱️ " .. w.Cooldown .. "s  📏 " .. w.Range
+				.. (w.AoE and "  🌀 En área" or "")
 			text({ Size = UDim2.new(1, -260, 0, 24), Position = UDim2.fromOffset(74, 40), Text = stats,
 				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Parent = r })
 			local label, color
@@ -366,6 +373,43 @@ Panels.Weapons = {
 ---------------------------------------------------------------------------
 local deleteMode = false
 local guideMode = false
+local fuseMode = false
+
+local function renderFuse(s)
+	local counts = {}
+	for _, pet in ipairs(s.Pets) do
+		if not pet.G then
+			counts[pet.I] = (counts[pet.I] or 0) + 1
+		end
+	end
+	local ids = {}
+	for id in pairs(counts) do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		return Config.Pets[a].Boost > Config.Pets[b].Boost
+	end)
+	text({ Size = UDim2.new(1, -10, 0, 44), LayoutOrder = 1, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 225, 120), Parent = panelContent,
+		Text = "✨ Junta " .. Config.FuseCount .. " mascotas IGUALES y fusiónalas en una DORADA con x" .. Config.GoldenMult .. " de bonus" })
+	if #ids == 0 then
+		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 2, Text = "Aún no tienes mascotas para fusionar 🥚", Parent = panelContent })
+	end
+	for i, id in ipairs(ids) do
+		local def = Config.Pets[id]
+		local rarity = Config.Rarities[def.Rarity]
+		local n = counts[id]
+		local r = row(i + 1, 58)
+		text({ Size = UDim2.new(1, -200, 0.5, 0), Position = UDim2.new(0, 10, 0.05, 0), Text = def.Icon .. " " .. def.Name .. "  (" .. rarity.Name .. ")",
+			TextColor3 = rarity.Color, TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+		text({ Size = UDim2.new(1, -200, 0.4, 0), Position = UDim2.new(0, 10, 0.55, 0),
+			Text = "Tienes " .. n .. "/" .. Config.FuseCount .. "  •  +" .. Util.Format(def.Boost * 100) .. "% → ✨ +" .. Util.Format(Config.PetValue(id, true) * 100) .. "%",
+			TextColor3 = Color3.fromRGB(200, 210, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+		button({ Size = UDim2.fromOffset(170, 44), Position = UDim2.new(1, -180, 0, 7), Color = n >= Config.FuseCount and GOLD or GRAY,
+			Text = "✨ Fusionar", Parent = r }, function()
+			action("Fuse", id)
+		end)
+	end
+end
 
 -- Texto del bonus extra por rareza (imán / velocidad)
 local function perkText(rarityKey)
@@ -399,6 +443,8 @@ local function renderPetGuide(s)
 	line("Ej.: +10% + 30% + 70% = +110%  →  recoges x2.1 orbes.", 28, Color3.fromRGB(150, 255, 170))
 	line("🐾 Puedes equipar " .. s.MaxEquipped .. " a la vez (VIP: +2). Usa ⭐ Equipar mejores.", 28)
 	line("🌟 Las de rareza Rara o mejor dan además IMÁN 🧲 (recoges de más lejos) y VELOCIDAD 👟.", 46)
+	line("✨ Fusiona " .. Config.FuseCount .. " iguales → 1 DORADA con x" .. Config.GoldenMult .. " de bonus.", 28, Color3.fromRGB(255, 220, 90))
+	line("🐉 Los DRAGONES son las mascotas más raras de cada huevo.", 28, Color3.fromRGB(150, 255, 170))
 
 	head("💎 Bonus extra por rareza")
 	for _, key in ipairs({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }) do
@@ -426,30 +472,43 @@ Panels.Pets = {
 	title = "🐾 Mascotas",
 	sig = function(s)
 		return #s.Pets .. ":" .. table.concat(s.Equipped, ",") .. ":" .. s.MaxEquipped .. tostring(deleteMode) .. tostring(guideMode)
+			.. tostring(fuseMode) .. ":" .. (s.Pets[#s.Pets] and s.Pets[#s.Pets].U or 0)
 			.. ":" .. tostring(s.ExtraSlots)
 	end,
 	render = function(s)
 		panelTitle.Text = "🐾 Mascotas  " .. #s.Equipped .. "/" .. s.MaxEquipped .. " equipadas  •  " .. #s.Pets .. "/" .. s.MaxPets
 		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 48), BackgroundTransparency = 1, LayoutOrder = 0, Parent = panelContent })
-		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.76, 0), Color = guideMode and GOLD or BLUE,
+		button({ Size = UDim2.new(0.19, -4, 1, 0), Position = UDim2.fromScale(0.81, 0), Color = guideMode and GOLD or BLUE,
 			Text = guideMode and "↩️ Volver" or "📖 Guía", Parent = bar }, function()
 			guideMode = not guideMode
+			fuseMode = false
 			UI.Refresh(true)
 		end)
+		button({ Size = UDim2.new(0.19, -4, 1, 0), Position = UDim2.fromScale(0.61, 0), Color = fuseMode and GOLD or Color3.fromRGB(200, 150, 30),
+			Text = fuseMode and "↩️ Volver" or "✨ Fusionar", Parent = bar }, function()
+			fuseMode = not fuseMode
+			guideMode = false
+			UI.Refresh(true)
+		end)
+		if fuseMode then
+			new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
+			renderFuse(s)
+			return
+		end
 		if guideMode then
 			new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
 			renderPetGuide(s)
 			return
 		end
-		button({ Size = UDim2.new(0.24, -4, 1, 0), Color = GREEN, Text = "⭐ Equipar mejores", Parent = bar }, function()
+		button({ Size = UDim2.new(0.19, -4, 1, 0), Color = GREEN, Text = "⭐ Equipar mejores", Parent = bar }, function()
 			action("EquipBest")
 		end)
-		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.25, 0), Color = deleteMode and Color3.fromRGB(230, 70, 70) or GRAY,
+		button({ Size = UDim2.new(0.19, -4, 1, 0), Position = UDim2.fromScale(0.2, 0), Color = deleteMode and Color3.fromRGB(230, 70, 70) or GRAY,
 			Text = deleteMode and "🗑️ Borrando… (toca)" or "🗑️ Modo borrar", Parent = bar }, function()
 			deleteMode = not deleteMode
 			UI.Refresh(true)
 		end)
-		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.5, 0), Color = Color3.fromRGB(200, 90, 60),
+		button({ Size = UDim2.new(0.19, -4, 1, 0), Position = UDim2.fromScale(0.4, 0), Color = Color3.fromRGB(200, 90, 60),
 			Text = "🧹 Borrar débiles", Parent = bar }, function()
 			local res = action("DeleteWeak")
 			if res and res.ok then
@@ -505,7 +564,7 @@ Panels.Pets = {
 			if ea ~= eb then
 				return ea
 			end
-			return Config.Pets[a.I].Boost > Config.Pets[b.I].Boost
+			return Config.PetValue(a.I, a.G) > Config.PetValue(b.I, b.G)
 		end)
 		if #sorted == 0 then
 			text({ Size = UDim2.new(1, -10, 0, 40), Text = "Aún no tienes mascotas: ¡abre un huevo! 🥚", LayoutOrder = 4, Parent = panelContent })
@@ -526,14 +585,18 @@ Panels.Pets = {
 				end
 			end)
 			local border = card:FindFirstChildOfClass("UIStroke")
-			border.Color = equipped and Color3.fromRGB(80, 255, 120) or rarity.Color
+			border.Color = equipped and Color3.fromRGB(80, 255, 120) or (pet.G and Color3.fromRGB(255, 210, 60) or rarity.Color)
+			if pet.G then
+				card.BackgroundColor3 = Color3.fromRGB(95, 80, 35)
+			end
 			border.Thickness = equipped and 4 or 2
 			border.Transparency = 0
 			text({ Size = UDim2.new(1, 0, 0.5, 0), Text = def.Icon, Parent = card })
-			text({ Size = UDim2.new(1, 0, 0.18, 0), Position = UDim2.fromScale(0, 0.5), Text = def.Name, Parent = card })
+			text({ Size = UDim2.new(1, 0, 0.18, 0), Position = UDim2.fromScale(0, 0.5), Text = (pet.G and "✨" or "") .. def.Name,
+				TextColor3 = pet.G and Color3.fromRGB(255, 220, 90) or nil, Parent = card })
 			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.68), Text = rarity.Name, TextColor3 = rarity.Color, Parent = card })
 			local perk = perkText(def.Rarity)
-			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "+" .. Util.Format(def.Boost * 100) .. "%"
+			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "+" .. Util.Format(Config.PetValue(pet.I, pet.G) * 100) .. "%"
 				.. (perk ~= "" and (" " .. perk) or ""),
 				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = card })
 			if equipped then
@@ -574,7 +637,7 @@ Panels.Egg = {
 				TextColor3 = rarity.Color, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
 		end
 		text({ Size = UDim2.new(1, -10, 0, 24), LayoutOrder = 20, TextColor3 = Color3.fromRGB(180, 190, 255),
-			Text = "🎯 Garantía: lo más raro de este huevo en " .. math.max(0, Config.PityThreshold - s.Pity) .. " aperturas", Parent = panelContent })
+			Text = "🎯 Garantía: una de las 2 mejores (hasta Legendaria) en " .. math.max(0, Config.PityThreshold - s.Pity) .. " aperturas", Parent = panelContent })
 
 		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 56), BackgroundTransparency = 1, LayoutOrder = 30, Parent = panelContent })
 		button({ Size = UDim2.new(0.32, -4, 1, 0), Color = s.Coins >= egg.Price and GREEN or GRAY,
@@ -792,6 +855,131 @@ Panels.Index = {
 	end,
 }
 
+---------------------------------------------------------------------------
+-- Panel: Misiones diarias
+---------------------------------------------------------------------------
+Panels.Quests = {
+	title = "📋 Misiones diarias",
+	sig = function(s)
+		local parts = {}
+		for _, q in ipairs(s.Quests and s.Quests.List or {}) do
+			table.insert(parts, q.P .. "/" .. q.Goal .. tostring(q.Claimed))
+		end
+		return table.concat(parts, "|") .. tostring(s.Quests and s.Quests.Bonus)
+	end,
+	render = function(s)
+		listLayout(8)
+		local qs = s.Quests
+		if not qs then
+			return
+		end
+		local timer = text({ Size = UDim2.new(1, -10, 0, 28), LayoutOrder = 0, TextColor3 = Color3.fromRGB(200, 210, 230), Text = "", Parent = panelContent })
+		table.insert(liveLabels, function()
+			local left = math.max(0, qs.ResetIn - (os.clock() - Client.StateTime))
+			timer.Text = "🔄 Nuevas misiones en " .. Util.FormatTime(left)
+		end)
+		for i, q in ipairs(qs.List) do
+			local r = row(i, 78)
+			local done = q.P >= q.Goal
+			text({ Size = UDim2.new(1, -200, 0, 30), Position = UDim2.fromOffset(12, 6), Text = q.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			local back = new("Frame", { Size = UDim2.new(1, -210, 0, 16), Position = UDim2.fromOffset(12, 42), BackgroundColor3 = Color3.fromRGB(25, 25, 40), Parent = r }, { corner(8) })
+			new("Frame", { Size = UDim2.fromScale(math.clamp(q.P / q.Goal, 0, 1), 1), BackgroundColor3 = done and GREEN or BLUE, Parent = back }, { corner(8) })
+			text({ Size = UDim2.new(1, -210, 0, 16), Position = UDim2.fromOffset(12, 58), Text = Util.Format(q.P) .. " / " .. Util.Format(q.Goal)
+				.. "   •   🪙 " .. Util.Format(q.Reward), TextColor3 = Color3.fromRGB(200, 210, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			local label, color = "🔒 En progreso", GRAY
+			if q.Claimed then
+				label, color = "✅ Reclamada", GRAY
+			elseif done then
+				label, color = "🎁 Reclamar", GOLD
+			end
+			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 14), Color = color, Text = label, Parent = r }, function()
+				if done and not q.Claimed then
+					action("ClaimQuest", i)
+				end
+			end)
+		end
+		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 10, TextWrapped = true, Parent = panelContent,
+			TextColor3 = qs.Bonus and Color3.fromRGB(150, 255, 170) or Color3.fromRGB(255, 225, 120),
+			Text = qs.Bonus and "🏆 ¡Completaste todas las misiones de hoy!" or "🏆 Completa las 3 para ganar un premio extra + ⚡ Boost x2" })
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Equipo
+---------------------------------------------------------------------------
+Panels.Team = {
+	title = "🤝 Equipo",
+	sig = function(s)
+		local t = s.Team or { Members = {}, Invites = {} }
+		local parts = { #Players:GetPlayers() }
+		for _, m in ipairs(t.Members) do
+			table.insert(parts, m.UserId)
+		end
+		table.insert(parts, "i")
+		for _, inv in ipairs(t.Invites) do
+			table.insert(parts, inv.UserId)
+		end
+		return table.concat(parts, ",")
+	end,
+	render = function(s)
+		listLayout(6)
+		local t = s.Team or { Members = {}, Invites = {} }
+		local order = 0
+		local function nextOrder()
+			order += 1
+			return order
+		end
+		text({ Size = UDim2.new(1, -10, 0, 44), LayoutOrder = nextOrder(), TextWrapped = true, TextColor3 = Color3.fromRGB(200, 230, 255), Parent = panelContent,
+			Text = "Equipos de hasta " .. Config.Team.MaxSize .. ": no se pueden dañar entre ustedes y cada compañero da +"
+				.. math.floor(Config.Team.BonusPerMate * 100) .. "% de orbes a todos." })
+		local mates = {}
+		if #t.Members > 0 then
+			section(nextOrder(), "👥 Tu equipo")
+			for _, m in ipairs(t.Members) do
+				mates[m.UserId] = true
+				local r = row(nextOrder(), 48)
+				text({ Size = UDim2.new(1, -20, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), TextXAlignment = Enum.TextXAlignment.Left,
+					Text = (m.Leader and "👑 " or "🙂 ") .. m.Name .. (m.UserId == player.UserId and "  (tú)" or ""), Parent = r })
+			end
+			local r = row(nextOrder(), 54, Color3.fromRGB(70, 40, 45))
+			button({ Size = UDim2.new(1, -20, 0, 42), Position = UDim2.fromOffset(10, 6), Color = Color3.fromRGB(220, 70, 70), Text = "🚪 Salir del equipo",
+				Parent = r }, function()
+				action("TeamLeave")
+			end)
+		end
+		if #t.Invites > 0 then
+			section(nextOrder(), "📨 Invitaciones")
+			for _, inv in ipairs(t.Invites) do
+				local r = row(nextOrder(), 54)
+				text({ Size = UDim2.new(1, -200, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), TextXAlignment = Enum.TextXAlignment.Left,
+					Text = "🤝 " .. inv.Name .. " te invita", Parent = r })
+				button({ Size = UDim2.fromOffset(170, 42), Position = UDim2.new(1, -180, 0, 6), Color = GREEN, Text = "✅ Aceptar", Parent = r }, function()
+					action("TeamAccept", inv.UserId)
+				end)
+			end
+		end
+		section(nextOrder(), "🌍 Jugadores en este servidor")
+		local any = false
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and not mates[other.UserId] then
+				any = true
+				local r = row(nextOrder(), 54)
+				text({ Size = UDim2.new(1, -200, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), TextXAlignment = Enum.TextXAlignment.Left,
+					Text = other.DisplayName .. (other:GetAttribute("TeamName") and ("  (🤝 " .. other:GetAttribute("TeamName") .. ")") or ""), Parent = r })
+				button({ Size = UDim2.fromOffset(170, 42), Position = UDim2.new(1, -180, 0, 6), Color = BLUE, Text = "📨 Invitar", Parent = r }, function()
+					local res = action("TeamInvite", other.UserId)
+					if res and res.ok and res.msg then
+						Effects.Toast(res.msg, "info")
+					end
+				end)
+			end
+		end
+		if not any then
+			text({ Size = UDim2.new(1, -10, 0, 36), LayoutOrder = nextOrder(), Text = "No hay más jugadores para invitar ahora", Parent = panelContent })
+		end
+	end,
+}
+
 Panels.Passes = {
 	title = "💎 Pases (¡para siempre!)",
 	sig = function(s)
@@ -1002,6 +1190,17 @@ function UI.Init(client, effects)
 			local ready = giftsReady(s)
 			hud.giftBadge.Visible = ready > 0
 			hud.giftBadgeText.Text = tostring(ready)
+			local questsReady = 0
+			for _, q in ipairs(s.Quests and s.Quests.List or {}) do
+				if q.P >= q.Goal and not q.Claimed then
+					questsReady += 1
+				end
+			end
+			hud.badges.Quests.frame.Visible = questsReady > 0
+			hud.badges.Quests.label.Text = tostring(questsReady)
+			local invites = s.Team and #s.Team.Invites or 0
+			hud.badges.Team.frame.Visible = invites > 0
+			hud.badges.Team.label.Text = tostring(invites)
 			for _, fn in ipairs(liveLabels) do
 				fn()
 			end

@@ -25,6 +25,9 @@ local LOOKS = {
 	Fox = { "PointyEars" },
 	Owl = { "PointyEars", "Beak", "SmallWings" },
 	Unicorn = { "Horn", "PointyEars" },
+	BabyDragon = { "Snout", "Horns", "SmallWings", "Spikes" },
+	GoldDragon = { "Snout", "Horns", "Wings", "Spikes", "Crown" },
+	StarDragon = { "Snout", "Horns", "Wings", "Halo", "Flame" },
 
 	Beetle = { "Antennae" },
 	Camel = { "RoundEars", "Tuft" },
@@ -35,12 +38,12 @@ local LOOKS = {
 	Penguin = { "Beak", "SmallWings" },
 	Walrus = { "Tusks", "RoundEars" },
 	Yeti = { "RoundEars", "Horns" },
-	IceDragon = { "Horns", "Wings" },
+	IceDragon = { "Snout", "Horns", "Wings" },
 	Crystal = { "Spikes" },
 
 	Salamander = { "RoundEars", "Spikes" },
 	Golem = { "Spikes" },
-	MagmaDragon = { "Horns", "Wings", "Flame" },
+	MagmaDragon = { "Snout", "Horns", "Wings", "Flame" },
 	Titan = { "Horns", "Flame", "Crown" },
 
 	Comet = { "Flame", "Ring" },
@@ -65,14 +68,14 @@ end
 
 -- Construye el modelo. Todas las piezas van soldadas a "root" (anclado):
 -- mover root mueve toda la mascota. Las alas usan Weld para poder aletear.
-local function makePet(petId)
+local function makePet(petId, golden)
 	local def = Config.Pets[petId]
 	if not def then
 		return nil
 	end
 	local rarity = Config.Rarities[def.Rarity]
-	local s = 0.9 + rarity.Order * 0.12 -- las raras son un poco más grandes
-	local color = def.Color
+	local s = (0.9 + rarity.Order * 0.12) * (golden and 1.15 or 1) -- las raras (y doradas) son más grandes
+	local color = golden and def.Color:Lerp(Color3.fromRGB(255, 200, 40), 0.65) or def.Color
 	local dark = (color.R + color.G + color.B) / 3 < 0.25
 
 	local model = Instance.new("Model")
@@ -225,6 +228,13 @@ local function makePet(petId)
 			fire.Color = color
 			fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
 			fire.Parent = att
+		elseif feature == "Snout" then
+			-- hocico de dragón con orificios nasales (los ojos quedan arriba)
+			piece({ Size = Vector3.new(0.75, 0.5, 0.6) * s, Ellipsoid = true, Color = lighten(color, 0.2),
+				Offset = CFrame.new(0, -0.3 * s, -0.85 * s) })
+			for _, side in ipairs({ -1, 1 }) do
+				ball(0.09 * s, CFrame.new(side * 0.13 * s, -0.22 * s, -1.13 * s), Color3.fromRGB(40, 20, 20))
+			end
 		elseif feature == "Wings" or feature == "SmallWings" then
 			local big = feature == "Wings"
 			for _, side in ipairs({ -1, 1 }) do
@@ -261,10 +271,18 @@ local function makePet(petId)
 		light.Brightness = 1.2
 		light.Parent = root
 	end
-	if rarity.Order >= 4 then
+	if golden then
+		ball(2.4 * s, CFrame.new(), Color3.fromRGB(255, 215, 60), M.ForceField, 0)
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 210, 80)
+		glow.Range = 10
+		glow.Brightness = 2
+		glow.Parent = root
+	end
+	if rarity.Order >= 4 or golden then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparkle.Color = ColorSequence.new(rarity.Color)
+		sparkle.Color = ColorSequence.new(golden and Color3.fromRGB(255, 220, 80) or rarity.Color)
 		sparkle.Size = NumberSequence.new(0.25 * s, 0)
 		sparkle.Lifetime = NumberRange.new(0.6, 1)
 		sparkle.Rate = 3 + rarity.Order * 2
@@ -283,8 +301,10 @@ local function rebuild(player)
 	local rec = { pets = {} }
 	records[player] = rec
 	local ids = player:GetAttribute("Pets") or ""
-	for id in string.gmatch(ids, "[^,]+") do
-		local pet = makePet(id)
+	for entry in string.gmatch(ids, "[^,]+") do
+		local golden = string.sub(entry, -1) == "*"
+		local id = golden and string.sub(entry, 1, -2) or entry
+		local pet = makePet(id, golden)
 		if pet then
 			table.insert(rec.pets, pet)
 		end

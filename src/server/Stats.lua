@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Stats = {}
 Stats.FriendBoost = {} -- [player] = 0..0.5
+Stats.TeamBoost = {} -- [player] = 0..0.15 (compañeros de equipo)
 Stats.Session = {} -- [player] = { Start = os.time(), Claimed = {} }
 
 local Monetization, Deps
@@ -94,7 +95,7 @@ function Stats.PetBoost(data)
 	for _, uid in ipairs(data.Equipped) do
 		local pet = Stats.FindPet(data, uid)
 		if pet and Config.Pets[pet.I] then
-			boost += Config.Pets[pet.I].Boost
+			boost += Config.PetValue(pet.I, pet.G)
 		end
 	end
 	return boost
@@ -121,6 +122,7 @@ function Stats.Multiplier(player, data)
 		m *= 2
 	end
 	m *= 1 + (Stats.FriendBoost[player] or 0)
+	m *= 1 + (Stats.TeamBoost[player] or 0)
 	return m
 end
 
@@ -151,7 +153,7 @@ function Stats.UpdatePetAttribute(player, data)
 	for _, uid in ipairs(data.Equipped) do
 		local pet = Stats.FindPet(data, uid)
 		if pet then
-			table.insert(ids, pet.I)
+			table.insert(ids, pet.I .. (pet.G and "*" or "")) -- "*" = dorada
 		end
 	end
 	player:SetAttribute("Pets", table.concat(ids, ","))
@@ -193,6 +195,8 @@ function Stats.Snapshot(player, data)
 		end)(),
 		ExtraSlots = data.ExtraSlots,
 		ServerTime = os.time(),
+		Quests = Deps.Quests.Snapshot(player, data),
+		Team = Deps.Teams.Snapshot(player),
 		PetMagnet = Stats.PetPerk(data, "Magnet"),
 		PetSpeed = Stats.PetPerk(data, "Speed"),
 		BoostLeft = Stats.BoostLeft(data),

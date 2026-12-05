@@ -129,8 +129,8 @@ Config.PvP = {
 
 -- Las armas se compran con MONEDAS del juego (sin pagar Robux = justo)
 Config.Weapons = {
-	{ Id = "Stick", Name = "Palo de Madera", Icon = "🪵", Price = 0, Damage = 8, Cooldown = 0.55, Range = 7,
-		Color = Color3.fromRGB(140, 95, 55), Style = "Stick" },
+	{ Id = "Stick", Name = "Palo de Madera", Icon = "🪵", Price = 0, Damage = 0, Cooldown = 0.7, Range = 7, Knockback = 70,
+		Color = Color3.fromRGB(140, 95, 55), Style = "Stick", PushOnly = true, BossDamage = 3 }, -- solo empuja (no hace daño a jugadores)
 	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 2000, Damage = 15, Cooldown = 0.55, Range = 8,
 		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
 	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
@@ -201,47 +201,68 @@ Config.Rarities = {
 	Secret = { Name = "SECRETO", Color = Color3.fromRGB(0, 255, 230), Order = 7 },
 }
 
--- Boost = bonus aditivo (0.10 = +10% de orbes)
+-- Boost = bonus aditivo (0.10 = +10% de orbes).
+-- BALANCE: Boost = Base del huevo x Factor de rareza, para que cada mascota
+-- valga según lo difícil que es conseguirla:
+--   Factor: Común 1 · Poco común 2.5 · Raro 6 · Épico 15 · Legendario 35 · Mítico 100 · Secreto 300
+--   Base:   Pradera 0.1 · Arena 0.6 · Glaciar 4 · Magma 25 · Estelar 150
+-- (cada huevo nuevo da ~6x más que el anterior; las Doradas x2.5)
 Config.Pets = {
 	Bunny = { Name = "Conejito", Icon = "🐰", Rarity = "Common", Boost = 0.10, Color = Color3.fromRGB(240, 240, 240) },
 	Chick = { Name = "Pollito", Icon = "🐥", Rarity = "Common", Boost = 0.12, Color = Color3.fromRGB(255, 230, 90) },
-	Fox = { Name = "Zorrito", Icon = "🦊", Rarity = "Uncommon", Boost = 0.30, Color = Color3.fromRGB(255, 140, 50) },
-	Owl = { Name = "Búho Sabio", Icon = "🦉", Rarity = "Rare", Boost = 0.70, Color = Color3.fromRGB(150, 110, 80) },
-	Unicorn = { Name = "Unicornio", Icon = "🦄", Rarity = "Legendary", Boost = 3.0, Color = Color3.fromRGB(255, 150, 230) },
+	Fox = { Name = "Zorrito", Icon = "🦊", Rarity = "Uncommon", Boost = 0.25, Color = Color3.fromRGB(255, 140, 50) },
+	Owl = { Name = "Búho Sabio", Icon = "🦉", Rarity = "Rare", Boost = 0.6, Color = Color3.fromRGB(150, 110, 80) },
+	Unicorn = { Name = "Unicornio", Icon = "🦄", Rarity = "Legendary", Boost = 3.5, Color = Color3.fromRGB(255, 150, 230) },
+	BabyDragon = { Name = "Dragoncito", Icon = "🐉", Rarity = "Mythic", Boost = 10, Color = Color3.fromRGB(90, 210, 110) },
 
-	Beetle = { Name = "Escarabajo", Icon = "🪲", Rarity = "Common", Boost = 0.5, Color = Color3.fromRGB(60, 140, 90) },
-	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 1.0, Color = Color3.fromRGB(210, 170, 110) },
-	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 2.5, Color = Color3.fromRGB(200, 70, 40) },
-	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 6, Color = Color3.fromRGB(255, 120, 0) },
-	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 20, Color = Color3.fromRGB(240, 200, 120) },
+	Beetle = { Name = "Escarabajo", Icon = "🪲", Rarity = "Common", Boost = 0.6, Color = Color3.fromRGB(60, 140, 90) },
+	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 1.5, Color = Color3.fromRGB(210, 170, 110) },
+	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 3.6, Color = Color3.fromRGB(200, 70, 40) },
+	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 9, Color = Color3.fromRGB(255, 120, 0) },
+	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 60, Color = Color3.fromRGB(240, 200, 120) },
+	GoldDragon = { Name = "Dragón Dorado", Icon = "🐲", Rarity = "Secret", Boost = 180, Color = Color3.fromRGB(255, 200, 40) },
 
-	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 6, Color = Color3.fromRGB(40, 40, 60) },
-	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 12, Color = Color3.fromRGB(150, 120, 110) },
-	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 30, Color = Color3.fromRGB(230, 245, 255) },
-	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 80, Color = Color3.fromRGB(120, 200, 255) },
-	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 400, Color = Color3.fromRGB(0, 255, 230) },
+	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 10, Color = Color3.fromRGB(40, 40, 60) },
+	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 24, Color = Color3.fromRGB(150, 120, 110) },
+	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 60, Color = Color3.fromRGB(230, 245, 255) },
+	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 140, Color = Color3.fromRGB(120, 200, 255) },
+	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(0, 255, 230) },
 
-	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 120, Color = Color3.fromRGB(255, 90, 40) },
-	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 300, Color = Color3.fromRGB(110, 60, 50) },
-	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 900, Color = Color3.fromRGB(255, 60, 20) },
-	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 3000, Color = Color3.fromRGB(255, 30, 60) },
+	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 150, Color = Color3.fromRGB(255, 90, 40) },
+	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 375, Color = Color3.fromRGB(110, 60, 50) },
+	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 875, Color = Color3.fromRGB(255, 60, 20) },
+	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 2500, Color = Color3.fromRGB(255, 30, 60) },
 
-	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 5000, Color = Color3.fromRGB(130, 180, 255) },
-	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 15000, Color = Color3.fromRGB(170, 80, 255) },
-	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 60000, Color = Color3.fromRGB(20, 10, 30) },
-	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 500000, Color = Color3.fromRGB(255, 255, 255) },
+	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 2250, Color = Color3.fromRGB(130, 180, 255) },
+	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 5250, Color = Color3.fromRGB(170, 80, 255) },
+	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 15000, Color = Color3.fromRGB(20, 10, 30) },
+	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 45000, Color = Color3.fromRGB(255, 255, 255) },
+	StarDragon = { Name = "Dragón Estelar", Icon = "🐉", Rarity = "Secret", Boost = 60000, Color = Color3.fromRGB(80, 60, 200) },
 }
+
+-- FUSIÓN: junta 5 iguales (normales) y obtén 1 DORADA con x2.5 de bonus
+Config.FuseCount = 5
+Config.GoldenMult = 2.5
+
+-- Valor real de una mascota (normal o dorada)
+function Config.PetValue(petId, golden)
+	local def = Config.Pets[petId]
+	if not def then
+		return 0
+	end
+	return def.Boost * (golden and Config.GoldenMult or 1)
+end
 
 -- Los huevos se compran SOLO con monedas del juego. Las probabilidades se
 -- muestran SIEMPRE antes de abrir (política de Roblox de ítems aleatorios).
 Config.Eggs = {
 	{ Id = "Meadow", Name = "Huevo Pradera", Zone = 1, Price = 150, Color = Color3.fromRGB(150, 230, 120), Pets = {
 		{ Pet = "Bunny", Chance = 50 }, { Pet = "Chick", Chance = 30 }, { Pet = "Fox", Chance = 15 },
-		{ Pet = "Owl", Chance = 4.5 }, { Pet = "Unicorn", Chance = 0.5 },
+		{ Pet = "Owl", Chance = 4.4 }, { Pet = "Unicorn", Chance = 0.5 }, { Pet = "BabyDragon", Chance = 0.1 },
 	} },
 	{ Id = "Sand", Name = "Huevo Arena", Zone = 2, Price = 6000, Color = Color3.fromRGB(240, 210, 130), Pets = {
 		{ Pet = "Beetle", Chance = 50 }, { Pet = "Camel", Chance = 32 }, { Pet = "Scorpion", Chance = 14 },
-		{ Pet = "SunPhoenix", Chance = 3.9 }, { Pet = "Sphinx", Chance = 0.1 },
+		{ Pet = "SunPhoenix", Chance = 3.88 }, { Pet = "Sphinx", Chance = 0.1 }, { Pet = "GoldDragon", Chance = 0.02 },
 	} },
 	{ Id = "Ice", Name = "Huevo Glaciar", Zone = 3, Price = 200000, Color = Color3.fromRGB(180, 230, 255), Pets = {
 		{ Pet = "Penguin", Chance = 55 }, { Pet = "Walrus", Chance = 33 }, { Pet = "Yeti", Chance = 11 },
@@ -253,7 +274,7 @@ Config.Eggs = {
 	} },
 	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 200000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
 		{ Pet = "Comet", Chance = 70 }, { Pet = "Nebula", Chance = 27 },
-		{ Pet = "BlackHole", Chance = 2.97 }, { Pet = "CosmicGod", Chance = 0.03 },
+		{ Pet = "BlackHole", Chance = 2.96 }, { Pet = "CosmicGod", Chance = 0.03 }, { Pet = "StarDragon", Chance = 0.01 },
 	} },
 }
 Config.EggById = {}
@@ -281,8 +302,14 @@ function Config.GetEggOdds(egg, lucky)
 end
 
 -- Las 2 mascotas más raras de cada huevo (premio garantizado por "pity")
+-- Garantía: las 2 mejores hasta Legendaria (Míticas, Secretas y dragones top solo por suerte)
 function Config.GetPityPool(egg)
-	local sorted = table.clone(egg.Pets)
+	local sorted = {}
+	for _, entry in ipairs(egg.Pets) do
+		if Config.Rarities[Config.Pets[entry.Pet].Rarity].Order <= 5 then
+			table.insert(sorted, entry)
+		end
+	end
 	table.sort(sorted, function(a, b)
 		return Config.Rarities[Config.Pets[a.Pet].Rarity].Order > Config.Rarities[Config.Pets[b.Pet].Rarity].Order
 	end)
@@ -337,6 +364,52 @@ Config.DevProducts = {
 	{ Key = "Slot1", Id = 0, Icon = "➕", Name = "+1 casilla de mascota", Slots = 1, Robux = 40 },
 	{ Key = "Slot2", Id = 0, Icon = "➕", Name = "+2 casillas de mascota", Slots = 2, Robux = 65 },
 }
+
+---------------------------------------------------------------------------
+-- MISIONES DIARIAS: 3 al día (cambian a medianoche UTC). Recompensa escala con tu progreso.
+---------------------------------------------------------------------------
+Config.QuestPool = {
+	{ Id = "Orbs", Text = "Recoge %d orbes", Goals = { 150, 300, 500 }, Reward = 400 },
+	{ Id = "Sell", Text = "Vende %d veces", Goals = { 5, 10, 15 }, Reward = 300 },
+	{ Id = "Hatch", Text = "Abre %d huevos", Goals = { 3, 6, 10 }, Reward = 500 },
+	{ Id = "Kill", Text = "Elimina a %d jugadores", Goals = { 1, 3, 5 }, Reward = 700 },
+	{ Id = "Boss", Text = "Golpea al jefe %d veces", Goals = { 10, 25, 40 }, Reward = 800 },
+	{ Id = "Golden", Text = "Recoge %d orbes dorados o de botín", Goals = { 3, 6, 10 }, Reward = 600 },
+	{ Id = "Chest", Text = "Encuentra %d cofres secretos", Goals = { 1, 2, 3 }, Reward = 500 },
+	{ Id = "Fuse", Text = "Fusiona %d mascota(s)", Goals = { 1, 1, 2 }, Reward = 900 },
+}
+Config.QuestsPerDay = 3
+Config.QuestBonusAll = 2 -- completar las 3 da un premio extra (x2 la recompensa media) + 15 min de Boost
+
+---------------------------------------------------------------------------
+-- JEFE DE ISLA: aparece cada cierto tiempo en la isla con más jugadores
+---------------------------------------------------------------------------
+Config.Boss = {
+	Interval = 600, -- segundos entre jefes
+	Warning = 60, -- aviso previo
+	Duration = 180, -- si no lo vencen, se va
+	BaseHP = 400, -- x jugadores en el servidor
+	Damage = 35, -- golpe en área
+	SlamEvery = 4,
+	SlamRadius = 14,
+	Speed = 9,
+	Reward = 2000, -- monedas base para quienes participen (x isla x renacer)
+	LootOrbs = 600, -- valor base del botín que suelta (x multiplicador de la isla)
+}
+
+---------------------------------------------------------------------------
+-- EQUIPOS: hasta 4 jugadores; no se dañan entre sí y ganan bonus de orbes
+---------------------------------------------------------------------------
+Config.Team = {
+	MaxSize = 4,
+	BonusPerMate = 0.05, -- +5% de orbes por compañero en el servidor
+	InviteTime = 30,
+}
+
+---------------------------------------------------------------------------
+-- COFRES SECRETOS: escondidos en cada isla (uno por isla). Se reabren cada X minutos.
+---------------------------------------------------------------------------
+Config.Chest = { Cooldown = 900, Reward = 250 }
 
 ---------------------------------------------------------------------------
 -- SONIDOS — cámbialos por audios del Creator Store (rbxassetid://...)

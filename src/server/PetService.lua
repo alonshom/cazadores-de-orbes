@@ -102,6 +102,7 @@ function PetService.Hatch(player, eggId, amount)
 		local isNew = not data.Index[petId]
 		data.Index[petId] = true
 		results[#results].New = isNew
+		Deps.Quests.Add(player, "Hatch", 1)
 		Deps.Stats.AddHistory(data, "🥚 " .. egg.Name .. ": te salió " .. pet.Icon .. " " .. pet.Name .. " (" .. rarity.Name .. ", +"
 			.. Util.Format(pet.Boost * 100) .. "% orbes)" .. (isNew and "  ✨ ¡NUEVA en tu Índice!" or ""))
 		if rarity.Order >= 7 then
@@ -135,7 +136,9 @@ function PetService.Equip(player, uid)
 		end
 		table.insert(data.Equipped, uid)
 		local pet = Config.Pets[Deps.Stats.FindPet(data, uid).I]
-		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. " equipada: +" .. Util.Format(pet.Boost * 100)
+		local owned = Deps.Stats.FindPet(data, uid)
+		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. (owned.G and " DORADA" or "") .. " equipada: +"
+			.. Util.Format(Config.PetValue(owned.I, owned.G) * 100)
 			.. "% orbes  •  Total de tus mascotas: +" .. Util.Format((Deps.Stats.PetBoost(data) - 1) * 100) .. "%", "info")
 	end
 	Deps.Stats.UpdatePetAttribute(player, data)
@@ -150,7 +153,7 @@ function PetService.EquipBest(player)
 	end
 	local sorted = table.clone(data.Pets)
 	table.sort(sorted, function(a, b)
-		return Config.Pets[a.I].Boost > Config.Pets[b.I].Boost
+		return Config.PetValue(a.I, a.G) > Config.PetValue(b.I, b.G)
 	end)
 	data.Equipped = {}
 	for i = 1, math.min(#sorted, Deps.Stats.MaxEquipped(player)) do
@@ -188,7 +191,7 @@ function PetService.DeleteWeak(player)
 	end
 	local kept, removed = {}, 0
 	for _, pet in ipairs(data.Pets) do
-		if rarityOf(pet.I).Order <= 2 and not table.find(data.Equipped, pet.U) then
+		if rarityOf(pet.I).Order <= 2 and not pet.G and not table.find(data.Equipped, pet.U) then
 			removed += 1
 		else
 			table.insert(kept, pet)
@@ -197,6 +200,54 @@ function PetService.DeleteWeak(player)
 	data.Pets = kept
 	Deps.MarkDirty(player)
 	return { ok = true, removed = removed }
+end
+
+-- FUSIÓN: 5 mascotas iguales (normales) -> 1 DORADA (x2.5 de bonus)
+function PetService.Fuse(player, petId)
+	local data = Deps.DataService.Get(player)
+	local def = type(petId) == "string" and Config.Pets[petId]
+	if not data or not def then
+		return fail("Mascota inválida")
+	end
+	local matches = {}
+	for _, pet in ipairs(data.Pets) do
+		if pet.I == petId and not pet.G then
+			table.insert(matches, pet)
+		end
+	end
+	if #matches < Config.FuseCount then
+		return fail("Necesitas " .. Config.FuseCount .. " " .. def.Name .. " normales (tienes " .. #matches .. ")")
+	end
+	-- usa primero las NO equipadas
+	table.sort(matches, function(a, b)
+		local ea, eb = table.find(data.Equipped, a.U) ~= nil, table.find(data.Equipped, b.U) ~= nil
+		return (not ea) and eb
+	end)
+	local wasEquipped = false
+	for k = 1, Config.FuseCount do
+		local pet = matches[k]
+		local _, idx = Deps.Stats.FindPet(data, pet.U)
+		table.remove(data.Pets, idx)
+		local eq = table.find(data.Equipped, pet.U)
+		if eq then
+			table.remove(data.Equipped, eq)
+			wasEquipped = true
+		end
+	end
+	local uid = data.NextUid
+	data.NextUid += 1
+	table.insert(data.Pets, { U = uid, I = petId, G = true })
+	if wasEquipped or #data.Equipped < Deps.Stats.MaxEquipped(player) then
+		equipNewIfFree(player, data, uid)
+	end
+	Deps.Stats.AddHistory(data, "✨ Fusionaste " .. Config.FuseCount .. " " .. def.Icon .. " " .. def.Name .. " → ¡DORADA! (+"
+		.. Util.Format(Config.PetValue(petId, true) * 100) .. "% orbes)")
+	Deps.Quests.Add(player, "Fuse", 1)
+	Deps.Effect(player, "Confetti")
+	Deps.Notify(player, "✨ ¡" .. def.Icon .. " " .. def.Name .. " DORADA! +" .. Util.Format(Config.PetValue(petId, true) * 100) .. "% orbes", "gold")
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
 end
 
 function PetService.Init(deps)

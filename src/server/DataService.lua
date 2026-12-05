@@ -49,6 +49,7 @@ local function template()
 		BoostUntil = 0,
 		Receipts = {},
 		ExtraSlots = 0, -- casillas de mascota compradas con Robux
+		Chests = {}, -- [isla] = os.time() de la última apertura del cofre secreto
 		Index = {}, -- [petId] = true (mascotas descubiertas)
 		History = {}, -- { {T = os.time(), X = "texto"}, ... } (más reciente primero)
 		FirstJoin = os.time(),

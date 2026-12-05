@@ -364,6 +364,8 @@ function Effects.Handle(kind, ...)
 	elseif kind == "Upgrade" then
 		Effects.Play("Upgrade")
 		Effects.Toast("✅ ¡Mejora comprada!", "info")
+	elseif kind == "Slam" then
+		Effects.Slam(...)
 	elseif kind == "Hit" then
 		Effects.HitDealt(...)
 	elseif kind == "Hurt" then
@@ -395,6 +397,10 @@ end
 -- Golpe que tú diste: número de daño + pequeña sacudida
 function Effects.HitDealt(position, damage)
 	Effects.LastCombat = os.clock()
+	if damage <= 0 then
+		floatText(position + Vector3.new(0, 2, 0), "💨 ¡Empujón!", Color3.fromRGB(200, 230, 255), true)
+		return
+	end
 	floatText(position + Vector3.new(0, 2, 0), "-" .. math.floor(damage), Color3.fromRGB(255, 70, 70), true)
 	task.spawn(function()
 		local cam = workspace.CurrentCamera
@@ -403,6 +409,38 @@ function Effects.HitDealt(position, damage)
 			RunService.RenderStepped:Wait()
 		end
 	end)
+end
+
+-- Onda expansiva en el suelo (martillo, jefe)
+function Effects.Slam(position, color, radius)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = color
+	ring.Transparency = 0.2
+	ring.Size = Vector3.new(0.4, 1, 1)
+	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Parent = workspace
+	tween(ring, 0.35, { Size = Vector3.new(0.2, radius * 2, radius * 2), Transparency = 1 })
+	Debris:AddItem(ring, 0.4)
+	for _ = 1, 6 do
+		local rock = Instance.new("Part")
+		rock.Size = Vector3.one * math.random(4, 9) / 10
+		rock.Anchored = false
+		rock.CanCollide = false
+		rock.CanQuery = false
+		rock.CanTouch = false
+		rock.Color = color:Lerp(Color3.new(0.3, 0.25, 0.2), 0.6)
+		rock.Position = position + Vector3.new(math.random(-10, 10) / 10, 0.5, math.random(-10, 10) / 10)
+		rock.AssemblyLinearVelocity = Vector3.new(math.random(-20, 20), math.random(25, 40), math.random(-20, 20))
+		rock.Parent = workspace
+		Debris:AddItem(rock, 1.2)
+	end
 end
 
 -- Golpe que recibiste: borde rojo en pantalla

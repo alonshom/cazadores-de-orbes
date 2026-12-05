@@ -37,6 +37,9 @@ local PetService = require(script.PetService)
 local Rewards = require(script.RewardService)
 local Leaderboard = require(script.LeaderboardService)
 local Combat = require(script.CombatService)
+local Quests = require(script.QuestService)
+local Teams = require(script.TeamService)
+local Boss = require(script.BossService)
 
 local dirty = {}
 local Deps = {
@@ -49,6 +52,9 @@ local Deps = {
 	Rewards = Rewards,
 	Leaderboard = Leaderboard,
 	Combat = Combat,
+	Quests = Quests,
+	Teams = Teams,
+	Boss = Boss,
 }
 function Deps.MarkDirty(player)
 	dirty[player] = true
@@ -62,6 +68,9 @@ end
 function Deps.Effect(player, kind, ...)
 	EffectEvent:FireClient(player, kind, ...)
 end
+function Deps.EffectAll(kind, ...)
+	EffectEvent:FireAllClients(kind, ...)
+end
 
 DataService.Init()
 Stats.Init(Deps)
@@ -72,6 +81,9 @@ PetService.Init(Deps)
 Rewards.Init(Deps)
 Leaderboard.Init(Deps)
 Combat.Init(Deps)
+Quests.Init(Deps)
+Teams.Init(Deps)
+Boss.Init(Deps)
 
 -- Acciones del cliente ---------------------------------------------------
 local handlers = {
@@ -92,6 +104,11 @@ local handlers = {
 	GoSell = World.GoSell,
 	BuyWeapon = Combat.BuyWeapon,
 	EquipWeapon = Combat.EquipWeapon,
+	Fuse = PetService.Fuse,
+	ClaimQuest = Quests.Claim,
+	TeamInvite = Teams.Invite,
+	TeamAccept = Teams.Accept,
+	TeamLeave = Teams.Leave,
 }
 
 local rate = {} -- límite de peticiones por jugador
