@@ -91,14 +91,48 @@ end
 local raycastParams = RaycastParams.new()
 raycastParams.FilterType = Enum.RaycastFilterType.Include
 
--- Altura del suelo (terreno) en x,z. nil si cae al agua.
+-- Colinas y lagunas que vamos creando (para calcular la altura sin depender del rayo)
+local hills = {} -- { pos, radius }
+local ponds = {} -- { pos, radius }
+
+-- Altura del suelo en x,z. nil si cae al agua.
+-- OJO: el terreno recién creado con Fill* NO siempre es detectable por un rayo
+-- en el mismo instante. Por eso, si el rayo no encuentra nada, se calcula con la
+-- forma conocida de las islas (planas a la altura 0) + las colinas.
 local function groundAt(x, z)
 	raycastParams.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), raycastParams)
-	if hit and hit.Material ~= M.Water then
+	if hit then
+		if hit.Material == M.Water then
+			return nil
+		end
 		return hit.Position.Y
 	end
-	return nil
+	local p = Vector3.new(x, 0, z)
+	local onLand = false
+	for i = 1, #Config.Zones do
+		for _, shape in ipairs(Config.ZoneShapes(i)) do
+			if Vector2.new(x - shape.Pos.X, z - shape.Pos.Z).Magnitude <= shape.R then
+				onLand = true
+			end
+		end
+	end
+	if not onLand then
+		return nil
+	end
+	for _, pond in ipairs(ponds) do
+		if Vector2.new(x - pond[1].X, z - pond[1].Z).Magnitude <= pond[2] then
+			return nil
+		end
+	end
+	local y = 0
+	for _, h in ipairs(hills) do
+		local d = Vector2.new(x - h[1].X, z - h[1].Z).Magnitude
+		if d < h[2] then
+			y = math.max(y, h[1].Y + math.sqrt(h[2] * h[2] - d * d))
+		end
+	end
+	return y
 end
 World.GroundAt = groundAt
 
@@ -215,6 +249,7 @@ local function buildIsland(i)
 		-- laguna con orilla de arena
 		local pond = c + Vector3.new(60, 0, 60)
 		reserve(pond, 20)
+		table.insert(ponds, { pond, 17 })
 		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 17, M.Sand)
 		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 13, M.Water)
 		-- pocas manchas de pasto alto (el pasto 3D cuesta rendimiento)
@@ -237,7 +272,9 @@ local function buildIsland(i)
 		if not nearBridge(a, 0.45) then
 			placed += 1
 			local r = rng:NextNumber(R - 8, R + 2)
-			T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(10, 15), theme.Hill)
+			local hp, hr = c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(10, 15)
+			T:FillBall(hp, hr, theme.Hill)
+			table.insert(hills, { hp, hr })
 		end
 	end
 end
