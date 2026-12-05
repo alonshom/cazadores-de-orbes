@@ -18,6 +18,421 @@
           "$path": "src/client"
         }
       }
+    },
+    "ServerStorage": {
+      "$ignoreUnknownInstances": true,
+      "Decoracion": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Todos": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Pradera": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Desierto": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Glaciar": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Volcan": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Cosmos": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Arboles": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Frutales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Palmeras": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pinos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cactus": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Rocas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Flores": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Arbustos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Casas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Farolas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Bancas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Puestos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Pozos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Hongos": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Cristales": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          },
+          "Ruinas": {
+            "$className": "Folder",
+            "$ignoreUnknownInstances": true
+          }
+        }
+      }
     }
   }
 }
