@@ -314,6 +314,148 @@ local function ball(pos, size, color, material)
 		Material = material or M.Grass, CanCollide = false })
 end
 
+---------------------------------------------------------------------------
+-- MODELOS DEL CREATOR STORE
+-- Pon modelos en ServerStorage > Decoracion > <Isla> > <Categoría>
+--   Islas: Todos, Pradera, Desierto, Glaciar, Volcan, Cosmos ("Todos" sirve para cualquier isla)
+--   Categorías: ver ASSET_SIZE abajo (Arboles, Casas, Rocas, Flores...)
+-- El código los clona, los escala al tamaño del personaje, los gira y los
+-- apoya en el suelo. Si una carpeta está vacía, se usa la decoración por código.
+---------------------------------------------------------------------------
+local ServerStorage = game:GetService("ServerStorage")
+local THEME_FOLDER = { Meadow = "Pradera", Desert = "Desierto", Ice = "Glaciar", Volcano = "Volcan", Cosmos = "Cosmos" }
+-- H = alto en studs (el personaje mide ~5), W = ancho máximo
+local ASSET_SIZE = {
+	Arboles = { H = 22, W = 18 }, Frutales = { H = 18, W = 16 }, Palmeras = { H = 22, W = 16 }, Pinos = { H = 26, W = 14 },
+	Cactus = { H = 12, W = 8 }, Rocas = { H = 5, W = 9 }, Flores = { H = 1.8, W = 5 }, Arbustos = { H = 7, W = 10 },
+	Casas = { H = 18, W = 20 }, Farolas = { H = 12, W = 3.5 }, Bancas = { H = 3.5, W = 7 }, Puestos = { H = 9, W = 9 },
+	Pozos = { H = 9, W = 8 }, Hongos = { H = 3, W = 4 }, Cristales = { H = 10, W = 6 }, Ruinas = { H = 10, W = 16 },
+}
+local FIXED_SIZE = { Casas = true, Farolas = true, Bancas = true, Puestos = true, Pozos = true } -- sin variación de tamaño
+local currentTheme = "Meadow"
+local assetCache = {}
+local assetsUsed = 0
+
+local function assetList(category)
+	local key = currentTheme .. "/" .. category
+	if assetCache[key] == nil then
+		local list = {}
+		local root = ServerStorage:FindFirstChild("Decoracion")
+		local function collect(folder)
+			if folder then
+				for _, item in ipairs(folder:GetChildren()) do
+					if item:IsA("Model") or item:IsA("BasePart") then
+						table.insert(list, item)
+					end
+				end
+			end
+		end
+		if root then
+			local themeFolder = root:FindFirstChild(THEME_FOLDER[currentTheme] or "")
+			collect(themeFolder and themeFolder:FindFirstChild(category))
+			if #list == 0 then
+				local all = root:FindFirstChild("Todos")
+				collect(all and all:FindFirstChild(category))
+			end
+		end
+		assetCache[key] = list
+	end
+	return assetCache[key]
+end
+
+-- Caja real del modelo en el mundo: altura mínima/máxima y ancho
+local function worldBounds(model)
+	local minY, maxY = math.huge, -math.huge
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 0.99 then
+			local cf, s = p.CFrame, p.Size
+			local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+			local ex = 0.5 * (math.abs(r.X) * s.X + math.abs(u.X) * s.Y + math.abs(l.X) * s.Z)
+			local ey = 0.5 * (math.abs(r.Y) * s.X + math.abs(u.Y) * s.Y + math.abs(l.Y) * s.Z)
+			local ez = 0.5 * (math.abs(r.Z) * s.X + math.abs(u.Z) * s.Y + math.abs(l.Z) * s.Z)
+			local c = cf.Position
+			minY, maxY = math.min(minY, c.Y - ey), math.max(maxY, c.Y + ey)
+			minX, maxX = math.min(minX, c.X - ex), math.max(maxX, c.X + ex)
+			minZ, maxZ = math.min(minZ, c.Z - ez), math.max(maxZ, c.Z + ez)
+		end
+	end
+	if minY == math.huge then
+		return nil
+	end
+	return minY, maxY, math.max(maxX - minX, maxZ - minZ)
+end
+
+-- Limpia el modelo: SIN scripts (los modelos gratis a veces traen scripts
+-- maliciosos o con lag), todo anclado y sin sonidos.
+local function prepareAsset(model, noCollide)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanQuery = false
+			d.CanTouch = false
+			if noCollide then
+				d.CanCollide = false
+			end
+		end
+	end
+end
+
+-- Pone un modelo de la categoría en "pos" (suelo). Devuelve el modelo o nil.
+-- opts: Face = punto al que mira, NoCollide = true, Scale = multiplicador
+local function useAsset(category, pos, opts)
+	local list = assetList(category)
+	if #list == 0 then
+		return nil
+	end
+	opts = opts or {}
+	local m = list[rng:NextInteger(1, #list)]:Clone()
+	if m:IsA("BasePart") then
+		local wrap = Instance.new("Model")
+		wrap.Name = m.Name
+		m.Parent = wrap
+		wrap.PrimaryPart = m
+		m = wrap
+	end
+	prepareAsset(m, opts.NoCollide)
+	-- girar (al azar, o mirando a un punto) manteniendo el modelo derecho
+	local yaw = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	if opts.Face then
+		local dir = Vector3.new(opts.Face.X - pos.X, 0, opts.Face.Z - pos.Z)
+		if dir.Magnitude > 0.1 then
+			yaw = CFrame.lookAt(Vector3.zero, dir)
+		end
+	end
+	local pivot = m:GetPivot()
+	m:PivotTo(CFrame.new(pos) * yaw * (pivot - pivot.Position))
+	-- escalar al tamaño correcto
+	local size = ASSET_SIZE[category]
+	local minY, maxY, width = worldBounds(m)
+	if not minY then
+		m:Destroy()
+		return nil
+	end
+	local k = size.H / math.max(maxY - minY, 0.1)
+	if width * k > size.W * 1.6 then
+		k = size.W * 1.6 / math.max(width, 0.1)
+	end
+	if not FIXED_SIZE[category] then
+		k *= rng:NextNumber(0.85, 1.15)
+	end
+	k *= opts.Scale or 1
+	pcall(function()
+		m:ScaleTo(m:GetScale() * k)
+	end)
+	-- apoyarlo en el suelo (un poquito enterrado para que no flote)
+	minY = worldBounds(m)
+	m:PivotTo(m:GetPivot() + Vector3.new(0, pos.Y - minY - (opts.Sink or 0.15), 0))
+	m.Parent = Decor
+	assetsUsed += 1
+	return m
+end
+
 -- Cilindro de "a" a "b" (tronco, rama)
 local function segment(a, b, width, props)
 	local len = (b - a).Magnitude
@@ -385,11 +527,13 @@ local function bigTree(pos, s, opts)
 end
 
 local function tree(pos, s)
+	if useAsset("Arboles", pos) then return end
 	bigTree(pos, s)
 end
 
 -- Palmera alta con tronco curvo, hojas que caen y cocos
 local function palm(pos)
+	if useAsset("Palmeras", pos) then return end
 	local s = rng:NextNumber(0.95, 1.3)
 	local h = 20 * s
 	local bend = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit
@@ -422,6 +566,7 @@ end
 
 -- Cactus alto con brazos en codo y una florcita arriba
 local function cactus(pos)
+	if useAsset("Cactus", pos) then return end
 	local s = rng:NextNumber(0.9, 1.3)
 	local green = Color3.fromRGB(70, 145, 70)
 	local h = 13 * s
@@ -441,6 +586,7 @@ end
 
 -- Pino alto con capas en forma de estrella (y nieve encima si es glaciar)
 local function pine(pos, snowy)
+	if useAsset("Pinos", pos) then return end
 	local s = rng:NextNumber(0.95, 1.35)
 	local h = 22 * s
 	segment(pos + Vector3.new(0, -0.5, 0), pos + Vector3.new(0, h * 0.5, 0), 1.8 * s, { Color = Color3.fromRGB(85, 58, 40), Material = M.Wood })
@@ -465,6 +611,7 @@ end
 
 -- Roca formada por 2-3 bloques girados (más natural)
 local function rock(pos, color, material, size)
+	if useAsset("Rocas", pos, { Sink = 0.6 }) then return end
 	size = size or rng:NextNumber(4, 8)
 	for k = 1, rng:NextInteger(2, 3) do
 		local sz = size * (k == 1 and 1 or rng:NextNumber(0.45, 0.7))
@@ -477,6 +624,7 @@ end
 
 -- Grupo de cristales: uno grande y dos chicos inclinados
 local function crystal(pos, color, size)
+	if useAsset("Cristales", pos, { Sink = 0.4 }) then return end
 	size = size or rng:NextNumber(7, 13)
 	local main
 	for k = 1, 3 do
@@ -501,6 +649,7 @@ local function flower(p, col, h)
 end
 
 local function flowers(pos)
+	if useAsset("Flores", pos, { NoCollide = true }) then return end
 	local col = FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)]
 	for _ = 1, 6 do
 		flower(pos + Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), col, rng:NextNumber(1.3, 2.2))
@@ -564,6 +713,7 @@ end
 
 -- Casita con puerta abierta (puedes entrar a esconderte), ventanas, techo a dos aguas y chimenea
 local function house(pos, look)
+	if useAsset("Casas", pos, { Face = Vector3.new(look.X, pos.Y, look.Z) }) then return end
 	local cf = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z)) -- la puerta mira al centro de la isla
 	-- tamaño real: el personaje mide ~5 studs, la puerta 5x8 y el techo bien alto
 	local W, Dp, H, T = 18, 15, 12, 0.8
@@ -635,6 +785,7 @@ end
 
 -- Arbusto grande SIN colisión: te puedes meter adentro para esconderte (tapa al personaje completo)
 local function hideBush(pos, st)
+	if useAsset("Arbustos", pos, { NoCollide = true }) then return end -- sin colisión: para esconderse
 	for k = 1, 3 do
 		local off = Vector3.new(math.cos(k * 2.1) * 2.6, 0, math.sin(k * 2.1) * 2.6)
 		clump(pos + off + Vector3.new(0, 3.4, 0), rng:NextNumber(7.5, 9.5), st.Bush:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15)),
@@ -710,6 +861,22 @@ local LAMP_STYLE = {
 	Cosmos = { Pole = Color3.fromRGB(60, 45, 100), Light = Color3.fromRGB(205, 160, 255) },
 }
 local function lamp(pos, theme)
+	local model = useAsset("Farolas", pos)
+	if model then
+		if not model:FindFirstChildWhichIsA("Light", true) then
+			-- la farola no trae luz: se la ponemos en su parte más alta
+			local top, topY = nil, -math.huge
+			for _, p in ipairs(model:GetDescendants()) do
+				if p:IsA("BasePart") and p.Position.Y > topY then
+					top, topY = p, p.Position.Y
+				end
+			end
+			if top then
+				make("PointLight", { Color = Color3.fromRGB(255, 220, 150), Range = 20, Brightness = 1, Shadows = true, Parent = top })
+			end
+		end
+		return
+	end
 	local st = LAMP_STYLE[theme or "Meadow"] or LAMP_STYLE.Meadow
 	if st.Torch then
 		cylinderUp(pos, 8, 0.8, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
@@ -758,6 +925,7 @@ local FRUIT = {
 		LeafMat = M.Glass, LeafTransparency = 0.2, Fruits = { Color3.fromRGB(255, 230, 120), Color3.fromRGB(120, 255, 230) }, Glow = true },
 }
 local function fruitTree(pos, theme)
+	if useAsset("Frutales", pos) or useAsset("Arboles", pos) then return end
 	local st = FRUIT[theme] or FRUIT.Meadow
 	bigTree(pos, rng:NextNumber(0.85, 1.1), { Leaf = st.Leaf, LeafMat = st.LeafMat == M.Grass and M.LeafyGrass or st.LeafMat,
 		LeafTransparency = st.LeafTransparency, Trunk = st.Trunk, TrunkMat = st.TrunkMat, Fruits = st.Fruits })
@@ -769,6 +937,7 @@ local MUSHROOM = {
 	Volcano = Color3.fromRGB(255, 110, 30), Cosmos = Color3.fromRGB(190, 90, 255),
 }
 local function mushroom(pos, theme)
+	if useAsset("Hongos", pos, { NoCollide = true }) then return end
 	local s = rng:NextNumber(1.2, 2)
 	cylinderUp(pos, 2 * s, 0.9 * s, { Color = Color3.fromRGB(245, 235, 215), Material = M.SmoothPlastic, CanCollide = false })
 	local cap = deco({ Size = Vector3.new(3.2, 1.6, 3.2) * s, Position = pos + Vector3.new(0, 2.1 * s, 0),
@@ -796,6 +965,7 @@ end
 
 -- Banca de madera mirando a un punto
 local function bench(pos, lookAt)
+	if useAsset("Bancas", pos, { Face = lookAt }) then return end
 	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
 	local wood = Color3.fromRGB(150, 100, 60)
 	deco({ Size = Vector3.new(6.5, 0.4, 2.2), CFrame = cf * CFrame.new(0, 2, 0), Color = wood, Material = M.WoodPlanks })
@@ -807,6 +977,7 @@ end
 
 -- Pozo de piedra con techito
 local function well(pos)
+	if useAsset("Pozos", pos) then return end
 	local stone = Color3.fromRGB(150, 145, 140)
 	for k = 0, 11 do
 		local a = k / 12 * math.pi * 2
@@ -828,6 +999,7 @@ end
 
 -- Puesto de mercado con toldo a rayas y frutas en el mesón
 local function stall(pos, lookAt, awning, theme)
+	if useAsset("Puestos", pos, { Face = lookAt }) then return end
 	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
 	local wood = Color3.fromRGB(140, 95, 60)
 	deco({ Size = Vector3.new(7, 2.6, 2.4), CFrame = cf * CFrame.new(0, 1.3, 0), Color = wood, Material = M.WoodPlanks })
@@ -848,6 +1020,7 @@ end
 
 -- Ruinas antiguas: columnas rotas y una caída
 local function ruins(pos, color, material)
+	if useAsset("Ruinas", pos, { Sink = 0.5 }) then return end
 	local cf = CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	deco({ Size = Vector3.new(14, 0.8, 10), CFrame = cf * CFrame.new(0, 0.4, 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.15), Material = material })
 	for _, p in ipairs({ { -5.5, -3.5 }, { 5.5, -3.5 }, { -5.5, 3.5 }, { 5.5, 3.5 } }) do
@@ -863,6 +1036,7 @@ end
 
 -- Pilar de cristal (Cosmos): base de piedra y un anillo flotante
 local function pylon(pos, color)
+	if useAsset("Cristales", pos, { Sink = 0.4, Scale = 1.3 }) then return end
 	deco({ Size = Vector3.new(4, 1.2, 4), Position = pos + Vector3.new(0, 0.6, 0), Color = Color3.fromRGB(60, 45, 100), Material = M.Slate })
 	local c = deco({ Size = Vector3.new(1.6, 7, 1.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.7, 0)) * CFrame.Angles(0, math.rad(45), 0),
 		Color = color, Material = M.Glass, Transparency = 0.2 })
@@ -1124,6 +1298,7 @@ end
 
 local function decorate(i)
 	local theme = Config.Zones[i].Theme
+	currentTheme = theme -- para elegir los modelos de la carpeta de esta isla
 	local c = zoneCenter(i)
 	if theme == "Volcano" then
 		reserve(c + Vector3.new(-40, 0, -48), 30) -- el volcán va aquí
@@ -1441,6 +1616,11 @@ function World.Build()
 		Position = zoneCenter(1) + Vector3.new(-55, 13, -55), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
 	World.Board.CFrame = CFrame.lookAt(World.Board.Position, zoneCenter(1) + Vector3.new(0, 13, 0)) * CFrame.Angles(0, math.pi, 0)
 
+	if ServerStorage:FindFirstChild("Decoracion") then
+		print("[World] Modelos del Creator Store usados: " .. assetsUsed)
+	else
+		print("[World] (Opcional) Crea ServerStorage > Decoracion para usar modelos del Creator Store. Ver DECORACION.md")
+	end
 	print(string.format("[World] Mapa listo: %d casas, %d farolas, %d frutales, %d arbustos para esconderse, %d cofres secretos",
 		ambienceCount.Houses, ambienceCount.Lamps, ambienceCount.Fruit, ambienceCount.Bushes, ambienceCount.Chests))
 
