@@ -1,0 +1,127 @@
+--[[
+	CAZADORES DE ORBES — Cliente principal
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local TextChatService = game:GetService("TextChatService")
+local SoundService = game:GetService("SoundService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local Effects = require(script.Effects)
+local PetVisuals = require(script.PetVisuals)
+local UI = require(script.UI)
+
+local Client = { State = nil, StateTime = os.clock() }
+
+function Client.Action(name, ...)
+	local ok, res = pcall(Remotes.Action.InvokeServer, Remotes.Action, name, ...)
+	if not ok then
+		return nil
+	end
+	if res and not res.ok and res.err then
+		Effects.Toast(res.err, "warn")
+	end
+	return res
+end
+
+-- Puertas: se abren SOLO para quien ya compró la zona
+local function updateGates(state)
+	local map = workspace:FindFirstChild("Map")
+	local gates = map and map:FindFirstChild("Gates")
+	if not gates then
+		return
+	end
+	for _, gate in ipairs(gates:GetChildren()) do
+		local unlocked = (gate:GetAttribute("Zone") or 99) <= state.Zone
+		gate.CanCollide = not unlocked
+		gate.Transparency = (unlocked or gate:GetAttribute("Hidden")) and 1 or 0.2
+		for _, child in ipairs(gate:GetDescendants()) do
+			if child:IsA("BillboardGui") or child:IsA("ProximityPrompt") then
+				child.Enabled = not unlocked
+			end
+		end
+	end
+end
+
+function Client.SetState(state)
+	Client.State = state
+	Client.StateTime = os.clock()
+	updateGates(state)
+	UI.OnState(state)
+end
+
+Effects.Init()
+UI.Init(Client, Effects)
+PetVisuals.Init()
+
+Remotes.State.OnClientEvent:Connect(Client.SetState)
+
+-- Botón grande "COMPRAR ISLA" cuando estás frente a la puerta de la siguiente isla
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local state = Client.State
+		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		local nearZone = nil
+		if state and root and state.Zone < #Config.Zones then
+			local nextZone = state.Zone + 1
+			local c = Config.ZoneCenter(nextZone)
+			local d = Vector2.new(root.Position.X - c.X, root.Position.Z - c.Z).Magnitude
+			if d <= Config.BarrierRadius + 30 then
+				nearZone = nextZone
+			end
+		end
+		UI.SetZoneBuy(nearZone)
+	end
+end)
+Remotes.Notify.OnClientEvent:Connect(Effects.Toast)
+Remotes.Announce.OnClientEvent:Connect(Effects.Announce)
+Remotes.Effect.OnClientEvent:Connect(Effects.Handle)
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	local eggId = prompt:GetAttribute("EggId")
+	if eggId then
+		UI.OpenEgg(eggId)
+	end
+end)
+
+-- Estado inicial (por si el servidor lo envió antes de que cargáramos)
+task.spawn(function()
+	while not Client.State do
+		local res = Client.Action("GetState")
+		if res and res.ok then
+			Client.SetState(res.state)
+			break
+		end
+		task.wait(1)
+	end
+end)
+
+-- Etiqueta VIP en el chat
+TextChatService.OnIncomingMessage = function(message)
+	local source = message.TextSource
+	local sender = source and Players:GetPlayerByUserId(source.UserId)
+	if sender and sender:GetAttribute("VIP") then
+		local props = Instance.new("TextChatMessageProperties")
+		props.PrefixText = "<font color='#FFD700'>[👑 VIP]</font> " .. message.PrefixText
+		return props
+	end
+	return nil
+end
+
+-- Ambiente (olas) y música de fondo en bucle
+for _, name in ipairs({ "Ambience", "Music" }) do
+	if Config.Sounds[name] ~= "" then
+		local loop = Instance.new("Sound")
+		loop.Name = name
+		loop.SoundId = Config.Sounds[name]
+		loop.Looped = true
+		loop.Volume = Config.SoundVolumes[name] or 0.3
+		loop.Parent = SoundService
+		loop:Play()
+	end
+end

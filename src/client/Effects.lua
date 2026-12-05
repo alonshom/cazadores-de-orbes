@@ -1,0 +1,442 @@
+--[[
+	Effects — el "jugo" (game feel): números flotantes, combos con tono
+	ascendente, monedas volando al contador, confeti, animación de huevo,
+	avisos y anuncios. Esto es lo que hace que cada acción se SIENTA bien.
+]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local player = Players.LocalPlayer
+local Effects = {}
+Effects.CoinTarget = nil -- lo asigna UI (contador de monedas)
+Effects.Hatching = false
+Effects.LastCombat = 0
+
+local gui, toastHolder, announceHolder, comboLabel
+local sounds = {}
+local combo, lastCollect = 0, 0
+
+local function new(class, props, children)
+	local inst = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		if k ~= "Parent" then
+			inst[k] = v
+		end
+	end
+	for _, child in ipairs(children or {}) do
+		child.Parent = inst
+	end
+	if props and props.Parent then
+		inst.Parent = props.Parent
+	end
+	return inst
+end
+Effects.new = new
+
+local function tween(inst, time, props, style, dir)
+	local t = TweenService:Create(inst, TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	t:Play()
+	return t
+end
+Effects.tween = tween
+
+local sfxGroup
+local lastPlayed = {}
+
+-- Sonido 2D con volumen de Config, sin saturar (máx. 1 cada 45 ms por tipo)
+function Effects.Play(name, pitch, volumeMult)
+	local id = Config.Sounds[name]
+	if not id or id == "" then
+		return
+	end
+	local now = os.clock()
+	if lastPlayed[name] and now - lastPlayed[name] < 0.045 then
+		return
+	end
+	lastPlayed[name] = now
+	local s = sounds[name]
+	if not s then
+		s = new("Sound", { SoundId = id, SoundGroup = sfxGroup })
+		sounds[name] = s
+	end
+	local clone = s:Clone()
+	clone.PlaybackSpeed = (pitch or 1) * (0.97 + math.random() * 0.06)
+	clone.Volume = (Config.SoundVolumes[name] or 0.5) * (volumeMult or 1)
+	clone.Parent = SoundService
+	clone:Play()
+	Debris:AddItem(clone, 6)
+end
+
+local KIND_COLORS = {
+	info = Color3.fromRGB(70, 130, 255),
+	warn = Color3.fromRGB(255, 95, 80),
+	gold = Color3.fromRGB(255, 190, 40),
+}
+
+function Effects.Toast(text, kind)
+	local frame = new("Frame", {
+		Size = UDim2.fromOffset(440, 46),
+		BackgroundColor3 = KIND_COLORS[kind] or KIND_COLORS.info,
+		Parent = toastHolder,
+	}, {
+		new("UICorner", { CornerRadius = UDim.new(0, 12) }),
+		new("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.4 }),
+		new("TextLabel", {
+			Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1,
+			Text = text, TextScaled = true, Font = Enum.Font.FredokaOne, TextColor3 = Color3.new(1, 1, 1),
+		}, { new("UITextSizeConstraint", { MaxTextSize = 24 }), new("UIStroke", { Thickness = 1.5 }) }),
+	})
+	local scale = new("UIScale", { Scale = 0.3, Parent = frame })
+	tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(3, function()
+		tween(scale, 0.2, { Scale = 0 })
+		task.wait(0.2)
+		frame:Destroy()
+	end)
+end
+
+function Effects.Announce(text, color)
+	local label = new("TextLabel", {
+		Size = UDim2.fromOffset(760, 60), BackgroundTransparency = 1, Text = text, TextScaled = true,
+		Font = Enum.Font.FredokaOne, TextColor3 = color or Color3.new(1, 1, 1), Parent = announceHolder,
+	}, { new("UIStroke", { Thickness = 3 }) })
+	local scale = new("UIScale", { Scale = 0, Parent = label })
+	tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(5, function()
+		tween(label, 0.4, { TextTransparency = 1 })
+		task.wait(0.4)
+		label:Destroy()
+	end)
+end
+
+-- Número flotante en el mundo 3D
+local function floatText(position, text, color, big)
+	local att = new("Attachment", { Position = position, Parent = workspace.Terrain })
+	local bb = new("BillboardGui", {
+		Size = UDim2.fromOffset(big and 160 or 110, big and 60 or 40), AlwaysOnTop = true,
+		StudsOffset = Vector3.new(0, 1.5, 0), Adornee = att, LightInfluence = 0, Parent = att,
+	})
+	local label = new("TextLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,
+		Font = Enum.Font.FredokaOne, TextColor3 = color, Parent = bb,
+	}, { new("UIStroke", { Thickness = 2 }) })
+	tween(bb, 0.8, { StudsOffset = Vector3.new(math.random(-10, 10) / 10, 5, 0) })
+	task.delay(0.35, function()
+		tween(label, 0.45, { TextTransparency = 1 })
+	end)
+	Debris:AddItem(att, 1)
+end
+
+function Effects.Collect(list)
+	local now = os.clock()
+	combo = (now - lastCollect < 1.3) and combo + #list or #list
+	lastCollect = now
+	for _, item in ipairs(list) do
+		local pos, amount, color, golden = item[1], item[2], item[3], item[4]
+		floatText(pos, "+" .. Util.Format(amount), color, golden)
+	end
+	-- el tono sube con el combo: la recompensa "suena" cada vez mejor
+	Effects.Play("Collect", 1 + math.min(combo, 24) * 0.02)
+	if combo >= 5 then
+		comboLabel.Text = "COMBO x" .. combo
+		comboLabel.Visible = true
+		local s = comboLabel:FindFirstChildOfClass("UIScale")
+		s.Scale = 1.35
+		tween(s, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+end
+
+local function flyCoins(count)
+	local target = Effects.CoinTarget
+	if not target then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local center = camera.ViewportSize / 2
+	local dest = target.AbsolutePosition + target.AbsoluteSize / 2
+	for i = 1, count do
+		local coin = new("TextLabel", {
+			Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+			Text = "🪙", TextScaled = true,
+			Position = UDim2.fromOffset(center.X + math.random(-120, 120), center.Y + math.random(-80, 80)),
+			Parent = gui,
+		})
+		task.delay(i * 0.03, function()
+			tween(coin, 0.55, { Position = UDim2.fromOffset(dest.X, dest.Y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.wait(0.55)
+			coin:Destroy()
+			local s = target:FindFirstChildOfClass("UIScale")
+			if s then
+				s.Scale = 1.12
+				tween(s, 0.15, { Scale = 1 })
+			end
+		end)
+	end
+end
+
+local function bigNumber(text, color)
+	local label = new("TextLabel", {
+		Size = UDim2.fromOffset(500, 90), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
+		BackgroundTransparency = 1, Text = text, TextScaled = true, Font = Enum.Font.FredokaOne,
+		TextColor3 = color, Parent = gui,
+	}, { new("UIStroke", { Thickness = 4 }) })
+	local scale = new("UIScale", { Scale = 0.2, Parent = label })
+	tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(0.9, function()
+		tween(label, 0.4, { Position = UDim2.fromScale(0.5, 0.32), TextTransparency = 1 })
+		task.wait(0.4)
+		label:Destroy()
+	end)
+end
+
+function Effects.Sell(amount)
+	bigNumber("+" .. Util.Format(amount) .. " 🪙", Color3.fromRGB(255, 220, 70))
+	Effects.Play("Sell")
+	flyCoins(12)
+end
+
+function Effects.Reward(amount)
+	bigNumber("🎁 +" .. Util.Format(amount) .. " 🪙", Color3.fromRGB(120, 255, 140))
+	Effects.Play("Sell", 1.1)
+	flyCoins(16)
+end
+
+function Effects.Confetti()
+	local colors = { Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 210, 60), Color3.fromRGB(90, 220, 110),
+		Color3.fromRGB(70, 150, 255), Color3.fromRGB(200, 100, 255) }
+	for _ = 1, 70 do
+		local piece = new("Frame", {
+			Size = UDim2.fromOffset(math.random(8, 14), math.random(14, 22)), BorderSizePixel = 0,
+			BackgroundColor3 = colors[math.random(#colors)], Rotation = math.random(0, 360),
+			Position = UDim2.new(math.random(), 0, -0.05, 0), Parent = gui,
+		})
+		local t = math.random(15, 30) / 10
+		tween(piece, t, {
+			Position = UDim2.new(math.random(), 0, 1.1, 0), Rotation = math.random(-720, 720),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Debris:AddItem(piece, t)
+	end
+end
+
+-- Animación de abrir huevos: suspenso -> destello -> revelación
+function Effects.Hatch(results, egg, onDone)
+	Effects.Hatching = true
+	local overlay = new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+		ZIndex = 50, Parent = gui,
+	})
+	tween(overlay, 0.25, { BackgroundTransparency = 0.35 })
+
+	local n = #results
+	local cards = {}
+	for i = 1, n do
+		local x = 0.5 + (i - (n + 1) / 2) * 0.24
+		local holder = new("Frame", {
+			Size = UDim2.fromOffset(220, 260), AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, 0.48), BackgroundTransparency = 1, ZIndex = 51, Parent = overlay,
+		})
+		local rays = new("Frame", {
+			Size = UDim2.fromOffset(340, 340), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
+			BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 51, Parent = holder,
+		}, {
+			new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			new("UIGradient", { Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.7), NumberSequenceKeypoint.new(1, 1),
+			}) }),
+		})
+		local icon = new("TextLabel", {
+			Size = UDim2.fromOffset(170, 170), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
+			BackgroundTransparency = 1, Text = "🥚", TextScaled = true, ZIndex = 53, Parent = holder,
+		})
+		local title = new("TextLabel", {
+			Size = UDim2.new(1.2, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.78),
+			BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
+			TextColor3 = Color3.new(1, 1, 1), ZIndex = 53, Parent = holder,
+		}, { new("UIStroke", { Thickness = 3 }) })
+		local sub = new("TextLabel", {
+			Size = UDim2.new(1.2, 0, 0, 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.93),
+			BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
+			TextColor3 = Color3.new(1, 1, 1), ZIndex = 53, Parent = holder,
+		}, { new("UIStroke", { Thickness = 2 }) })
+		cards[i] = { holder = holder, rays = rays, icon = icon, title = title, sub = sub }
+	end
+
+	-- 1) suspenso: el huevo tiembla cada vez más
+	Effects.Play("HatchShake")
+	for step = 1, 14 do
+		for _, c in ipairs(cards) do
+			c.icon.Rotation = (step % 2 == 0 and 1 or -1) * step * 1.6
+			c.icon.Size = UDim2.fromOffset(170 + step * 2, 170 + step * 2)
+		end
+		task.wait(0.085 - step * 0.003)
+	end
+
+	-- 2) destello
+	local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 60, Parent = overlay })
+	tween(flash, 0.45, { BackgroundTransparency = 1 })
+	Debris:AddItem(flash, 0.5)
+
+	-- 3) revelación
+	local best = 0
+	local spinning = true
+	for i, result in ipairs(results) do
+		local pet = Config.Pets[result.Id]
+		local rarity = Config.Rarities[pet.Rarity]
+		best = math.max(best, rarity.Order)
+		local c = cards[i]
+		c.icon.Rotation = 0
+		c.icon.Text = pet.Icon
+		c.title.Text = pet.Name
+		c.title.TextColor3 = rarity.Color
+		c.sub.Text = rarity.Name .. "  •  +" .. Util.Format(pet.Boost * 100) .. "%" .. (result.Guaranteed and "  (¡garantizado!)" or "")
+		c.sub.TextColor3 = rarity.Color
+		c.rays.BackgroundColor3 = rarity.Color
+		c.rays.BackgroundTransparency = rarity.Order >= 3 and 0 or 0.5
+		local scale = new("UIScale", { Scale = 0.1, Parent = c.holder })
+		tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	task.spawn(function()
+		while spinning do
+			for _, c in ipairs(cards) do
+				c.rays.Rotation += 2
+				local g = c.rays:FindFirstChildOfClass("UIGradient")
+				g.Rotation += 3
+			end
+			RunService.RenderStepped:Wait()
+		end
+	end)
+	Effects.Play("Reveal")
+	if best >= 5 then
+		Effects.Play("Rare")
+		Effects.Confetti()
+		task.spawn(function() -- sacudida de cámara para lo épico
+			local cam = workspace.CurrentCamera
+			for _ = 1, 12 do
+				cam.CFrame *= CFrame.Angles(math.rad(math.random(-10, 10) / 10), math.rad(math.random(-10, 10) / 10), 0)
+				RunService.RenderStepped:Wait()
+			end
+		end)
+	end
+
+	local closed = false
+	local function close()
+		if closed then
+			return
+		end
+		closed = true
+		spinning = false
+		tween(overlay, 0.25, { BackgroundTransparency = 1 })
+		for _, c in ipairs(cards) do
+			tween(c.holder:FindFirstChildOfClass("UIScale"), 0.2, { Scale = 0 })
+		end
+		task.wait(0.25)
+		overlay:Destroy()
+		Effects.Hatching = false
+		if onDone then
+			onDone()
+		end
+	end
+	local skip = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 70, Parent = overlay })
+	skip.Activated:Connect(close)
+	task.delay(best >= 5 and 3.2 or 2, close)
+end
+
+function Effects.Handle(kind, ...)
+	if kind == "Collect" then
+		Effects.Collect(...)
+	elseif kind == "Sell" then
+		Effects.Sell(...)
+	elseif kind == "Reward" then
+		Effects.Reward(...)
+	elseif kind == "Confetti" then
+		Effects.Confetti()
+	elseif kind == "Upgrade" then
+		Effects.Play("Upgrade")
+		Effects.Toast("✅ ¡Mejora comprada!", "info")
+	elseif kind == "Hit" then
+		Effects.HitDealt(...)
+	elseif kind == "Hurt" then
+		Effects.Hurt(...)
+	elseif kind == "Knockback" then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			root.AssemblyLinearVelocity += (...)
+		end
+	elseif kind == "Killed" then
+		local victim, dropped = ...
+		Effects.LastCombat = 0
+		Effects.Play("KO")
+		bigNumber("⚔️ ¡Eliminaste a " .. victim .. "!", Color3.fromRGB(255, 120, 120))
+		if dropped > 0 then
+			Effects.Toast("💰 ¡Soltó " .. Util.Format(dropped) .. " orbes! Recógelos rápido", "gold")
+		end
+	elseif kind == "Died" then
+		local killer, dropped = ...
+		Effects.LastCombat = 0
+		Effects.Play("KO", 0.8)
+		bigNumber(killer and ("💀 Te eliminó " .. killer) or "💀 Has caído", Color3.fromRGB(255, 90, 90))
+		if dropped > 0 then
+			Effects.Toast("Perdiste " .. Util.Format(dropped) .. " orbes de tu mochila. ¡Vende más seguido!", "warn")
+		end
+	end
+end
+
+-- Golpe que tú diste: número de daño + pequeña sacudida
+function Effects.HitDealt(position, damage)
+	Effects.LastCombat = os.clock()
+	floatText(position + Vector3.new(0, 2, 0), "-" .. math.floor(damage), Color3.fromRGB(255, 70, 70), true)
+	task.spawn(function()
+		local cam = workspace.CurrentCamera
+		for _ = 1, 4 do
+			cam.CFrame *= CFrame.Angles(math.rad(math.random(-6, 6) / 10), math.rad(math.random(-6, 6) / 10), 0)
+			RunService.RenderStepped:Wait()
+		end
+	end)
+end
+
+-- Golpe que recibiste: borde rojo en pantalla
+function Effects.Hurt(damage, attacker)
+	Effects.LastCombat = os.clock()
+	local vignette = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 40, Parent = gui })
+	local stroke = new("UIStroke", { Thickness = 40, Color = Color3.fromRGB(255, 30, 30), Transparency = 0.35, Parent = vignette })
+	tween(stroke, 0.5, { Transparency = 1 })
+	Debris:AddItem(vignette, 0.6)
+end
+
+function Effects.Init()
+	sfxGroup = new("SoundGroup", { Name = "SFX", Volume = 0.8, Parent = SoundService })
+	gui = new("ScreenGui", {
+		Name = "Effects", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	toastHolder = new("Frame", {
+		Size = UDim2.fromOffset(440, 300), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 130),
+		BackgroundTransparency = 1, Parent = gui,
+	}, { new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	announceHolder = new("Frame", {
+		Size = UDim2.fromOffset(760, 130), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60),
+		BackgroundTransparency = 1, Parent = gui,
+	}, { new("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	comboLabel = new("TextLabel", {
+		Size = UDim2.fromOffset(240, 60), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -30, 0.38, 0),
+		BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
+		TextColor3 = Color3.fromRGB(255, 120, 220), Rotation = 8, Visible = false, Parent = gui,
+	}, { new("UIStroke", { Thickness = 3 }), new("UIScale", {}) })
+
+	RunService.Heartbeat:Connect(function()
+		if comboLabel.Visible and os.clock() - lastCollect > 1.3 then
+			comboLabel.Visible = false
+			combo = 0
+		end
+	end)
+end
+
+return Effects

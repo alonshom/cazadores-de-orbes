@@ -1,0 +1,893 @@
+--[[
+	UI — HUD + paneles, todo creado por código (no necesitas diseñar nada
+	en Studio). Botones grandes para móvil, contador de monedas animado,
+	barra de mochila, insignia "!" cuando hay regalos por reclamar.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local player = Players.LocalPlayer
+local UI = {}
+local Client, Effects, new, tween
+
+local gui, uiScale
+local hud = {}
+local panel, panelTitle, panelContent
+local current -- { name, sig, render, eggId }
+local liveLabels = {}
+local shownCoins = 0
+local autoHatch = false
+
+local FONT = Enum.Font.FredokaOne
+local GREEN = Color3.fromRGB(70, 200, 90)
+local GRAY = Color3.fromRGB(120, 120, 135)
+local BLUE = Color3.fromRGB(70, 130, 255)
+local GOLD = Color3.fromRGB(255, 190, 40)
+local DARK = Color3.fromRGB(30, 32, 48)
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r or 12) })
+end
+
+local function stroke(th)
+	return new("UIStroke", { Thickness = th or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(0, 0, 0), Transparency = 0.3 })
+end
+
+local function text(props)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = FONT
+	props.TextScaled = true
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	local label = new("TextLabel", props, { new("UIStroke", { Thickness = 1.5 }) })
+	return label
+end
+
+local function button(props, onClick)
+	local b = new("TextButton", {
+		Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, LayoutOrder = props.LayoutOrder,
+		BackgroundColor3 = props.Color or GREEN, Text = props.Text or "", Font = FONT, TextScaled = true,
+		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, Parent = props.Parent,
+	}, { corner(props.Radius or 10), stroke(2), new("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }) })
+	local scale = new("UIScale", { Parent = b })
+	b.MouseButton1Down:Connect(function()
+		tween(scale, 0.08, { Scale = 0.92 })
+	end)
+	b.MouseButton1Up:Connect(function()
+		tween(scale, 0.15, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+	b.MouseLeave:Connect(function()
+		tween(scale, 0.15, { Scale = 1 })
+	end)
+	b.Activated:Connect(function()
+		Effects.Play("Click")
+		if onClick then
+			onClick()
+		end
+	end)
+	return b
+end
+
+local function action(name, ...)
+	return Client.Action(name, ...)
+end
+
+local function promptPass(key)
+	local pass = Config.GamePasses[key]
+	if pass.Id == 0 then
+		Effects.Toast("Configura el ID del pase '" .. key .. "' en Config.lua", "warn")
+		return
+	end
+	MarketplaceService:PromptGamePassPurchase(player, pass.Id)
+end
+
+local function promptProduct(product)
+	if product.Id == 0 then
+		Effects.Toast("Configura el ID del producto '" .. product.Key .. "' en Config.lua", "warn")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, product.Id)
+end
+
+local function owns(state, key)
+	return state.Passes and state.Passes[key] == true
+end
+
+local function sessionTime(state)
+	return state.SessionTime + (os.clock() - Client.StateTime)
+end
+
+local function dailyReadyIn(state)
+	return math.max(0, state.DailyReadyIn - (os.clock() - Client.StateTime))
+end
+
+local function giftsReady(state)
+	local n = 0
+	if dailyReadyIn(state) <= 0 then
+		n += 1
+	end
+	local t = sessionTime(state)
+	for i, gift in ipairs(Config.PlaytimeGifts) do
+		if not state.PlaytimeClaimed[i] and t >= gift.Minutes * 60 then
+			n += 1
+		end
+	end
+	return n
+end
+
+---------------------------------------------------------------------------
+-- HUD
+---------------------------------------------------------------------------
+local function pill(order, icon, color)
+	local frame = new("Frame", {
+		Size = UDim2.fromOffset(230, 46), BackgroundColor3 = DARK, BackgroundTransparency = 0.15,
+		LayoutOrder = order, Parent = hud.stats,
+	}, { corner(23), stroke(2) })
+	new("UIScale", { Parent = frame })
+	new("Frame", { Size = UDim2.fromOffset(46, 46), BackgroundColor3 = color, Parent = frame }, {
+		corner(23),
+		text({ Size = UDim2.fromScale(1, 1), Text = icon }),
+	})
+	local label = text({ Size = UDim2.new(1, -60, 0.8, 0), Position = UDim2.new(0, 54, 0.1, 0), Text = "0",
+		TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	return frame, label
+end
+
+local function buildHud()
+	hud.stats = new("Frame", { Size = UDim2.fromOffset(240, 260), Position = UDim2.fromOffset(12, 12), BackgroundTransparency = 1, Parent = gui },
+		{ new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	hud.coinPill, hud.coins = pill(1, "🪙", GOLD)
+	Effects.CoinTarget = hud.coinPill
+
+	hud.bagPill, hud.bag = pill(2, "🎒", BLUE)
+	hud.bagFill = new("Frame", { Size = UDim2.new(0, 0, 0, 6), Position = UDim2.new(0, 54, 1, -9),
+		BackgroundColor3 = Color3.fromRGB(90, 220, 255), BorderSizePixel = 0, Parent = hud.bagPill }, { corner(3) })
+
+	hud.multPill, hud.mult = pill(3, "✨", Color3.fromRGB(200, 100, 255))
+	hud.rebirthPill, hud.rebirth = pill(4, "🔁", Color3.fromRGB(255, 120, 80))
+	hud.boost = text({ Size = UDim2.fromOffset(230, 28), LayoutOrder = 5, Text = "", Visible = false,
+		TextColor3 = Color3.fromRGB(255, 230, 80), Parent = hud.stats })
+
+	-- botones laterales
+	local side = new("Frame", { Size = UDim2.fromOffset(84, 520), AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.64, 0), BackgroundTransparency = 1, Parent = gui },
+		{ new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local defs = {
+		{ "Shop", "🛒", "Tienda", Color3.fromRGB(70, 200, 90) },
+		{ "Weapons", "⚔️", "Armas", Color3.fromRGB(230, 70, 70) },
+		{ "Pets", "🐾", "Mascotas", Color3.fromRGB(255, 150, 60) },
+		{ "Rebirth", "🔁", "Renacer", Color3.fromRGB(200, 100, 255) },
+		{ "Gifts", "🎁", "Regalos", Color3.fromRGB(255, 80, 120) },
+		{ "Passes", "💎", "Pases", Color3.fromRGB(70, 170, 255) },
+	}
+	for i, d in ipairs(defs) do
+		local b = button({ Size = UDim2.fromOffset(78, 78), Color = d[4], LayoutOrder = i, Radius = 16, Parent = side }, function()
+			UI.Open(d[1])
+		end)
+		text({ Size = UDim2.new(1, 0, 0.62, 0), Text = d[2], Parent = b })
+		text({ Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.68), Text = d[3], Parent = b })
+		if d[1] == "Gifts" then
+			hud.giftBadge = new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -16, 0, -10),
+				BackgroundColor3 = Color3.fromRGB(255, 50, 50), Visible = false, Parent = b }, { corner(14), stroke(2) })
+			hud.giftBadgeText = text({ Size = UDim2.fromScale(1, 1), Text = "!", Parent = hud.giftBadge })
+		end
+	end
+
+	-- indicador de zona segura / combate
+	hud.status = text({ Size = UDim2.fromOffset(300, 34), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -94),
+		Text = "", Visible = false, Parent = gui })
+
+	-- botón "vender" a la derecha (lejos de la barra de objetos)
+	hud.sell = button({ Size = UDim2.fromOffset(170, 64), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.42, 0),
+		Color = Color3.fromRGB(60, 200, 90), Text = "💰 VENDER", Radius = 16, Parent = gui }, function()
+		if os.clock() < hud.sellReadyAt then
+			return
+		end
+		local res = action("GoSell")
+		if res and res.ok then
+			hud.sellReadyAt = os.clock() + Config.PvP.GoSellCooldown
+		end
+	end)
+	hud.sellReadyAt = 0
+
+	-- botón "comprar isla" (aparece al acercarte a la puerta de la siguiente isla)
+	hud.zoneBuy = button({ Size = UDim2.fromOffset(320, 74), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150),
+		Color = GOLD, Text = "", Radius = 18, Parent = gui }, function()
+		if hud.zoneBuyIndex then
+			action("BuyZone", hud.zoneBuyIndex)
+		end
+	end)
+	hud.zoneBuy.Visible = false
+end
+
+---------------------------------------------------------------------------
+-- Panel genérico
+---------------------------------------------------------------------------
+local function buildPanel()
+	panel = new("Frame", { Size = UDim2.fromOffset(600, 420), AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52), BackgroundColor3 = DARK, Visible = false, Parent = gui },
+		{ corner(18), stroke(3) })
+	new("UIScale", { Parent = panel })
+	panelTitle = text({ Size = UDim2.new(1, -80, 0, 44), Position = UDim2.fromOffset(16, 8),
+		TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = panel })
+	button({ Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -54, 0, 8), Color = Color3.fromRGB(230, 70, 70),
+		Text = "X", Parent = panel }, function()
+		UI.Close()
+	end)
+	panelContent = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -70), Position = UDim2.fromOffset(12, 60),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = panel })
+end
+
+local function clearContent()
+	liveLabels = {}
+	for _, child in ipairs(panelContent:GetChildren()) do
+		child:Destroy()
+	end
+end
+
+local function listLayout(padding)
+	new("UIListLayout", { Padding = UDim.new(0, padding or 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
+end
+
+local function row(order, height, color)
+	return new("Frame", { Size = UDim2.new(1, -10, 0, height or 64), BackgroundColor3 = color or Color3.fromRGB(45, 48, 70),
+		LayoutOrder = order, Parent = panelContent }, { corner(12) })
+end
+
+local function section(order, title)
+	text({ Size = UDim2.new(1, -10, 0, 30), Text = title, LayoutOrder = order, TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left, Parent = panelContent })
+end
+
+---------------------------------------------------------------------------
+-- Panel: Tienda
+---------------------------------------------------------------------------
+local Panels = {}
+
+Panels.Shop = {
+	title = "🛒 Tienda de mejoras",
+	sig = function(s)
+		local parts = {}
+		for key, up in pairs(Config.Upgrades) do
+			local lvl = s.Upgrades[key]
+			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= up.Cost(lvl)))
+		end
+		table.sort(parts)
+		return table.concat(parts) .. tostring(s.RandomRestricted)
+	end,
+	render = function(s)
+		listLayout()
+		local keys = {}
+		for key in pairs(Config.Upgrades) do
+			table.insert(keys, key)
+		end
+		table.sort(keys, function(a, b)
+			return Config.Upgrades[a].Order < Config.Upgrades[b].Order
+		end)
+		for i, key in ipairs(keys) do
+			local up = Config.Upgrades[key]
+			local lvl = s.Upgrades[key]
+			local r = row(i, 70)
+			text({ Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(8, 7), Text = up.Icon, Parent = r })
+			text({ Size = UDim2.new(0.5, -70, 0, 30), Position = UDim2.fromOffset(70, 6), Text = up.Name .. "  (Nv. " .. lvl .. ")",
+				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			local cur = up.Value(lvl)
+			local nextText = lvl < up.Max and (Util.Format(cur) .. " → " .. Util.Format(up.Value(lvl + 1)) .. up.Unit) or "MÁXIMO"
+			text({ Size = UDim2.new(0.5, -70, 0, 24), Position = UDim2.fromOffset(70, 38), Text = nextText,
+				TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			if lvl < up.Max then
+				local cost = up.Cost(lvl)
+				button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 10),
+					Color = s.Coins >= cost and GREEN or GRAY, Text = "🪙 " .. Util.Format(cost), Parent = r }, function()
+					action("Upgrade", key)
+				end)
+			end
+		end
+		if not s.RandomRestricted then
+			section(10, "Paquetes de monedas (escalan con tu progreso)")
+			for i, product in ipairs(Config.DevProducts) do
+				local r = row(10 + i, 60)
+				local desc = product.Coins and ("🪙 " .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
+					or product.Name
+				text({ Size = UDim2.new(1, -200, 0.8, 0), Position = UDim2.new(0, 12, 0.1, 0), Text = product.Icon .. " " .. desc,
+					TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+				button({ Size = UDim2.fromOffset(170, 46), Position = UDim2.new(1, -180, 0, 7), Color = Color3.fromRGB(0, 170, 120),
+					Text = "R$ " .. product.Robux, Parent = r }, function()
+					promptProduct(product)
+				end)
+			end
+		end
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Armas (PvP)
+---------------------------------------------------------------------------
+Panels.Weapons = {
+	title = "⚔️ Armas — ¡roba los orbes de otros jugadores!",
+	sig = function(s)
+		local parts = { s.Weapon }
+		for _, w in ipairs(Config.Weapons) do
+			table.insert(parts, tostring(s.Weapons[w.Id]) .. tostring(s.Coins >= w.Price))
+		end
+		return table.concat(parts, "|")
+	end,
+	render = function(s)
+		listLayout(8)
+		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 0, TextColor3 = Color3.fromRGB(230, 230, 240), TextWrapped = true,
+			Text = "Al eliminar a alguien suelta el " .. math.floor(Config.PvP.DropPercent * 100) .. "% de los orbes de su MOCHILA. Las monedas vendidas están a salvo. Sin PvP en zonas 🛡️ seguras.",
+			Parent = panelContent })
+		for i, w in ipairs(Config.Weapons) do
+			local r = row(i, 74)
+			local ownedW = s.Weapons[w.Id] == true
+			local equipped = s.Weapon == w.Id
+			text({ Size = UDim2.fromOffset(58, 58), Position = UDim2.fromOffset(8, 8), Text = w.Icon, Parent = r })
+			text({ Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(74, 6), Text = w.Name,
+				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = w.Color, Parent = r })
+			local stats = "💥 " .. w.Damage .. "  ⏱️ " .. w.Cooldown .. "s  📏 " .. w.Range .. (w.AoE and "  🌀 En área" or "")
+			text({ Size = UDim2.new(1, -260, 0, 24), Position = UDim2.fromOffset(74, 40), Text = stats,
+				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Parent = r })
+			local label, color
+			if equipped then
+				label, color = "✅ Equipada", GRAY
+			elseif ownedW then
+				label, color = "Equipar", BLUE
+			else
+				label, color = "🪙 " .. Util.Format(w.Price), s.Coins >= w.Price and GREEN or GRAY
+			end
+			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 12), Color = color, Text = label, Parent = r }, function()
+				if not equipped then
+					action(ownedW and "EquipWeapon" or "BuyWeapon", w.Id)
+				end
+			end)
+		end
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Mascotas
+---------------------------------------------------------------------------
+local deleteMode = false
+local guideMode = false
+
+-- Texto del bonus extra por rareza (imán / velocidad)
+local function perkText(rarityKey)
+	local perk = Config.RarityPerks[rarityKey]
+	if not perk then
+		return ""
+	end
+	local parts = {}
+	if perk.Magnet then
+		table.insert(parts, "🧲+" .. perk.Magnet)
+	end
+	if perk.Speed then
+		table.insert(parts, "👟+" .. perk.Speed)
+	end
+	return table.concat(parts, " ")
+end
+
+local function renderPetGuide(s)
+	local order = 10
+	local function line(txt, h, color)
+		order += 1
+		text({ Size = UDim2.new(1, -10, 0, h or 30), Text = txt, LayoutOrder = order, TextWrapped = true,
+			TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Parent = panelContent })
+	end
+	local function head(txt)
+		order += 1
+		section(order, txt)
+	end
+	head("📖 ¿Cómo te ayudan las mascotas?")
+	line("✨ Cada mascota EQUIPADA suma su % a todos los orbes que recoges.", 28)
+	line("Ej.: +10% + 30% + 70% = +110%  →  recoges x2.1 orbes.", 28, Color3.fromRGB(150, 255, 170))
+	line("🐾 Puedes equipar " .. s.MaxEquipped .. " a la vez (VIP: +2). Usa ⭐ Equipar mejores.", 28)
+	line("🌟 Las de rareza Rara o mejor dan además IMÁN 🧲 (recoges de más lejos) y VELOCIDAD 👟.", 46)
+
+	head("💎 Bonus extra por rareza")
+	for _, key in ipairs({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }) do
+		local r = Config.Rarities[key]
+		local perk = perkText(key)
+		line(r.Name .. ":  " .. (perk ~= "" and perk or "solo % de orbes"), 26, r.Color)
+	end
+
+	head("📚 Todas las mascotas")
+	for _, egg in ipairs(Config.Eggs) do
+		line("🥚 " .. egg.Name .. "  (" .. Config.Zones[egg.Zone].Name .. ")", 28, GOLD)
+		for _, entry in ipairs(egg.Pets) do
+			local def = Config.Pets[entry.Pet]
+			local r = Config.Rarities[def.Rarity]
+			local perk = perkText(def.Rarity)
+			line("   " .. def.Icon .. " " .. def.Name .. "  •  " .. r.Name .. "  •  +" .. Util.Format(def.Boost * 100) .. "% orbes"
+				.. (perk ~= "" and ("  " .. perk) or ""), 24, r.Color)
+		end
+	end
+	head("🎨 Coleccionables")
+	line("Todos ven tus mascotas volando a tu lado: ¡presume las Míticas y Secretas!", 46)
+end
+
+Panels.Pets = {
+	title = "🐾 Mascotas",
+	sig = function(s)
+		return #s.Pets .. ":" .. table.concat(s.Equipped, ",") .. ":" .. s.MaxEquipped .. tostring(deleteMode) .. tostring(guideMode)
+	end,
+	render = function(s)
+		panelTitle.Text = "🐾 Mascotas  " .. #s.Equipped .. "/" .. s.MaxEquipped .. " equipadas  •  " .. #s.Pets .. "/" .. s.MaxPets
+		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 48), BackgroundTransparency = 1, LayoutOrder = 0, Parent = panelContent })
+		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.76, 0), Color = guideMode and GOLD or BLUE,
+			Text = guideMode and "↩️ Volver" or "📖 Guía", Parent = bar }, function()
+			guideMode = not guideMode
+			UI.Refresh(true)
+		end)
+		if guideMode then
+			new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
+			renderPetGuide(s)
+			return
+		end
+		button({ Size = UDim2.new(0.24, -4, 1, 0), Color = GREEN, Text = "⭐ Equipar mejores", Parent = bar }, function()
+			action("EquipBest")
+		end)
+		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.25, 0), Color = deleteMode and Color3.fromRGB(230, 70, 70) or GRAY,
+			Text = deleteMode and "🗑️ Borrando… (toca)" or "🗑️ Modo borrar", Parent = bar }, function()
+			deleteMode = not deleteMode
+			UI.Refresh(true)
+		end)
+		button({ Size = UDim2.new(0.24, -4, 1, 0), Position = UDim2.fromScale(0.5, 0), Color = Color3.fromRGB(200, 90, 60),
+			Text = "🧹 Borrar débiles", Parent = bar }, function()
+			local res = action("DeleteWeak")
+			if res and res.ok then
+				Effects.Toast("Se borraron " .. res.removed .. " mascotas comunes", "info")
+			end
+		end)
+
+		-- resumen de lo que te dan tus mascotas equipadas
+		local extras = {}
+		if (s.PetMagnet or 0) > 0 then
+			table.insert(extras, "🧲 +" .. s.PetMagnet .. " imán")
+		end
+		if (s.PetSpeed or 0) > 0 then
+			table.insert(extras, "👟 +" .. s.PetSpeed .. " velocidad")
+		end
+		text({ Size = UDim2.new(1, -10, 0, 30), LayoutOrder = 1, TextColor3 = Color3.fromRGB(150, 255, 170),
+			Text = "Tus mascotas te dan: ✨ +" .. Util.Format(((s.PetBoost or 1) - 1) * 100) .. "% orbes"
+				.. (#extras > 0 and ("  •  " .. table.concat(extras, "  •  ")) or ""), Parent = panelContent })
+
+		local grid = new("Frame", { Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+			LayoutOrder = 2, Parent = panelContent }, {
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(104, 120), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
+
+		local sorted = table.clone(s.Pets)
+		table.sort(sorted, function(a, b)
+			local ea, eb = table.find(s.Equipped, a.U) ~= nil, table.find(s.Equipped, b.U) ~= nil
+			if ea ~= eb then
+				return ea
+			end
+			return Config.Pets[a.I].Boost > Config.Pets[b.I].Boost
+		end)
+		if #sorted == 0 then
+			text({ Size = UDim2.new(1, -10, 0, 40), Text = "Aún no tienes mascotas: ¡abre un huevo! 🥚", LayoutOrder = 3, Parent = panelContent })
+		end
+		for i, pet in ipairs(sorted) do
+			local def = Config.Pets[pet.I]
+			local rarity = Config.Rarities[def.Rarity]
+			local equipped = table.find(s.Equipped, pet.U) ~= nil
+			local card = button({ Size = UDim2.fromOffset(104, 120), LayoutOrder = i, Color = Color3.fromRGB(50, 54, 80), Parent = grid }, function()
+				if deleteMode then
+					if equipped then
+						Effects.Toast("Desequípala antes de borrarla", "warn")
+					else
+						action("DeletePet", pet.U)
+					end
+				else
+					action("Equip", pet.U)
+				end
+			end)
+			local border = card:FindFirstChildOfClass("UIStroke")
+			border.Color = equipped and Color3.fromRGB(80, 255, 120) or rarity.Color
+			border.Thickness = equipped and 4 or 2
+			border.Transparency = 0
+			text({ Size = UDim2.new(1, 0, 0.5, 0), Text = def.Icon, Parent = card })
+			text({ Size = UDim2.new(1, 0, 0.18, 0), Position = UDim2.fromScale(0, 0.5), Text = def.Name, Parent = card })
+			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.68), Text = rarity.Name, TextColor3 = rarity.Color, Parent = card })
+			local perk = perkText(def.Rarity)
+			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "+" .. Util.Format(def.Boost * 100) .. "%"
+				.. (perk ~= "" and (" " .. perk) or ""),
+				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = card })
+			if equipped then
+				text({ Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(2, 2), Text = "✅", Parent = card })
+			end
+		end
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Huevo (probabilidades SIEMPRE visibles antes de comprar)
+---------------------------------------------------------------------------
+Panels.Egg = {
+	title = "🥚 Huevo",
+	sig = function(s)
+		local egg = Config.EggById[current.eggId]
+		return tostring(s.Coins >= egg.Price) .. tostring(s.Coins >= egg.Price * 3) .. tostring(owns(s, "Lucky"))
+			.. tostring(owns(s, "TripleHatch")) .. tostring(autoHatch) .. s.Pity .. s.Zone
+	end,
+	render = function(s)
+		local egg = Config.EggById[current.eggId]
+		local lucky = owns(s, "Lucky")
+		panelTitle.Text = "🥚 " .. egg.Name .. "  —  🪙 " .. Util.Format(egg.Price)
+		listLayout(6)
+		if egg.Zone > s.Zone then
+			text({ Size = UDim2.new(1, -10, 0, 34), Text = "🔒 Desbloquea " .. Config.Zones[egg.Zone].Name .. " para abrir este huevo",
+				TextColor3 = Color3.fromRGB(255, 120, 100), LayoutOrder = 0, Parent = panelContent })
+		end
+		section(1, "Probabilidades" .. (lucky and " (🍀 Súper Suerte activa)" or ""))
+		for i, entry in ipairs(Config.GetEggOdds(egg, lucky)) do
+			local def = Config.Pets[entry.Pet]
+			local rarity = Config.Rarities[def.Rarity]
+			local r = row(1 + i, 40)
+			text({ Size = UDim2.new(0.6, 0, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), Text = def.Icon .. " " .. def.Name .. "  (+" .. Util.Format(def.Boost * 100) .. "%)",
+				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			local pct = entry.Chance >= 1 and string.format("%.1f%%", entry.Chance) or string.format("%.3f%%", entry.Chance)
+			text({ Size = UDim2.new(0.38, 0, 0.8, 0), Position = UDim2.new(0.6, 0, 0.1, 0), Text = rarity.Name .. "  " .. pct,
+				TextColor3 = rarity.Color, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
+		end
+		text({ Size = UDim2.new(1, -10, 0, 24), LayoutOrder = 20, TextColor3 = Color3.fromRGB(180, 190, 255),
+			Text = "🎯 Garantía: lo más raro de este huevo en " .. math.max(0, Config.PityThreshold - s.Pity) .. " aperturas", Parent = panelContent })
+
+		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 56), BackgroundTransparency = 1, LayoutOrder = 30, Parent = panelContent })
+		button({ Size = UDim2.new(0.32, -4, 1, 0), Color = s.Coins >= egg.Price and GREEN or GRAY,
+			Text = "Abrir x1  🪙" .. Util.Format(egg.Price), Parent = bar }, function()
+			UI.Hatch(egg.Id, 1)
+		end)
+		button({ Size = UDim2.new(0.32, -4, 1, 0), Position = UDim2.fromScale(0.34, 0),
+			Color = not owns(s, "TripleHatch") and Color3.fromRGB(70, 170, 255) or (s.Coins >= egg.Price * 3 and GREEN or GRAY),
+			Text = owns(s, "TripleHatch") and ("Abrir x3  🪙" .. Util.Format(egg.Price * 3)) or "🔒 Abrir x3 (Pase)", Parent = bar }, function()
+			if owns(s, "TripleHatch") then
+				UI.Hatch(egg.Id, 3)
+			else
+				promptPass("TripleHatch")
+			end
+		end)
+		button({ Size = UDim2.new(0.32, -4, 1, 0), Position = UDim2.fromScale(0.68, 0),
+			Color = autoHatch and Color3.fromRGB(230, 150, 40) or Color3.fromRGB(150, 100, 255),
+			Text = autoHatch and "⏹️ Parar auto" or "🔄 Auto abrir", Parent = bar }, function()
+			autoHatch = not autoHatch
+			UI.Refresh(true)
+		end)
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Renacer
+---------------------------------------------------------------------------
+Panels.Rebirth = {
+	title = "🔁 Renacer",
+	sig = function(s)
+		return s.Rebirths .. tostring(s.Coins >= Config.Rebirth.Cost(s.Rebirths)) .. math.floor(s.Coins / Config.Rebirth.Cost(s.Rebirths) * 20)
+	end,
+	render = function(s)
+		listLayout(10)
+		local cost = Config.Rebirth.Cost(s.Rebirths)
+		local cur, nxt = Config.Rebirth.Mult(s.Rebirths), Config.Rebirth.Mult(s.Rebirths + 1)
+		text({ Size = UDim2.new(1, -10, 0, 60), LayoutOrder = 1, Text = "Orbes x" .. cur .. "  ➜  x" .. nxt,
+			TextColor3 = Color3.fromRGB(200, 150, 255), Parent = panelContent })
+		text({ Size = UDim2.new(1, -10, 0, 50), LayoutOrder = 2, TextColor3 = Color3.fromRGB(220, 220, 230),
+			Text = "Pierdes monedas y zonas. CONSERVAS mascotas y mejoras.\n¡Cada renacimiento te hace mucho más rápido!", Parent = panelContent })
+		local barBg = new("Frame", { Size = UDim2.new(1, -10, 0, 34), BackgroundColor3 = Color3.fromRGB(20, 20, 30), LayoutOrder = 3, Parent = panelContent }, { corner(17) })
+		local progress = math.clamp(s.Coins / cost, 0, 1)
+		new("Frame", { Size = UDim2.fromScale(progress, 1), BackgroundColor3 = Color3.fromRGB(200, 100, 255), Parent = barBg }, { corner(17) })
+		text({ Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), Text = "🪙 " .. Util.Format(s.Coins) .. " / " .. Util.Format(cost), Parent = barBg })
+		local holder = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundTransparency = 1, LayoutOrder = 4, Parent = panelContent })
+		button({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromScale(0.2, 0), Color = progress >= 1 and Color3.fromRGB(200, 100, 255) or GRAY,
+			Text = "🔁 ¡RENACER!", Parent = holder }, function()
+			local res = action("Rebirth")
+			if res and res.ok then
+				UI.Close()
+			end
+		end)
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Regalos (diario + tiempo jugado)
+---------------------------------------------------------------------------
+Panels.Gifts = {
+	title = "🎁 Regalos",
+	sig = function(s)
+		local t = sessionTime(s)
+		local parts = { tostring(dailyReadyIn(s) <= 0), s.DailyStreak }
+		for i, gift in ipairs(Config.PlaytimeGifts) do
+			table.insert(parts, tostring(s.PlaytimeClaimed[i]) .. tostring(t >= gift.Minutes * 60))
+		end
+		return table.concat(parts, "|")
+	end,
+	render = function(s)
+		listLayout(8)
+		section(0, "📅 Racha diaria (no la pierdas: se reinicia si faltas 2 días)")
+		local days = new("Frame", { Size = UDim2.new(1, -10, 0, 84), BackgroundTransparency = 1, LayoutOrder = 1, Parent = panelContent },
+			{ new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }) })
+		local streak = s.DailyBroken and 0 or s.DailyStreak
+		local ready = dailyReadyIn(s) <= 0
+		for d, amount in ipairs(Config.DailyRewards) do
+			local done = d <= streak and not (ready and streak == #Config.DailyRewards)
+			local isNext = ready and d == (streak % #Config.DailyRewards) + 1
+			local box = new("Frame", { Size = UDim2.fromOffset(74, 84), BackgroundColor3 = done and GREEN or (isNext and GOLD or Color3.fromRGB(55, 58, 85)), Parent = days }, { corner(10), stroke(2) })
+			text({ Size = UDim2.new(1, 0, 0.3, 0), Text = "Día " .. d, Parent = box })
+			text({ Size = UDim2.new(1, 0, 0.4, 0), Position = UDim2.fromScale(0, 0.3), Text = d == #Config.DailyRewards and "🔥" or "🪙", Parent = box })
+			text({ Size = UDim2.new(1, 0, 0.28, 0), Position = UDim2.fromScale(0, 0.7),
+				Text = Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, amount)), Parent = box })
+		end
+		local claimBar = new("Frame", { Size = UDim2.new(1, -10, 0, 50), BackgroundTransparency = 1, LayoutOrder = 2, Parent = panelContent })
+		local claim = button({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromScale(0.2, 0), Color = ready and GOLD or GRAY,
+			Text = ready and "🎁 ¡RECLAMAR!" or "", Parent = claimBar }, function()
+			action("ClaimDaily")
+		end)
+		if not ready then
+			table.insert(liveLabels, function()
+				claim.Text = "Vuelve en " .. Util.FormatTime(dailyReadyIn(Client.State))
+			end)
+		end
+
+		section(3, "⏱️ Regalos por tiempo jugado (en esta sesión)")
+		for i, gift in ipairs(Config.PlaytimeGifts) do
+			local r = row(3 + i, 54)
+			local label = gift.Type == "Coins" and ("🪙 " .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, gift.Amount)))
+				or ("⚡ Boost x2 " .. Util.FormatTime(gift.Seconds))
+			text({ Size = UDim2.new(0.55, 0, 0.7, 0), Position = UDim2.new(0, 12, 0.15, 0), Text = label,
+				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			local claimed = s.PlaytimeClaimed[i]
+			local b = button({ Size = UDim2.fromOffset(180, 42), Position = UDim2.new(1, -190, 0, 6), Color = GRAY,
+				Text = claimed and "✅ Reclamado" or "", Parent = r }, function()
+				if not claimed then
+					action("ClaimPlaytime", i)
+				end
+			end)
+			if not claimed then
+				table.insert(liveLabels, function()
+					local left = gift.Minutes * 60 - sessionTime(Client.State)
+					if left <= 0 then
+						b.Text = "🎁 ¡Reclamar!"
+						b.BackgroundColor3 = GOLD
+					else
+						b.Text = "⏳ " .. Util.FormatTime(left)
+					end
+				end)
+			end
+		end
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Pases
+---------------------------------------------------------------------------
+Panels.Passes = {
+	title = "💎 Pases (¡para siempre!)",
+	sig = function(s)
+		local parts = {}
+		for key in pairs(Config.GamePasses) do
+			table.insert(parts, key .. tostring(owns(s, key)))
+		end
+		table.sort(parts)
+		return table.concat(parts) .. tostring(s.RandomRestricted)
+	end,
+	render = function(s)
+		listLayout(8)
+		local keys = {}
+		for key, pass in pairs(Config.GamePasses) do
+			if not (pass.AffectsRandom and s.RandomRestricted) then
+				table.insert(keys, key)
+			end
+		end
+		table.sort(keys, function(a, b)
+			return Config.GamePasses[a].Order < Config.GamePasses[b].Order
+		end)
+		for i, key in ipairs(keys) do
+			local pass = Config.GamePasses[key]
+			local r = row(i, 76)
+			text({ Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(8, 8), Text = pass.Icon, Parent = r })
+			text({ Size = UDim2.new(1, -270, 0, 30), Position = UDim2.fromOffset(76, 6), Text = pass.Name,
+				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Parent = r })
+			text({ Size = UDim2.new(1, -270, 0, 34), Position = UDim2.fromOffset(76, 36), Text = pass.Desc,
+				TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = Color3.fromRGB(220, 220, 230), Parent = r })
+			local has = owns(s, key)
+			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 13), Color = has and GRAY or Color3.fromRGB(0, 170, 120),
+				Text = has and "✅ Tuyo" or ("R$ " .. pass.Robux), Parent = r }, function()
+				if not has then
+					promptPass(key)
+				end
+			end)
+		end
+	end,
+}
+
+---------------------------------------------------------------------------
+-- API
+---------------------------------------------------------------------------
+function UI.Open(name, eggId)
+	if current and current.name == name and current.eggId == eggId then
+		UI.Close()
+		return
+	end
+	if name ~= "Egg" then
+		autoHatch = false
+	end
+	current = { name = name, eggId = eggId, sig = nil }
+	panelTitle.Text = Panels[name].title
+	panel.Visible = true
+	local scale = panel:FindFirstChildOfClass("UIScale")
+	scale.Scale = 0.6
+	tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	UI.Refresh(true)
+end
+
+function UI.OpenEgg(eggId)
+	if not current or current.eggId ~= eggId then
+		UI.Open("Egg", eggId)
+	end
+end
+
+function UI.Close()
+	current = nil
+	autoHatch = false
+	panel.Visible = false
+	clearContent()
+end
+
+function UI.Refresh(force)
+	local s = Client.State
+	if not current or not s then
+		return
+	end
+	local def = Panels[current.name]
+	local sig = def.sig(s)
+	if force or sig ~= current.sig then
+		current.sig = sig
+		local pos = panelContent.CanvasPosition
+		clearContent()
+		panelTitle.Text = def.title
+		def.render(s)
+		panelContent.CanvasPosition = pos
+	end
+end
+
+function UI.Hatch(eggId, amount)
+	if Effects.Hatching then
+		return false
+	end
+	local res = action("Hatch", eggId, amount)
+	if res and res.ok then
+		Effects.Hatch(res.results, Config.EggById[eggId])
+		return true
+	elseif res and res.needPass then
+		promptPass(res.needPass)
+	end
+	autoHatch = false
+	UI.Refresh(true)
+	return false
+end
+
+function UI.SetZoneBuy(index)
+	if not hud.zoneBuy then
+		return
+	end
+	hud.zoneBuyIndex = index
+	hud.zoneBuy.Visible = index ~= nil
+	if index then
+		local zone = Config.Zones[index]
+		local s = Client.State
+		local can = s and s.Coins >= zone.Price
+		hud.zoneBuy.Text = "🔓 COMPRAR " .. string.upper(zone.Name) .. "\n🪙 " .. Util.Format(zone.Price)
+		hud.zoneBuy.BackgroundColor3 = can and GOLD or GRAY
+	end
+end
+
+function UI.OnState(s)
+	UI.Refresh(false)
+end
+
+function UI.Init(client, effects)
+	Client, Effects = client, effects
+	new, tween = effects.new, effects.tween
+
+	gui = new("ScreenGui", { Name = "Main", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui") })
+	uiScale = new("UIScale", { Parent = gui })
+	local function rescale()
+		local y = workspace.CurrentCamera.ViewportSize.Y
+		uiScale.Scale = math.clamp(y / 820, 0.55, 1.25)
+	end
+	rescale()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+
+	buildHud()
+	buildPanel()
+
+	-- animación por frame: contador de monedas, mochila, temporizadores
+	local timer = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local s = Client.State
+		if not s then
+			return
+		end
+		shownCoins += (s.Coins - shownCoins) * math.min(1, dt * 8)
+		if math.abs(s.Coins - shownCoins) < 1 then
+			shownCoins = s.Coins
+		end
+		hud.coins.Text = Util.Format(shownCoins)
+
+		local ratio = math.clamp(s.Orbs / s.Capacity, 0, 1)
+		hud.bag.Text = Util.Format(s.Orbs) .. " / " .. Util.Format(s.Capacity)
+		hud.bagFill.Size = UDim2.new(ratio * (1 - 60 / 230), 0, 0, 6)
+		local full = ratio >= 1
+		local pulse = full and (0.5 + 0.5 * math.sin(os.clock() * 8)) or 0
+		hud.bagFill.BackgroundColor3 = full and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(90, 220, 255)
+		hud.sell.Size = UDim2.fromOffset(170 + pulse * 16, 64 + pulse * 6)
+		local wait = hud.sellReadyAt - os.clock()
+		if wait > 0 then
+			hud.sell.Text = "⏳ " .. math.ceil(wait)
+			hud.sell.BackgroundColor3 = GRAY
+		else
+			hud.sell.Text = "💰 VENDER"
+			hud.sell.BackgroundColor3 = full and Color3.fromRGB(255, 170, 40) or Color3.fromRGB(60, 200, 90)
+		end
+
+		hud.mult.Text = Util.FormatMult(s.Multiplier) .. (s.FriendBoost > 0 and "  👥" or "")
+		hud.rebirth.Text = "Renacer " .. s.Rebirths
+
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and Config.IsSafe(root.Position) then
+			hud.status.Visible = true
+			hud.status.Text = "🛡️ ZONA SEGURA"
+			hud.status.TextColor3 = Color3.fromRGB(120, 255, 160)
+		elseif os.clock() - Effects.LastCombat < Config.PvP.CombatTag then
+			hud.status.Visible = true
+			hud.status.Text = "⚔️ EN COMBATE (" .. math.ceil(Config.PvP.CombatTag - (os.clock() - Effects.LastCombat)) .. ")"
+			hud.status.TextColor3 = Color3.fromRGB(255, 90, 90)
+		else
+			hud.status.Visible = false
+		end
+
+		timer += dt
+		if timer >= 0.25 then
+			timer = 0
+			local boostLeft = s.BoostLeft - (os.clock() - Client.StateTime)
+			hud.boost.Visible = boostLeft > 0
+			hud.boost.Text = "⚡ BOOST x2  " .. Util.FormatTime(boostLeft)
+			local ready = giftsReady(s)
+			hud.giftBadge.Visible = ready > 0
+			hud.giftBadgeText.Text = tostring(ready)
+			for _, fn in ipairs(liveLabels) do
+				fn()
+			end
+			if current and current.name == "Gifts" then
+				UI.Refresh(false)
+			end
+		end
+	end)
+
+	-- auto-abrir huevos (mientras el panel del huevo esté abierto)
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			if autoHatch and current and current.name == "Egg" and not Effects.Hatching then
+				local s = Client.State
+				local amount = (s and owns(s, "TripleHatch") and s.Coins >= Config.EggById[current.eggId].Price * 3) and 3 or 1
+				UI.Hatch(current.eggId, amount)
+			end
+		end
+	end)
+end
+
+return UI

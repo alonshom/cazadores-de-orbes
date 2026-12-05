@@ -1,0 +1,203 @@
+--[[
+	PetService — huevos (con "pity"/garantía), inventario y equipar.
+	Las tiradas son 100% en el servidor con las probabilidades de Config.
+]]
+
+local MessagingService = game:GetService("MessagingService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local PetService = {}
+local Deps
+local rng = Random.new()
+local pityPools = {}
+local pitySets = {}
+
+for _, egg in ipairs(Config.Eggs) do
+	local pool = Config.GetPityPool(egg)
+	pityPools[egg.Id] = pool
+	pitySets[egg.Id] = {}
+	for _, entry in ipairs(pool) do
+		pitySets[egg.Id][entry.Pet] = true
+	end
+end
+
+local function fail(msg, extra)
+	local r = extra or {}
+	r.ok = false
+	r.err = msg
+	return r
+end
+
+local function pick(list)
+	local total = 0
+	for _, e in ipairs(list) do
+		total += e.Chance
+	end
+	local r = rng:NextNumber(0, total)
+	for _, e in ipairs(list) do
+		r -= e.Chance
+		if r <= 0 then
+			return e.Pet
+		end
+	end
+	return list[#list].Pet
+end
+
+local function rarityOf(petId)
+	return Config.Rarities[Config.Pets[petId].Rarity]
+end
+
+local function equipNewIfFree(player, data, uid)
+	if #data.Equipped < Deps.Stats.MaxEquipped(player) then
+		table.insert(data.Equipped, uid)
+	end
+end
+
+function PetService.Hatch(player, eggId, amount)
+	local data = Deps.DataService.Get(player)
+	local egg = type(eggId) == "string" and Config.EggById[eggId]
+	if not data or not egg then
+		return fail("Huevo inválido")
+	end
+	amount = amount == 3 and 3 or 1
+	if amount == 3 and not Deps.Monetization.Owns(player, "TripleHatch") then
+		return fail("Necesitas el pase Abrir x3", { needPass = "TripleHatch" })
+	end
+	if egg.Zone > data.Zone then
+		return fail("Desbloquea " .. Config.Zones[egg.Zone].Name .. " primero")
+	end
+	local cost = egg.Price * amount
+	if data.Coins < cost then
+		return fail("Te faltan 🪙 " .. Util.Format(cost - data.Coins))
+	end
+	if #data.Pets + amount > Deps.Stats.MaxPets(player) then
+		return fail("Inventario lleno: borra mascotas débiles")
+	end
+
+	data.Coins -= cost
+	local lucky = Deps.Monetization.Owns(player, "Lucky")
+	local odds = Config.GetEggOdds(egg, lucky)
+	local results = {}
+
+	for _ = 1, amount do
+		data.Hatches += 1
+		data.Pity += 1
+		local guaranteed = data.Pity >= Config.PityThreshold
+		local petId = pick(guaranteed and pityPools[egg.Id] or odds)
+		if pitySets[egg.Id][petId] then
+			data.Pity = 0
+		end
+
+		local uid = data.NextUid
+		data.NextUid += 1
+		table.insert(data.Pets, { U = uid, I = petId })
+		equipNewIfFree(player, data, uid)
+		table.insert(results, { Id = petId, Uid = uid, Guaranteed = guaranteed })
+
+		local rarity = rarityOf(petId)
+		local pet = Config.Pets[petId]
+		if rarity.Order >= 7 then
+			-- ¡SECRETO! Se anuncia en TODOS los servidores del juego
+			local text = "🌈 " .. player.DisplayName .. " consiguió " .. pet.Icon .. " " .. pet.Name .. " (SECRETO)!!"
+			local ok = pcall(MessagingService.PublishAsync, MessagingService, "GlobalHatch", text)
+			if not ok then
+				Deps.Announce(text, rarity.Color)
+			end
+		elseif rarity.Order >= 5 then
+			Deps.Announce("🎉 " .. player.DisplayName .. " sacó " .. pet.Icon .. " " .. pet.Name .. " (" .. rarity.Name .. ")!", rarity.Color)
+		end
+	end
+
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true, results = results }
+end
+
+function PetService.Equip(player, uid)
+	local data = Deps.DataService.Get(player)
+	if not data or type(uid) ~= "number" or not Deps.Stats.FindPet(data, uid) then
+		return fail("Mascota inválida")
+	end
+	local idx = table.find(data.Equipped, uid)
+	if idx then
+		table.remove(data.Equipped, idx)
+	else
+		if #data.Equipped >= Deps.Stats.MaxEquipped(player) then
+			return fail("Máximo " .. Deps.Stats.MaxEquipped(player) .. " equipadas (VIP da +2)")
+		end
+		table.insert(data.Equipped, uid)
+	end
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+function PetService.EquipBest(player)
+	local data = Deps.DataService.Get(player)
+	if not data then
+		return fail("Cargando...")
+	end
+	local sorted = table.clone(data.Pets)
+	table.sort(sorted, function(a, b)
+		return Config.Pets[a.I].Boost > Config.Pets[b.I].Boost
+	end)
+	data.Equipped = {}
+	for i = 1, math.min(#sorted, Deps.Stats.MaxEquipped(player)) do
+		table.insert(data.Equipped, sorted[i].U)
+	end
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+function PetService.Delete(player, uid)
+	local data = Deps.DataService.Get(player)
+	if not data or type(uid) ~= "number" then
+		return fail("Mascota inválida")
+	end
+	local _, idx = Deps.Stats.FindPet(data, uid)
+	if not idx then
+		return fail("Mascota inválida")
+	end
+	table.remove(data.Pets, idx)
+	local eq = table.find(data.Equipped, uid)
+	if eq then
+		table.remove(data.Equipped, eq)
+	end
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+-- Borra todas las Comunes y Poco comunes que NO estén equipadas
+function PetService.DeleteWeak(player)
+	local data = Deps.DataService.Get(player)
+	if not data then
+		return fail("Cargando...")
+	end
+	local kept, removed = {}, 0
+	for _, pet in ipairs(data.Pets) do
+		if rarityOf(pet.I).Order <= 2 and not table.find(data.Equipped, pet.U) then
+			removed += 1
+		else
+			table.insert(kept, pet)
+		end
+	end
+	data.Pets = kept
+	Deps.MarkDirty(player)
+	return { ok = true, removed = removed }
+end
+
+function PetService.Init(deps)
+	Deps = deps
+	pcall(function()
+		MessagingService:SubscribeAsync("GlobalHatch", function(message)
+			Deps.Announce(tostring(message.Data), Config.Rarities.Secret.Color)
+		end)
+	end)
+end
+
+return PetService

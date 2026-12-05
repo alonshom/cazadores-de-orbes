@@ -1,0 +1,360 @@
+--[[
+	CONFIG — Todo el balance del juego vive aquí.
+	Cambia números, precios, mascotas y probabilidades SIN tocar la lógica.
+	Este módulo lo leen servidor y cliente (las probabilidades que ve el
+	jugador son exactamente las mismas que usa el servidor).
+]]
+
+local Config = {}
+
+Config.GameName = "Cazadores de Orbes"
+Config.DataStoreName = "OrbHunters_Data_v1"
+Config.LeaderboardStoreName = "OrbHunters_TopCoins_v1"
+
+-- Pon true para probar todos los pases dentro de Studio sin comprarlos.
+Config.StudioGrantAllPasses = false
+
+---------------------------------------------------------------------------
+-- MUNDO
+---------------------------------------------------------------------------
+Config.IslandRadius = 130 -- radio de cada isla (studs): grandes para muchos jugadores
+Config.ZoneSpacing = 360 -- distancia entre centros de islas (el resto es mar + puente)
+Config.BarrierRadius = 146 -- muro invisible alrededor de las islas bloqueadas
+Config.GrassLength = 0.35 -- largo del pasto (0.1 a 1; Roblox usa 0.7 por defecto)
+Config.OrbsPerZone = 85
+Config.OrbSpawnInterval = 0.35 -- segundos entre reapariciones
+Config.CollectTick = 0.1 -- frecuencia con la que el servidor revisa el imán
+
+Config.OrbTypes = {
+	{ Id = "Common", Name = "Común", Value = 1, Weight = 700, Color = Color3.fromRGB(110, 200, 255), Size = 1.6 },
+	{ Id = "Rare", Name = "Raro", Value = 5, Weight = 220, Color = Color3.fromRGB(120, 255, 140), Size = 2.0 },
+	{ Id = "Epic", Name = "Épico", Value = 25, Weight = 70, Color = Color3.fromRGB(200, 110, 255), Size = 2.4 },
+	{ Id = "Legendary", Name = "Legendario", Value = 150, Weight = 10, Color = Color3.fromRGB(255, 200, 60), Size = 3.0 },
+}
+Config.GoldenOrb = { Id = "Golden", Name = "Dorado", Value = 400, Color = Color3.fromRGB(255, 215, 0), Size = 3.4 }
+
+Config.Zones = {
+	{ Name = "Pradera Brillante", Price = 0, Mult = 1, Color = Color3.fromRGB(96, 200, 86), Theme = "Meadow" },
+	{ Name = "Desierto Dorado", Price = 2500, Mult = 4, Color = Color3.fromRGB(240, 200, 110), Theme = "Desert" },
+	{ Name = "Glaciar Cristal", Price = 75000, Mult = 18, Color = Color3.fromRGB(170, 225, 255), Theme = "Ice" },
+	{ Name = "Volcán Rugiente", Price = 2000000, Mult = 80, Color = Color3.fromRGB(255, 90, 40), Theme = "Volcano" },
+	{ Name = "Cosmos Infinito", Price = 60000000, Mult = 400, Color = Color3.fromRGB(170, 110, 255), Theme = "Cosmos" },
+}
+
+-- Geometría compartida (servidor y cliente la usan igual)
+function Config.ZoneCenter(i)
+	return Vector3.new((i - 1) * Config.ZoneSpacing, 0, 0)
+end
+function Config.SpawnPos()
+	return Config.ZoneCenter(1)
+end
+function Config.SellPadPos(i)
+	return Config.ZoneCenter(i) + Vector3.new(-32, 0, 34)
+end
+function Config.EggPos(i, k)
+	return Config.ZoneCenter(i) + Vector3.new(34, 0, -40 + k * 20)
+end
+-- ¿En qué isla está esta posición? (0 = mar o puente)
+-- margin = cuántos studs fuera de la orilla todavía cuentan como "la isla"
+function Config.ZoneAt(pos, margin)
+	margin = margin or 22
+	for i = 1, #Config.Zones do
+		local c = Config.ZoneCenter(i)
+		if Vector2.new(pos.X - c.X, pos.Z - c.Z).Magnitude <= Config.IslandRadius + margin then
+			return i
+		end
+	end
+	return 0
+end
+-- Zonas seguras: sin PvP (aparición y puntos de venta)
+function Config.IsSafe(pos)
+	local flat = Vector3.new(pos.X, 0, pos.Z)
+	if (flat - Config.SpawnPos()).Magnitude <= Config.PvP.SpawnSafeRadius then
+		return true
+	end
+	for i = 1, #Config.Zones do
+		if (flat - Config.SellPadPos(i)).Magnitude <= Config.PvP.SellSafeRadius then
+			return true
+		end
+	end
+	return false
+end
+
+-- Evento global: lluvia de orbes dorados (crea "citas" para volver al juego)
+Config.Event = { Interval = 420, Duration = 45, GoldenPerZone = 12 }
+
+---------------------------------------------------------------------------
+-- MEJORAS (nivel -> valor, nivel -> costo)
+---------------------------------------------------------------------------
+Config.Upgrades = {
+	Backpack = {
+		Order = 1, Name = "Mochila", Icon = "🎒", Max = 50, Unit = "",
+		Value = function(l) return math.floor(25 * 1.55 ^ l) end,
+		Cost = function(l) return math.floor(40 * 2.05 ^ l) end,
+	},
+	Speed = {
+		Order = 2, Name = "Velocidad", Icon = "👟", Max = 12, Unit = "",
+		Value = function(l) return 16 + l * 2 end,
+		Cost = function(l) return math.floor(150 * 2.6 ^ l) end,
+	},
+	Magnet = {
+		Order = 3, Name = "Imán", Icon = "🧲", Max = 20, Unit = " studs",
+		Value = function(l) return 7 + l * 1.5 end,
+		Cost = function(l) return math.floor(120 * 2.4 ^ l) end,
+	},
+	Health = {
+		Order = 4, Name = "Vida", Icon = "❤️", Max = 20, Unit = " HP",
+		Value = function(l) return 100 + l * 25 end,
+		Cost = function(l) return math.floor(300 * 2.3 ^ l) end,
+	},
+}
+
+---------------------------------------------------------------------------
+-- COMBATE (PvP): roba los orbes de la mochila de otros jugadores
+---------------------------------------------------------------------------
+Config.PvP = {
+	DropPercent = 0.5, -- % de los orbes de la MOCHILA que sueltas al morir (las monedas están a salvo)
+	LootPieces = 8, -- en cuántos orbes rojos se reparte el botín
+	LootLifetime = 40, -- segundos que dura el botín en el suelo
+	SpawnSafeRadius = 26,
+	SellSafeRadius = 16,
+	SellPadRadius = 8, -- pisar dentro de este radio vende la mochila
+	CombatTag = 8, -- segundos "en combate" tras golpear o ser golpeado
+	SpawnShield = 5, -- segundos de escudo al reaparecer
+	GoSellCooldown = 3, -- espera del botón "Ir a vender"
+	KillCredit = 10, -- segundos durante los que el último atacante se lleva la baja
+	BountyStreak = 3, -- desde esta racha el jugador tiene RECOMPENSA por su cabeza
+	BountyCoins = 300, -- monedas extra por cada baja de racha (x multiplicador de su isla)
+}
+
+-- Las armas se compran con MONEDAS del juego (sin pagar Robux = justo)
+Config.Weapons = {
+	{ Id = "Stick", Name = "Palo de Madera", Icon = "🪵", Price = 0, Damage = 8, Cooldown = 0.55, Range = 7,
+		Color = Color3.fromRGB(140, 95, 55), Style = "Stick" },
+	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 2000, Damage = 15, Cooldown = 0.55, Range = 8,
+		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
+	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
+		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
+	{ Id = "Katana", Name = "Katana Láser", Icon = "⚡", Price = 750000, Damage = 28, Cooldown = 0.4, Range = 9,
+		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Sword" },
+	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 30000000, Damage = 55, Cooldown = 0.7, Range = 11,
+		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
+}
+Config.WeaponById = {}
+for _, w in ipairs(Config.Weapons) do
+	Config.WeaponById[w.Id] = w
+end
+
+---------------------------------------------------------------------------
+-- RENACIMIENTO (prestigio)
+---------------------------------------------------------------------------
+-- Títulos sobre la cabeza según renacimientos (para distinguir a cada jugador)
+Config.Titles = {
+	{ Rebirths = 0, Name = "Novato", Color = Color3.fromRGB(220, 220, 220) },
+	{ Rebirths = 1, Name = "Cazador", Color = Color3.fromRGB(120, 230, 120) },
+	{ Rebirths = 3, Name = "Veterano", Color = Color3.fromRGB(90, 170, 255) },
+	{ Rebirths = 6, Name = "Élite", Color = Color3.fromRGB(190, 110, 255) },
+	{ Rebirths = 10, Name = "Leyenda", Color = Color3.fromRGB(255, 195, 50) },
+	{ Rebirths = 25, Name = "Mítico", Color = Color3.fromRGB(255, 80, 130) },
+}
+function Config.TitleFor(rebirths)
+	local best = Config.Titles[1]
+	for _, t in ipairs(Config.Titles) do
+		if rebirths >= t.Rebirths then
+			best = t
+		end
+	end
+	return best
+end
+
+Config.Rebirth = {
+	Cost = function(r) return math.floor(1000000 * 3 ^ r) end,
+	Mult = function(r) return 1 + r end, -- x2, x3, x4...
+}
+
+---------------------------------------------------------------------------
+-- MASCOTAS
+---------------------------------------------------------------------------
+Config.MaxEquipped = 3
+Config.MaxPets = 60
+Config.PityThreshold = 60 -- cada 60 aperturas sin suerte, garantiza lo mejor del huevo
+
+-- Bonus EXTRA por rareza de cada mascota equipada (además de su % de orbes)
+Config.RarityPerks = {
+	Rare = { Magnet = 1 },
+	Epic = { Magnet = 2 },
+	Legendary = { Magnet = 3, Speed = 1 },
+	Mythic = { Magnet = 4, Speed = 2 },
+	Secret = { Magnet = 5, Speed = 3 },
+}
+
+Config.Rarities = {
+	Common = { Name = "Común", Color = Color3.fromRGB(205, 205, 205), Order = 1 },
+	Uncommon = { Name = "Poco común", Color = Color3.fromRGB(90, 220, 110), Order = 2 },
+	Rare = { Name = "Raro", Color = Color3.fromRGB(70, 150, 255), Order = 3 },
+	Epic = { Name = "Épico", Color = Color3.fromRGB(180, 90, 255), Order = 4 },
+	Legendary = { Name = "Legendario", Color = Color3.fromRGB(255, 190, 40), Order = 5 },
+	Mythic = { Name = "Mítico", Color = Color3.fromRGB(255, 70, 120), Order = 6 },
+	Secret = { Name = "SECRETO", Color = Color3.fromRGB(0, 255, 230), Order = 7 },
+}
+
+-- Boost = bonus aditivo (0.10 = +10% de orbes)
+Config.Pets = {
+	Bunny = { Name = "Conejito", Icon = "🐰", Rarity = "Common", Boost = 0.10, Color = Color3.fromRGB(240, 240, 240) },
+	Chick = { Name = "Pollito", Icon = "🐥", Rarity = "Common", Boost = 0.12, Color = Color3.fromRGB(255, 230, 90) },
+	Fox = { Name = "Zorrito", Icon = "🦊", Rarity = "Uncommon", Boost = 0.30, Color = Color3.fromRGB(255, 140, 50) },
+	Owl = { Name = "Búho Sabio", Icon = "🦉", Rarity = "Rare", Boost = 0.70, Color = Color3.fromRGB(150, 110, 80) },
+	Unicorn = { Name = "Unicornio", Icon = "🦄", Rarity = "Legendary", Boost = 3.0, Color = Color3.fromRGB(255, 150, 230) },
+
+	Beetle = { Name = "Escarabajo", Icon = "🪲", Rarity = "Common", Boost = 0.5, Color = Color3.fromRGB(60, 140, 90) },
+	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 1.0, Color = Color3.fromRGB(210, 170, 110) },
+	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 2.5, Color = Color3.fromRGB(200, 70, 40) },
+	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 6, Color = Color3.fromRGB(255, 120, 0) },
+	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 20, Color = Color3.fromRGB(240, 200, 120) },
+
+	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 6, Color = Color3.fromRGB(40, 40, 60) },
+	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 12, Color = Color3.fromRGB(150, 120, 110) },
+	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 30, Color = Color3.fromRGB(230, 245, 255) },
+	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 80, Color = Color3.fromRGB(120, 200, 255) },
+	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 400, Color = Color3.fromRGB(0, 255, 230) },
+
+	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 120, Color = Color3.fromRGB(255, 90, 40) },
+	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 300, Color = Color3.fromRGB(110, 60, 50) },
+	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 900, Color = Color3.fromRGB(255, 60, 20) },
+	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 3000, Color = Color3.fromRGB(255, 30, 60) },
+
+	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 5000, Color = Color3.fromRGB(130, 180, 255) },
+	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 15000, Color = Color3.fromRGB(170, 80, 255) },
+	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 60000, Color = Color3.fromRGB(20, 10, 30) },
+	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 500000, Color = Color3.fromRGB(255, 255, 255) },
+}
+
+-- Los huevos se compran SOLO con monedas del juego. Las probabilidades se
+-- muestran SIEMPRE antes de abrir (política de Roblox de ítems aleatorios).
+Config.Eggs = {
+	{ Id = "Meadow", Name = "Huevo Pradera", Zone = 1, Price = 150, Color = Color3.fromRGB(150, 230, 120), Pets = {
+		{ Pet = "Bunny", Chance = 50 }, { Pet = "Chick", Chance = 30 }, { Pet = "Fox", Chance = 15 },
+		{ Pet = "Owl", Chance = 4.5 }, { Pet = "Unicorn", Chance = 0.5 },
+	} },
+	{ Id = "Sand", Name = "Huevo Arena", Zone = 2, Price = 6000, Color = Color3.fromRGB(240, 210, 130), Pets = {
+		{ Pet = "Beetle", Chance = 50 }, { Pet = "Camel", Chance = 32 }, { Pet = "Scorpion", Chance = 14 },
+		{ Pet = "SunPhoenix", Chance = 3.9 }, { Pet = "Sphinx", Chance = 0.1 },
+	} },
+	{ Id = "Ice", Name = "Huevo Glaciar", Zone = 3, Price = 200000, Color = Color3.fromRGB(180, 230, 255), Pets = {
+		{ Pet = "Penguin", Chance = 55 }, { Pet = "Walrus", Chance = 33 }, { Pet = "Yeti", Chance = 11 },
+		{ Pet = "IceDragon", Chance = 0.99 }, { Pet = "Crystal", Chance = 0.01 },
+	} },
+	{ Id = "Magma", Name = "Huevo Magma", Zone = 4, Price = 6000000, Color = Color3.fromRGB(255, 100, 40), Pets = {
+		{ Pet = "Salamander", Chance = 60 }, { Pet = "Golem", Chance = 32 },
+		{ Pet = "MagmaDragon", Chance = 7.8 }, { Pet = "Titan", Chance = 0.2 },
+	} },
+	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 200000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
+		{ Pet = "Comet", Chance = 70 }, { Pet = "Nebula", Chance = 27 },
+		{ Pet = "BlackHole", Chance = 2.97 }, { Pet = "CosmicGod", Chance = 0.03 },
+	} },
+}
+Config.EggById = {}
+for _, egg in ipairs(Config.Eggs) do
+	Config.EggById[egg.Id] = egg
+end
+
+-- Probabilidades reales para un jugador (Súper Suerte duplica Raro o mejor).
+-- Servidor y cliente usan esta MISMA función: lo que se muestra es lo que hay.
+function Config.GetEggOdds(egg, lucky)
+	local list, total = {}, 0
+	for _, entry in ipairs(egg.Pets) do
+		local rarity = Config.Rarities[Config.Pets[entry.Pet].Rarity]
+		local w = entry.Chance
+		if lucky and rarity.Order >= 3 then
+			w *= 2
+		end
+		table.insert(list, { Pet = entry.Pet, Chance = w })
+		total += w
+	end
+	for _, e in ipairs(list) do
+		e.Chance = e.Chance / total * 100
+	end
+	return list
+end
+
+-- Las 2 mascotas más raras de cada huevo (premio garantizado por "pity")
+function Config.GetPityPool(egg)
+	local sorted = table.clone(egg.Pets)
+	table.sort(sorted, function(a, b)
+		return Config.Rarities[Config.Pets[a.Pet].Rarity].Order > Config.Rarities[Config.Pets[b.Pet].Rarity].Order
+	end)
+	return { sorted[1], sorted[2] }
+end
+
+---------------------------------------------------------------------------
+-- RECOMPENSAS (retención)
+---------------------------------------------------------------------------
+Config.DailyCooldown = 20 * 3600 -- se puede reclamar cada 20 h
+Config.DailyStreakBreak = 48 * 3600 -- si pasan 48 h, la racha se reinicia
+Config.DailyRewards = { 100, 200, 400, 700, 1200, 2000, 5000 } -- día 7 además da Boost x2 15 min
+
+Config.PlaytimeGifts = {
+	{ Minutes = 1, Type = "Coins", Amount = 50 },
+	{ Minutes = 3, Type = "Boost", Seconds = 180 },
+	{ Minutes = 6, Type = "Coins", Amount = 250 },
+	{ Minutes = 10, Type = "Coins", Amount = 600 },
+	{ Minutes = 15, Type = "Boost", Seconds = 600 },
+	{ Minutes = 25, Type = "Coins", Amount = 2000 },
+	{ Minutes = 40, Type = "Coins", Amount = 5000 },
+	{ Minutes = 60, Type = "Boost", Seconds = 1800 },
+}
+
+Config.FriendBoostPer = 0.10 -- +10% por cada amigo en el servidor
+Config.FriendBoostMax = 0.50
+
+-- Escala recompensas para que sigan siendo emocionantes en zonas avanzadas
+function Config.ScaleReward(data, amount)
+	return math.floor(amount * Config.Zones[data.Zone].Mult * Config.Rebirth.Mult(data.Rebirths))
+end
+
+---------------------------------------------------------------------------
+-- MONETIZACIÓN — crea los pases/productos en create.roblox.com y pega los IDs
+---------------------------------------------------------------------------
+Config.GamePasses = {
+	DoubleOrbs = { Id = 0, Order = 1, Icon = "💎", Name = "x2 Orbes", Desc = "Duplica TODOS los orbes para siempre.", Robux = 199 },
+	VIP = { Id = 0, Order = 2, Icon = "👑", Name = "VIP", Desc = "+20% orbes, +2 mascotas equipadas, +40 inventario y etiqueta VIP en el chat.", Robux = 349 },
+	TripleHatch = { Id = 0, Order = 3, Icon = "🥚", Name = "Abrir x3", Desc = "Abre 3 huevos de golpe.", Robux = 149 },
+	Lucky = { Id = 0, Order = 4, Icon = "🍀", Name = "Súper Suerte", Desc = "x2 probabilidad de mascotas Raras o mejores (las probabilidades mostradas se actualizan).", Robux = 249, AffectsRandom = true },
+	AutoSell = { Id = 0, Order = 5, Icon = "💰", Name = "Auto-Vender", Desc = "Vende solo cuando tu mochila se llena.", Robux = 99 },
+	BigBackpack = { Id = 0, Order = 6, Icon = "🎒", Name = "Mochila Gigante", Desc = "x3 capacidad de mochila.", Robux = 129 },
+}
+
+-- Coins se escala con tu zona y renacimientos (siempre se siente valioso)
+Config.DevProducts = {
+	{ Key = "CoinsS", Id = 0, Icon = "🪙", Name = "Bolsa de monedas", Coins = 500, Robux = 25 },
+	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3500, Robux = 99 },
+	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 25000, Robux = 399 },
+	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 49 },
+}
+
+---------------------------------------------------------------------------
+-- SONIDOS — cámbialos por audios del Creator Store (rbxassetid://...)
+-- "" = sin sonido. Los rbxasset:// vienen incluidos con el cliente de Roblox.
+---------------------------------------------------------------------------
+Config.Sounds = {
+	-- Sube los .mp3 (de tu proyecto de ElevenLabs) a Roblox y pega aquí su "rbxassetid://NUMERO".
+	-- Mientras estén vacíos ("") ese sonido simplemente no suena.
+	Collect = "", -- recoger orbe (suena con tono ascendente en combos)
+	Sell = "", -- vender (caja registradora + monedas)
+	Click = "", -- botones
+	HatchShake = "", -- huevo temblando
+	Reveal = "", -- huevo abriéndose
+	Rare = "", -- fanfarria legendaria
+	Upgrade = "", -- mejora comprada / zona desbloqueada
+	Swing = "", -- golpe de arma
+	Hit = "", -- impacto
+	KO = "", -- eliminación
+	Ambience = "", -- olas del mar (en bucle)
+	Music = "", -- música de fondo opcional (en bucle)
+}
+Config.SoundVolumes = {
+	Collect = 0.25, Sell = 0.6, Click = 0.35, HatchShake = 0.5, Reveal = 0.6, Rare = 0.7,
+	Upgrade = 0.5, Swing = 0.5, Hit = 0.6, KO = 0.7, Ambience = 0.35, Music = 0.2,
+}
+
+return Config

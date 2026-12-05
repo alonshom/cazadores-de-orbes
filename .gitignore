@@ -1,0 +1,8 @@
+# Archivos que no se suben
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+.DS_Store
+Thumbs.db

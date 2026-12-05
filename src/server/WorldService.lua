@@ -1,0 +1,791 @@
+--[[
+	WorldService — construye un archipiélago con Terrain (islas, playas,
+	colinas y un mar que llega al horizonte), lo decora según el tema de cada
+	isla, hace aparecer orbes compartidos y botín de PvP, y valida la
+	recolección en el servidor.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local World = {}
+local Deps
+local Map, Decor, OrbFolder
+local orbs = {} -- [part] = { Zone, Value, Color, Golden, Fixed }
+local zoneCount = {}
+local lastFullWarn = {}
+local lastGoSell = {}
+local rng = Random.new()
+
+local R = Config.IslandRadius
+local D = (R / 85) ^ 2 -- cuánto más grande es la isla que el diseño original (más decoración)
+local zoneCenter = Config.ZoneCenter
+local padY = {} -- altura real del suelo bajo cada punto de venta
+local spawnY = 0
+World.ZoneCenter = zoneCenter
+
+local M = Enum.Material
+local THEMES = {
+	Meadow = { Top = M.Grass, Shore = M.Sand, Hill = M.Grass },
+	Desert = { Top = M.Sand, Shore = M.Sandstone, Hill = M.Sandstone },
+	Ice = { Top = M.Snow, Shore = M.Glacier, Hill = M.Glacier },
+	Volcano = { Top = M.Basalt, Shore = M.Rock, Hill = M.Basalt },
+	Cosmos = { Top = M.Slate, Shore = M.Asphalt, Hill = M.Slate },
+}
+
+local function make(class, props)
+	local inst = Instance.new(class)
+	local parent = props.Parent
+	for k, v in pairs(props) do
+		if k ~= "Parent" then
+			inst[k] = v
+		end
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function block(props)
+	props.Anchored = true
+	props.TopSurface = Enum.SurfaceType.Smooth
+	props.BottomSurface = Enum.SurfaceType.Smooth
+	return make("Part", props)
+end
+
+local function deco(props)
+	props.Parent = props.Parent or Decor
+	props.CanQuery = false
+	props.CastShadow = props.CastShadow ~= false
+	return block(props)
+end
+
+local function billboard(parent, text, color, size, offset)
+	local gui = make("BillboardGui", {
+		Size = UDim2.fromOffset(size and size.X or 260, size and size.Y or 80),
+		StudsOffset = offset or Vector3.new(0, 4, 0),
+		MaxDistance = 220,
+		LightInfluence = 0,
+		Parent = parent,
+	})
+	local label = make("TextLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,
+		Font = Enum.Font.FredokaOne, TextColor3 = color or Color3.new(1, 1, 1), Parent = gui,
+	})
+	make("UIStroke", { Thickness = 3, Parent = label })
+	return gui, label
+end
+
+---------------------------------------------------------------------------
+-- TERRENO
+---------------------------------------------------------------------------
+local raycastParams = RaycastParams.new()
+raycastParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Altura del suelo (terreno) en x,z. nil si cae al agua.
+local function groundAt(x, z)
+	raycastParams.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), raycastParams)
+	if hit and hit.Material ~= M.Water then
+		return hit.Position.Y
+	end
+	return nil
+end
+World.GroundAt = groundAt
+
+local function buildSea()
+	local T = workspace.Terrain
+	T:Clear()
+	local first, last = zoneCenter(1), zoneCenter(#Config.Zones)
+	local mid = (first + last) / 2
+	local width = (last.X - first.X) + 1800
+	T:FillBlock(CFrame.new(mid + Vector3.new(0, -34, 0)), Vector3.new(width, 8, 1800), M.Sand)
+	T:FillBlock(CFrame.new(mid + Vector3.new(0, -17, 0)), Vector3.new(width, 26, 1800), M.Water)
+	T.WaterColor = Color3.fromRGB(20, 165, 200)
+	T.WaterTransparency = 0.55
+	T.WaterReflectance = 0.35
+	T.WaterWaveSize = 0.2
+	T.WaterWaveSpeed = 8
+
+	T:SetMaterialColor(M.Grass, Color3.fromRGB(95, 190, 75))
+	T:SetMaterialColor(M.Sand, Color3.fromRGB(240, 215, 150))
+	T:SetMaterialColor(M.Sandstone, Color3.fromRGB(215, 160, 95))
+	T:SetMaterialColor(M.Snow, Color3.fromRGB(240, 248, 255))
+	T:SetMaterialColor(M.Glacier, Color3.fromRGB(150, 210, 245))
+	T:SetMaterialColor(M.Basalt, Color3.fromRGB(55, 45, 45))
+	T:SetMaterialColor(M.Rock, Color3.fromRGB(95, 80, 75))
+	T:SetMaterialColor(M.Slate, Color3.fromRGB(75, 55, 130))
+	T:SetMaterialColor(M.Asphalt, Color3.fromRGB(40, 30, 70))
+
+	make("Clouds", { Cover = 0.55, Density = 0.6, Color = Color3.new(1, 1, 1), Parent = T })
+	-- pasto más corto para que no tape la vista (también puedes cambiarlo en
+	-- Studio: Workspace > Terrain > GrassLength)
+	pcall(function()
+		T.GrassLength = Config.GrassLength
+	end)
+end
+
+local function buildIsland(i)
+	local T = workspace.Terrain
+	local c = zoneCenter(i)
+	local theme = THEMES[Config.Zones[i].Theme]
+
+	-- playa irregular alrededor
+	T:FillCylinder(CFrame.new(c + Vector3.new(0, -16.5, 0)), 27, R + 14, theme.Shore)
+	for k = 1, 10 do
+		local a = k / 10 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		T:FillBall(c + Vector3.new(math.cos(a) * (R + 8), -9, math.sin(a) * (R + 8)), rng:NextNumber(14, 20), theme.Shore)
+	end
+	-- meseta plana (aquí aparecen los orbes)
+	T:FillCylinder(CFrame.new(c + Vector3.new(0, -12, 0)), 24, R, theme.Top)
+	-- colinas en el borde (dejando libres los puentes: ángulos 0 y pi)
+	for k = 1, 11 do
+		local a = math.pi * 0.2 + (k - 1) * (math.pi * 0.6 / 10)
+		if k % 2 == 0 then
+			a += math.pi
+		end
+		local r = rng:NextNumber(R - 8, R + 2)
+		T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(11, 17), theme.Hill)
+	end
+end
+
+---------------------------------------------------------------------------
+-- DECORACIÓN
+---------------------------------------------------------------------------
+local reserved = {} -- { {pos, radius} }
+
+local function isFree(pos, radius)
+	for _, r in ipairs(reserved) do
+		local d = Vector2.new(pos.X - r[1].X, pos.Z - r[1].Z).Magnitude
+		if d < radius + r[2] then
+			return false
+		end
+	end
+	return true
+end
+
+local function reserve(pos, radius)
+	table.insert(reserved, { pos, radius })
+end
+
+-- Punto libre sobre la isla i entre minR y maxR del centro
+local function randomSpot(i, minR, maxR, radius)
+	local c = zoneCenter(i)
+	for _ = 1, 30 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(minR, maxR)
+		local x, z = c.X + math.cos(a) * r, c.Z + math.sin(a) * r
+		if math.abs(z) > 14 or math.abs(math.cos(a)) < 0.7 then -- no tapar el camino de los puentes
+			local y = groundAt(x, z)
+			local pos = y and Vector3.new(x, y, z)
+			if pos and isFree(pos, radius) then
+				reserve(pos, radius)
+				return pos
+			end
+		end
+	end
+	return nil
+end
+
+local function cylinderUp(pos, height, width, props)
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(height, width, width)
+	props.CFrame = CFrame.new(pos + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	return deco(props)
+end
+
+local function ball(pos, size, color, material)
+	return deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * size, Position = pos, Color = color,
+		Material = material or M.Grass, CanCollide = false })
+end
+
+local function tree(pos, s)
+	s = s or rng:NextNumber(0.9, 1.4)
+	local h = 9 * s
+	cylinderUp(pos, h, 1.6 * s, { Color = Color3.fromRGB(110, 75, 45), Material = M.Wood })
+	local greens = { Color3.fromRGB(70, 170, 60), Color3.fromRGB(90, 190, 70), Color3.fromRGB(60, 150, 70) }
+	local top = pos + Vector3.new(0, h, 0)
+	ball(top, 8 * s, greens[rng:NextInteger(1, 3)])
+	ball(top + Vector3.new(2.5 * s, -1.5 * s, 1 * s), 6 * s, greens[rng:NextInteger(1, 3)])
+	ball(top + Vector3.new(-2 * s, -1 * s, -1.5 * s), 6 * s, greens[rng:NextInteger(1, 3)])
+end
+
+local function palm(pos)
+	local s = rng:NextNumber(0.9, 1.3)
+	local h = 13 * s
+	local tilt = CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15))
+	local base = CFrame.new(pos) * tilt
+	local trunk = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.3, 1.3), Color = Color3.fromRGB(150, 110, 65),
+		Material = M.Wood, CFrame = base * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.pi / 2) })
+	local top = (base * CFrame.new(0, h, 0)).Position
+	for k = 1, 6 do
+		local a = k / 6 * math.pi * 2
+		deco({ Size = Vector3.new(1, 0.3, 7 * s), Color = Color3.fromRGB(60, 160, 60), Material = M.Grass, CanCollide = false,
+			CFrame = CFrame.new(top) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, -3.2 * s) })
+	end
+	ball(top + Vector3.new(0, -0.6, 0), 1.2, Color3.fromRGB(110, 70, 40), M.Wood)
+	return trunk
+end
+
+local function cactus(pos)
+	local s = rng:NextNumber(0.8, 1.3)
+	local green = Color3.fromRGB(70, 150, 70)
+	local h = 8 * s
+	cylinderUp(pos, h, 2 * s, { Color = green, Material = M.Grass })
+	ball(pos + Vector3.new(0, h, 0), 2 * s, green)
+	for _, side in ipairs({ -1, 1 }) do
+		local armBase = pos + Vector3.new(side * 1.8 * s, h * rng:NextNumber(0.4, 0.6), 0)
+		deco({ Size = Vector3.new(2 * s, 1.4 * s, 1.4 * s), Color = green, Material = M.Grass,
+			Position = armBase })
+		cylinderUp(armBase + Vector3.new(side * 0.6 * s, 0, 0), 3 * s, 1.4 * s, { Color = green, Material = M.Grass })
+	end
+end
+
+local function pine(pos, snowy)
+	local s = rng:NextNumber(0.9, 1.5)
+	cylinderUp(pos, 4 * s, 1.4 * s, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
+	local green = Color3.fromRGB(40, 110, 70)
+	for k = 0, 3 do
+		local w = (9 - k * 2) * s
+		cylinderUp(pos + Vector3.new(0, (3 + k * 2.6) * s, 0), 2.4 * s, w,
+			{ Color = (snowy and k % 2 == 1) and Color3.fromRGB(245, 250, 255) or green,
+				Material = (snowy and k % 2 == 1) and M.Snow or M.Grass, CanCollide = k == 0 })
+	end
+end
+
+local function rock(pos, color, material, size)
+	size = size or rng:NextNumber(2.5, 6)
+	deco({ Size = Vector3.new(size * rng:NextNumber(0.8, 1.4), size * rng:NextNumber(0.6, 1), size),
+		CFrame = CFrame.new(pos + Vector3.new(0, size * 0.25, 0)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)),
+		Color = color, Material = material or M.Rock })
+end
+
+local function crystal(pos, color, size)
+	size = size or rng:NextNumber(3, 7)
+	local part = deco({ Size = Vector3.new(size * 0.35, size, size * 0.35), Color = color, Material = M.Neon, Transparency = 0.15,
+		CFrame = CFrame.new(pos + Vector3.new(0, size * 0.4, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)) })
+	make("PointLight", { Color = color, Range = 10, Brightness = 1.5, Parent = part })
+end
+
+local function flowers(pos)
+	local colors = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(180, 130, 255), Color3.fromRGB(255, 255, 255) }
+	local col = colors[rng:NextInteger(1, #colors)]
+	for _ = 1, 5 do
+		local p = pos + Vector3.new(rng:NextNumber(-2.5, 2.5), 0.4, rng:NextNumber(-2.5, 2.5))
+		ball(p, 0.9, col, M.SmoothPlastic)
+	end
+end
+
+local function lavaPool(pos)
+	local size = rng:NextNumber(8, 14)
+	local pool = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, size, size), Color = Color3.fromRGB(255, 100, 20),
+		Material = M.Neon, CanCollide = false, CFrame = CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2) })
+	make("PointLight", { Color = Color3.fromRGB(255, 120, 40), Range = 16, Brightness = 2, Parent = pool })
+	make("Fire", { Size = 4, Heat = 6, Color = Color3.fromRGB(255, 120, 30), SecondaryColor = Color3.fromRGB(255, 220, 80), Parent = pool })
+end
+
+local function volcano(i)
+	local T = workspace.Terrain
+	local c = zoneCenter(i) + Vector3.new(-40, 0, -48)
+	reserve(c, 30)
+	for k = 0, 6 do
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, k * 6 + 3, 0)), 6, 26 - k * 3.2, M.Basalt)
+	end
+	local crater = c + Vector3.new(0, 45, 0)
+	local lava = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 9, 9), Color = Color3.fromRGB(255, 90, 20), Material = M.Neon,
+		CFrame = CFrame.new(crater) * CFrame.Angles(0, 0, math.pi / 2), CanCollide = false })
+	make("PointLight", { Color = Color3.fromRGB(255, 110, 30), Range = 40, Brightness = 4, Parent = lava })
+	make("Smoke", { Size = 18, RiseVelocity = 14, Opacity = 0.25, Color = Color3.fromRGB(70, 60, 60), Parent = lava })
+	make("Fire", { Size = 10, Heat = 20, Parent = lava })
+end
+
+local function decorate(i)
+	local theme = Config.Zones[i].Theme
+	local c = zoneCenter(i)
+	if theme == "Meadow" then
+		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
+		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 20, R - 4, 3) if p then flowers(p) end end
+		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 4, 4) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
+		-- palmeras en la playa
+		for k = 1, 16 do
+			local a = k / 16 * math.pi * 2 + 0.3
+			if math.abs(math.cos(a)) < 0.85 then
+				local x, z = c.X + math.cos(a) * (R + 6), c.Z + math.sin(a) * (R + 6)
+				local y = groundAt(x, z)
+				if y then palm(Vector3.new(x, y, z)) end
+			end
+		end
+	elseif theme == "Desert" then
+		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 28, R - 4, 5) if p then cactus(p) end end
+		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 6, 6) if p then palm(p) end end
+		for _ = 1, math.floor(10 * D) do local p = randomSpot(i, 25, R - 2, 5) if p then rock(p, Color3.fromRGB(200, 140, 80), M.Sandstone, rng:NextNumber(3, 8)) end end
+	elseif theme == "Ice" then
+		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 30, R - 6, 6) if p then pine(p, true) end end
+		for _ = 1, math.floor(12 * D) do local p = randomSpot(i, 25, R - 3, 4) if p then crystal(p, Color3.fromRGB(140, 220, 255)) end end
+		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 3, 5) if p then rock(p, Color3.fromRGB(200, 230, 250), M.Ice) end end
+	elseif theme == "Volcano" then
+		volcano(i)
+		for _ = 1, math.floor(7 * D) do local p = randomSpot(i, 28, R - 8, 9) if p then lavaPool(p) end end
+		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 25, R - 3, 5) if p then rock(p, Color3.fromRGB(45, 35, 35), M.Basalt, rng:NextNumber(3, 9)) end end
+	elseif theme == "Cosmos" then
+		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 25, R - 3, 4) if p then crystal(p, ({ Color3.fromRGB(180, 90, 255), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 120, 230) })[rng:NextInteger(1, 3)], rng:NextNumber(4, 10)) end end
+		for _ = 1, 12 do -- rocas flotantes
+			local a = rng:NextNumber(0, math.pi * 2)
+			local pos = c + Vector3.new(math.cos(a) * rng:NextNumber(30, R + 30), rng:NextNumber(18, 45), math.sin(a) * rng:NextNumber(30, R + 30))
+			rock(pos, Color3.fromRGB(60, 45, 100), M.Slate, rng:NextNumber(4, 10))
+		end
+		-- planeta gigante en el cielo
+		local planet = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 160, Color = Color3.fromRGB(150, 90, 255), Material = M.Neon,
+			Transparency = 0.1, Position = c + Vector3.new(250, 220, -520), CanCollide = false, CastShadow = false })
+		deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 300, 300), Color = Color3.fromRGB(255, 200, 255), Material = M.Neon,
+			Transparency = 0.5, CFrame = planet.CFrame * CFrame.Angles(0.4, 0, math.pi / 2 + 0.3), CanCollide = false, CastShadow = false })
+	end
+end
+
+---------------------------------------------------------------------------
+-- MAPA
+---------------------------------------------------------------------------
+local function safeZoneMarker(pos, radius)
+	local ring = block({ Name = "SafeZone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, radius * 2, radius * 2),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(90, 255, 150),
+		Material = M.ForceField, Transparency = 0.3, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = Map })
+	return ring
+end
+
+function World.HomeCFrame(zone)
+	if zone <= 1 then
+		return CFrame.new(Config.SpawnPos() + Vector3.new(0, spawnY + 4, 0))
+	end
+	return CFrame.new(Config.SellPadPos(zone) + Vector3.new(0, (padY[zone] or 0) + 4, 0))
+end
+
+function World.Build()
+	Map = make("Folder", { Name = "Map", Parent = workspace })
+	Decor = make("Folder", { Name = "Decor", Parent = Map })
+	local gates = make("Folder", { Name = "Gates", Parent = Map })
+	local eggs = make("Folder", { Name = "Eggs", Parent = Map })
+	OrbFolder = make("Folder", { Name = "Orbs", Parent = workspace })
+
+	buildSea()
+	reserve(zoneCenter(1) + Vector3.new(-38, 0, -42), 14) -- tablero
+	for i = 1, #Config.Zones do
+		buildIsland(i)
+	end
+
+	for i, zone in ipairs(Config.Zones) do
+		local c = zoneCenter(i)
+		zoneCount[i] = 0
+		reserve(c, 26) -- centro libre
+		reserve(Config.SellPadPos(i), 16)
+
+		-- cartel de zona
+		local sign = block({ Size = Vector3.one, Position = c + Vector3.new(0, 32, -R + 20),
+			Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = Map })
+		billboard(sign, zone.Name .. "\n✨ Orbes x" .. Util.Format(zone.Mult), zone.Color, Vector2.new(440, 150))
+
+		-- punto de venta (zona segura)
+		local padPos = Config.SellPadPos(i)
+		padY[i] = groundAt(padPos.X, padPos.Z) or 0
+		padPos += Vector3.new(0, padY[i], 0)
+		local pad = block({ Name = "SellPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14),
+			CFrame = CFrame.new(padPos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.fromRGB(60, 230, 100), Material = M.Neon, Parent = Map })
+		local coin = block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5, 5), CFrame = CFrame.new(padPos + Vector3.new(0, 7, 0)),
+			Color = Color3.fromRGB(255, 210, 50), Material = M.Neon, CanCollide = false, CanQuery = false, Parent = Map })
+		make("PointLight", { Color = Color3.fromRGB(255, 220, 80), Range = 14, Brightness = 2, Parent = coin })
+		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(220, 70), Vector3.new(0, 10, 0))
+		safeZoneMarker(padPos, Config.PvP.SellSafeRadius)
+		-- (la venta se revisa por distancia en el servidor: ver checkSellPads)
+		task.spawn(function() -- moneda girando
+			local base = coin.CFrame
+			local t = 0
+			while coin.Parent do
+				t += task.wait(0.05)
+				coin.CFrame = base * CFrame.Angles(t * 2, 0, 0)
+			end
+		end)
+
+		-- huevos de esta zona
+		local k = 0
+		for _, egg in ipairs(Config.Eggs) do
+			if egg.Zone == i then
+				local pos = Config.EggPos(i, k)
+				reserve(pos, 10)
+				k += 1
+				block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 10, 10), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+					Color = Color3.fromRGB(70, 70, 95), Material = M.Marble, Parent = eggs })
+				local eggPart = block({ Name = egg.Id, Size = Vector3.new(5, 7, 5), Position = pos + Vector3.new(0, 6, 0),
+					Color = egg.Color, Material = M.SmoothPlastic, Parent = eggs })
+				make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = eggPart })
+				make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = eggPart })
+				make("Sparkles", { SparkleColor = egg.Color, Parent = eggPart })
+				billboard(eggPart, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(260, 90), Vector3.new(0, 6, 0))
+				local prompt = make("ProximityPrompt", {
+					ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
+					MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = eggPart,
+				})
+				prompt:SetAttribute("EggId", egg.Id)
+			end
+		end
+
+		-- puente + puerta (bloquea la entrada a la isla i)
+		if i > 1 then
+			local fromX = zoneCenter(i - 1).X + R - 4
+			local toX = c.X - R + 4
+			local len = toX - fromX
+			local midX = (fromX + toX) / 2
+			block({ Size = Vector3.new(len, 1.5, 14), Position = Vector3.new(midX, -0.75, 0),
+				Color = Color3.fromRGB(150, 105, 65), Material = M.WoodPlanks, Parent = Map })
+			for x = fromX + 4, toX - 4, 10 do
+				for _, side in ipairs({ -1, 1 }) do
+					block({ Size = Vector3.new(1, 4, 1), Position = Vector3.new(x, 1.5, side * 6.5), Color = Color3.fromRGB(110, 75, 45),
+						Material = M.Wood, Parent = Map })
+				end
+			end
+			for _, side in ipairs({ -1, 1 }) do
+				block({ Size = Vector3.new(len, 0.6, 0.6), Position = Vector3.new(midX, 3.2, side * 6.5), Color = Color3.fromRGB(110, 75, 45),
+					Material = M.Wood, Parent = Map })
+			end
+			-- muro invisible y gigante alrededor de la isla: no se puede pasar
+			-- (ni nadando ni saltando) hasta comprarla. El cliente lo quita
+			-- solo para quien ya la desbloqueó.
+			local br = Config.BarrierRadius
+			local segs = 56
+			for k = 0, segs - 1 do
+				local a = k / segs * math.pi * 2
+				local wall = block({ Name = "Barrier_" .. i, Size = Vector3.new(2, 400, 2 * math.pi * br / segs + 2),
+					CFrame = CFrame.new(c + Vector3.new(math.cos(a) * br, 160, math.sin(a) * br)) * CFrame.Angles(0, -a, 0),
+					Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Parent = gates })
+				wall:SetAttribute("Zone", i)
+				wall:SetAttribute("Hidden", true)
+			end
+
+			local gateX = c.X - br - 1.5
+			local gate = block({ Name = "Gate_" .. i, Size = Vector3.new(2, 24, 16), Position = Vector3.new(gateX, 12, 0),
+				Color = zone.Color, Material = M.ForceField, Transparency = 0.2, CanQuery = false, Parent = gates })
+			gate:SetAttribute("Zone", i)
+			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(320, 110), Vector3.new(0, 16, 0))
+			local at = make("Attachment", { Position = Vector3.new(-3, -9, 0), Parent = gate })
+			local prompt = make("ProximityPrompt", {
+				ActionText = "Comprar isla (🪙 " .. Util.Format(zone.Price) .. ")", ObjectText = zone.Name,
+				HoldDuration = 0, MaxActivationDistance = 20, RequiresLineOfSight = false, Parent = at,
+			})
+			prompt.Triggered:Connect(function(player)
+				Deps.Progression.BuyZone(player, i)
+			end)
+		end
+
+		decorate(i)
+	end
+
+	-- aparición (zona segura)
+	spawnY = groundAt(Config.SpawnPos().X, Config.SpawnPos().Z) or 0
+	World.Spawn = make("SpawnLocation", {
+		Anchored = true, Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14),
+		CFrame = CFrame.new(Config.SpawnPos() + Vector3.new(0, spawnY + 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Neutral = true, Duration = 0, Color = Color3.fromRGB(255, 255, 255), Material = M.Neon, Transparency = 0.2, Parent = Map,
+	})
+	local safe = safeZoneMarker(Config.SpawnPos() + Vector3.new(0, spawnY, 0), Config.PvP.SpawnSafeRadius)
+	billboard(safe, "🛡️ ZONA SEGURA", Color3.fromRGB(120, 255, 160), Vector2.new(260, 60), Vector3.new(0, 12, 0))
+
+	-- tablero global (lo rellena LeaderboardService)
+	World.Board = block({ Name = "Leaderboard", Size = Vector3.new(22, 26, 1),
+		Position = zoneCenter(1) + Vector3.new(-38, 13, -42), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
+	World.Board.CFrame = CFrame.lookAt(World.Board.Position, zoneCenter(1) + Vector3.new(0, 13, 0)) * CFrame.Angles(0, math.pi, 0)
+
+	-- ambiente: día soleado tropical
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 2.4
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
+	make("Atmosphere", { Density = 0.33, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
+		Glare = 0.4, Haze = 1.6, Parent = Lighting })
+	make("BloomEffect", { Intensity = 0.7, Size = 28, Threshold = 1.5, Parent = Lighting })
+	make("SunRaysEffect", { Intensity = 0.06, Spread = 0.8, Parent = Lighting })
+	make("ColorCorrectionEffect", { Saturation = 0.22, Contrast = 0.08, Brightness = 0.02, Parent = Lighting })
+end
+
+---------------------------------------------------------------------------
+-- ORBES
+---------------------------------------------------------------------------
+local totalWeight = 0
+for _, def in ipairs(Config.OrbTypes) do
+	totalWeight += def.Weight
+end
+
+local function randomOrbType()
+	local r = math.random() * totalWeight
+	for _, def in ipairs(Config.OrbTypes) do
+		r -= def.Weight
+		if r <= 0 then
+			return def
+		end
+	end
+	return Config.OrbTypes[1]
+end
+
+local function createOrb(pos, def, info)
+	local orb = Instance.new("Part")
+	orb.Shape = Enum.PartType.Ball
+	orb.Size = Vector3.one * def.Size
+	orb.Color = def.Color
+	orb.Material = M.Neon
+	orb.Anchored = true
+	orb.CanCollide = false
+	orb.CanQuery = false
+	orb.CanTouch = false
+	orb.CastShadow = false
+	orb.Position = pos
+	if (def.Value or 0) >= 25 or info.Golden or info.Fixed then
+		make("PointLight", { Color = def.Color, Range = 10, Brightness = 2, Parent = orb })
+	end
+	if info.Golden or info.Fixed then
+		make("Sparkles", { SparkleColor = def.Color, Parent = orb })
+	end
+	orb.Parent = OrbFolder
+	orbs[orb] = info
+	return orb
+end
+
+local function spawnOrb(zone, def)
+	local golden = def == Config.GoldenOrb
+	local c = zoneCenter(zone)
+	for _ = 1, 6 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = math.sqrt(rng:NextNumber()) * (R - 10)
+		local x, z = c.X + math.cos(a) * r, c.Z + math.sin(a) * r
+		local y = groundAt(x, z)
+		if y then
+			createOrb(Vector3.new(x, y + def.Size / 2 + 0.6, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
+			if not golden then
+				zoneCount[zone] += 1
+			end
+			return
+		end
+	end
+end
+
+local function removeOrb(orb)
+	local info = orbs[orb]
+	if not info then
+		return
+	end
+	orbs[orb] = nil
+	if not info.Golden and not info.Fixed then
+		zoneCount[info.Zone] -= 1
+	end
+	orb:Destroy()
+end
+
+local LOOT_DEF = { Size = 2.4, Color = Color3.fromRGB(255, 60, 90) }
+
+-- Botín de PvP: orbes rojos que cualquiera puede recoger (valor fijo)
+function World.SpawnLoot(position, total)
+	local pieces = math.clamp(math.floor(total), 1, Config.PvP.LootPieces)
+	local each = total / pieces
+	local created = {}
+	for k = 1, pieces do
+		local a = k / pieces * math.pi * 2
+		local x, z = position.X + math.cos(a) * rng:NextNumber(2, 6), position.Z + math.sin(a) * rng:NextNumber(2, 6)
+		local y = groundAt(x, z) or position.Y - 2
+		table.insert(created, createOrb(Vector3.new(x, y + 2, z), LOOT_DEF, { Zone = 0, Fixed = each, Color = LOOT_DEF.Color }))
+	end
+	task.delay(Config.PvP.LootLifetime, function()
+		for _, orb in ipairs(created) do
+			removeOrb(orb)
+		end
+	end)
+end
+
+function World.Sell(player)
+	local data = Deps.DataService.Get(player)
+	if not data or data.Orbs <= 0 then
+		return
+	end
+	local amount = data.Orbs
+	data.Orbs = 0
+	data.Coins += amount
+	data.TotalCoins += amount
+	Deps.Effect(player, "Sell", amount)
+	Deps.MarkDirty(player)
+end
+
+-- Botón "Ir a vender": no se puede usar en combate y tiene espera
+function World.GoSell(player)
+	local data = Deps.DataService.Get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not data or not root then
+		return { ok = false }
+	end
+	if Deps.Combat.InCombat(player) then
+		return { ok = false, err = "⚔️ ¡Estás en combate! Huye o pelea primero" }
+	end
+	local wait = Config.PvP.GoSellCooldown - (os.clock() - (lastGoSell[player] or -999))
+	if wait > 0 then
+		return { ok = false, err = "Espera " .. math.ceil(wait) .. " s para volver a usarlo" }
+	end
+	lastGoSell[player] = os.clock()
+	local zone = math.clamp(Config.ZoneAt(root.Position), 1, data.Zone)
+	player.Character:PivotTo(World.HomeCFrame(zone))
+	World.Sell(player) -- vende al instante al llegar
+	return { ok = true }
+end
+
+local function collectFor(player)
+	local data = Deps.DataService.Get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not data or not root or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local pos = root.Position
+	local radius = Deps.Stats.Magnet(data)
+	local cap = Deps.Stats.Capacity(player, data)
+	local mult
+	local fx = {}
+	for orb, info in pairs(orbs) do
+		if (info.Zone == 0 or info.Zone <= data.Zone) and (orb.Position - pos).Magnitude <= radius then
+			if data.Orbs >= cap then
+				if Deps.Monetization.Owns(player, "AutoSell") then
+					World.Sell(player)
+				else
+					if not lastFullWarn[player] or os.clock() - lastFullWarn[player] > 4 then
+						lastFullWarn[player] = os.clock()
+						Deps.Notify(player, "🎒 ¡Mochila llena! Ve a VENDER o mejórala", "warn")
+					end
+					break
+				end
+			end
+			local amount
+			if info.Fixed then
+				amount = info.Fixed
+			else
+				mult = mult or Deps.Stats.Multiplier(player, data)
+				amount = info.Value * Config.Zones[info.Zone].Mult * mult
+			end
+			data.Orbs = math.min(cap, data.Orbs + amount)
+			table.insert(fx, { orb.Position, amount, info.Color, info.Golden or info.Fixed ~= nil })
+			removeOrb(orb)
+		end
+	end
+	if #fx > 0 then
+		Deps.Effect(player, "Collect", fx)
+		Deps.MarkDirty(player)
+	end
+end
+
+-- Vender al pisar el punto de venta (por distancia: no falla aunque el
+-- pasto o el terreno tapen la plataforma)
+local function checkSellPads()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local data = Deps.DataService.Get(player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if data and root and data.Orbs > 0 then
+			local p = root.Position
+			for i = 1, math.min(data.Zone, #Config.Zones) do
+				local pad = Config.SellPadPos(i)
+				local flat = Vector2.new(p.X - pad.X, p.Z - pad.Z).Magnitude
+				if flat <= Config.PvP.SellPadRadius and math.abs(p.Y - (padY[i] or 0)) < 12 then
+					World.Sell(player)
+					break
+				end
+			end
+		end
+	end
+end
+
+-- Seguro anti-trampas: si alguien logra entrar a una isla bloqueada, vuelve a la suya
+local function checkLockedZones()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local data = Deps.DataService.Get(player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if data and root then
+			local zone = Config.ZoneAt(root.Position, 0) -- solo si ya está DENTRO de la isla (antes del muro no)
+			if zone > data.Zone then
+				player.Character:PivotTo(World.HomeCFrame(data.Zone))
+				Deps.Notify(player, "🔒 Desbloquea " .. Config.Zones[zone].Name .. " en su puerta", "warn")
+			elseif root.Position.Y < -40 then
+				player.Character:PivotTo(World.HomeCFrame(data.Zone))
+			end
+		end
+	end
+end
+
+local function orbRain()
+	Deps.Announce("🌟 ¡LLUVIA DE ORBES DORADOS! 🌟 (" .. Config.Event.Duration .. " s)", Color3.fromRGB(255, 215, 0))
+	for zone = 1, #Config.Zones do
+		for _ = 1, Config.Event.GoldenPerZone do
+			spawnOrb(zone, Config.GoldenOrb)
+		end
+	end
+	task.wait(Config.Event.Duration)
+	for orb, info in pairs(orbs) do
+		if info.Golden then
+			removeOrb(orb)
+		end
+	end
+end
+
+function World.Init(deps)
+	Deps = deps
+	World.Build()
+
+	for zone = 1, #Config.Zones do
+		for _ = 1, Config.OrbsPerZone do
+			spawnOrb(zone, randomOrbType())
+		end
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(Config.OrbSpawnInterval)
+			for zone = 1, #Config.Zones do
+				for _ = 1, 2 do
+					if zoneCount[zone] < Config.OrbsPerZone then
+						spawnOrb(zone, randomOrbType())
+					end
+				end
+			end
+		end
+	end)
+
+	local acc, lockAcc = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		lockAcc += dt
+		if lockAcc >= 0.25 then
+			lockAcc = 0
+			checkLockedZones()
+			checkSellPads()
+		end
+		if acc < Config.CollectTick then
+			return
+		end
+		acc = 0
+		for _, player in ipairs(Players:GetPlayers()) do
+			collectFor(player)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(Config.Event.Interval - 60)
+			Deps.Announce("⏰ Lluvia de orbes dorados en 1 minuto…", Color3.fromRGB(255, 230, 140))
+			task.wait(60)
+			orbRain()
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastFullWarn[player] = nil
+		lastGoSell[player] = nil
+	end)
+end
+
+return World
