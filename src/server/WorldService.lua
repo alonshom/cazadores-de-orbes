@@ -1452,6 +1452,11 @@ function World.Build()
 	pcall(function()
 		Lighting.ShadowSoftness = 0.25
 	end)
+	-- Studio nuevo: "LightingStyle = Realistic" (antes "Technology = Future"). Si Roblox
+	-- no deja cambiarlo por código, hazlo a mano en Lighting > Propiedades.
+	pcall(function()
+		Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	end)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.8
 	Lighting.Ambient = Color3.fromRGB(70, 70, 80)
