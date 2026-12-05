@@ -314,80 +314,201 @@ local function ball(pos, size, color, material)
 		Material = material or M.Grass, CanCollide = false })
 end
 
+-- Cilindro de "a" a "b" (tronco, rama)
+local function segment(a, b, width, props)
+	local len = (b - a).Magnitude
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(len + width * 0.3, width, width)
+	props.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
+	return deco(props)
+end
+
+-- Grupo de hojas "low-poly": dos bloques girados al azar forman un poliedro
+-- con muchas caras (se ve más natural que una esfera perfecta y no da lag)
+local function clump(center, size, color, material, transparency)
+	for k = 1, 2 do
+		local part = deco({ Size = Vector3.new(size, size * rng:NextNumber(0.7, 0.85), size * rng:NextNumber(0.85, 1)),
+			CFrame = CFrame.new(center) * CFrame.Angles(rng:NextNumber(0, 6.28), rng:NextNumber(0, 6.28), rng:NextNumber(0, 6.28)),
+			Color = color:Lerp(Color3.new(0, 0, 0), (k - 1) * 0.08), Material = material or M.LeafyGrass, CanCollide = false })
+		part.Transparency = transparency or 0
+	end
+end
+
+local LEAF = { Color3.fromRGB(64, 140, 52), Color3.fromRGB(82, 160, 60), Color3.fromRGB(56, 125, 50), Color3.fromRGB(98, 168, 68) }
+local BARK = Color3.fromRGB(102, 72, 48)
+
+-- Árbol grande de verdad (el personaje mide ~5 studs; esto mide 18 a 26)
+-- opts: { Leaf = {colores}, LeafMat, LeafTransparency, Trunk, TrunkMat, Fruits = {colores}, FruitMat }
+local function bigTree(pos, s, opts)
+	opts = opts or {}
+	s = s or rng:NextNumber(0.9, 1.25)
+	local h = 16 * s
+	local bark = opts.Trunk or BARK
+	local barkMat = opts.TrunkMat or M.Wood
+	-- raíces que salen del suelo
+	for k = 1, 4 do
+		local a = k / 4 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		segment(pos + dir * 0.4 * s + Vector3.new(0, 1.4 * s, 0), pos + dir * 2.6 * s + Vector3.new(0, -0.2, 0), 0.9 * s,
+			{ Color = bark, Material = barkMat })
+	end
+	-- tronco en dos tramos con una leve inclinación
+	local lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 0.9 * s
+	local p1 = pos + Vector3.new(0, h * 0.5, 0) + lean * 0.35
+	local p2 = pos + Vector3.new(0, h * 0.85, 0) + lean
+	segment(pos + Vector3.new(0, -0.5, 0), p1, 2.3 * s, { Color = bark, Material = barkMat })
+	segment(p1, p2, 1.7 * s, { Color = bark, Material = barkMat })
+	-- copa: un grupo arriba y 4 alrededor, cada uno con su rama
+	local leaves = opts.Leaf or LEAF
+	local mat, tr = opts.LeafMat or M.LeafyGrass, opts.LeafTransparency
+	local tops = { p2 + Vector3.new(0, 3 * s, 0) }
+	clump(tops[1], 10 * s, leaves[rng:NextInteger(1, #leaves)], mat, tr)
+	local n = 4
+	for k = 1, n do
+		local a = k / n * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local from = p1:Lerp(p2, rng:NextNumber(0.4, 0.9))
+		local to = p2 + dir * 4.6 * s + Vector3.new(0, rng:NextNumber(-1.5, 1.5) * s, 0)
+		segment(from, to, 0.8 * s, { Color = bark, Material = barkMat })
+		clump(to + Vector3.new(0, 0.8 * s, 0), rng:NextNumber(6.5, 8) * s, leaves[rng:NextInteger(1, #leaves)], mat, tr)
+		table.insert(tops, to)
+	end
+	-- frutas colgando DENTRO de la copa (lejos del suelo: no se confunden con orbes)
+	if opts.Fruits then
+		for k = 1, 7 do
+			local base = tops[(k % #tops) + 1]
+			local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, -0.2), rng:NextNumber(-1, 1)).Unit
+			deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.1 * s, Position = base + dir * 3.4 * s,
+				Color = opts.Fruits[rng:NextInteger(1, #opts.Fruits)], Material = opts.FruitMat or M.SmoothPlastic, CanCollide = false })
+		end
+	end
+end
+
 local function tree(pos, s)
-	s = s or rng:NextNumber(0.9, 1.4)
-	local h = 9 * s
-	cylinderUp(pos, h, 1.6 * s, { Color = Color3.fromRGB(110, 75, 45), Material = M.Wood })
-	local greens = { Color3.fromRGB(70, 170, 60), Color3.fromRGB(90, 190, 70), Color3.fromRGB(60, 150, 70) }
-	local top = pos + Vector3.new(0, h, 0)
-	ball(top, 8 * s, greens[rng:NextInteger(1, 3)])
-	ball(top + Vector3.new(2.5 * s, -1.5 * s, 1 * s), 6 * s, greens[rng:NextInteger(1, 3)])
-	ball(top + Vector3.new(-2 * s, -1 * s, -1.5 * s), 6 * s, greens[rng:NextInteger(1, 3)])
+	bigTree(pos, s)
 end
 
+-- Palmera alta con tronco curvo, hojas que caen y cocos
 local function palm(pos)
-	local s = rng:NextNumber(0.9, 1.3)
-	local h = 13 * s
-	local tilt = CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15))
-	local base = CFrame.new(pos) * tilt
-	local trunk = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.3, 1.3), Color = Color3.fromRGB(150, 110, 65),
-		Material = M.Wood, CFrame = base * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.pi / 2) })
-	local top = (base * CFrame.new(0, h, 0)).Position
-	for k = 1, 6 do
-		local a = k / 6 * math.pi * 2
-		deco({ Size = Vector3.new(1, 0.3, 7 * s), Color = Color3.fromRGB(60, 160, 60), Material = M.Grass, CanCollide = false,
-			CFrame = CFrame.new(top) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(25), 0, 0) * CFrame.new(0, 0, -3.2 * s) })
+	local s = rng:NextNumber(0.95, 1.3)
+	local h = 20 * s
+	local bend = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit
+	local prev = pos + Vector3.new(0, -0.5, 0)
+	local segs = 6
+	for k = 1, segs do
+		local t = k / segs
+		local p = pos + Vector3.new(0, h * t, 0) + bend * (t * t) * 4 * s
+		segment(prev, p, (1.7 - t * 0.6) * s, { Color = k % 2 == 0 and Color3.fromRGB(150, 112, 70) or Color3.fromRGB(130, 96, 60), Material = M.Wood })
+		prev = p
 	end
-	ball(top + Vector3.new(0, -0.6, 0), 1.2, Color3.fromRGB(110, 70, 40), M.Wood)
-	return trunk
+	local top = prev
+	for k = 1, 8 do
+		local a = k / 8 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local mid = top + dir * 4 * s + Vector3.new(0, 1.2 * s, 0)
+		local tip = top + dir * 8.5 * s + Vector3.new(0, -2.5 * s, 0)
+		for _, segPair in ipairs({ { top, mid }, { mid, tip } }) do
+			local a0, b0 = segPair[1], segPair[2]
+			deco({ Size = Vector3.new(2 * s, 0.2, (b0 - a0).Magnitude + 0.4), CFrame = CFrame.lookAt((a0 + b0) / 2, b0),
+				Color = Color3.fromRGB(60, 150, 55):Lerp(Color3.fromRGB(110, 170, 60), rng:NextNumber()), Material = M.LeafyGrass, CanCollide = false })
+		end
+	end
+	for k = 1, 3 do
+		local a = k / 3 * math.pi * 2
+		deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3 * s, Position = top + Vector3.new(math.cos(a) * 0.9, -1, math.sin(a) * 0.9) * s,
+			Color = Color3.fromRGB(100, 65, 35), Material = M.Wood, CanCollide = false })
+	end
 end
 
+-- Cactus alto con brazos en codo y una florcita arriba
 local function cactus(pos)
-	local s = rng:NextNumber(0.8, 1.3)
-	local green = Color3.fromRGB(70, 150, 70)
-	local h = 8 * s
-	cylinderUp(pos, h, 2 * s, { Color = green, Material = M.Grass })
-	ball(pos + Vector3.new(0, h, 0), 2 * s, green)
+	local s = rng:NextNumber(0.9, 1.3)
+	local green = Color3.fromRGB(70, 145, 70)
+	local h = 13 * s
+	cylinderUp(pos + Vector3.new(0, -0.5, 0), h, 2.6 * s, { Color = green, Material = M.Grass })
+	deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2.6 * s, Position = pos + Vector3.new(0, h - 0.5, 0), Color = green, Material = M.Grass })
+	deco({ Size = Vector3.new(0.9, 0.5, 0.9) * s, Position = pos + Vector3.new(0, h + 0.85 * s, 0), Color = Color3.fromRGB(255, 120, 170), Material = M.SmoothPlastic,
+		CanCollide = false })
 	for _, side in ipairs({ -1, 1 }) do
-		local armBase = pos + Vector3.new(side * 1.8 * s, h * rng:NextNumber(0.4, 0.6), 0)
-		deco({ Size = Vector3.new(2 * s, 1.4 * s, 1.4 * s), Color = green, Material = M.Grass,
-			Position = armBase })
-		cylinderUp(armBase + Vector3.new(side * 0.6 * s, 0, 0), 3 * s, 1.4 * s, { Color = green, Material = M.Grass })
+		local y = h * rng:NextNumber(0.35, 0.6)
+		local elbow = pos + Vector3.new(side * 3.2 * s, y, 0)
+		segment(pos + Vector3.new(0, y, 0), elbow, 1.7 * s, { Color = green, Material = M.Grass })
+		local up = elbow + Vector3.new(0, rng:NextNumber(3, 5) * s, 0)
+		segment(elbow, up, 1.7 * s, { Color = green, Material = M.Grass })
+		deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.7 * s, Position = up, Color = green, Material = M.Grass })
 	end
 end
 
+-- Pino alto con capas en forma de estrella (y nieve encima si es glaciar)
 local function pine(pos, snowy)
-	local s = rng:NextNumber(0.9, 1.5)
-	cylinderUp(pos, 4 * s, 1.4 * s, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
-	local green = Color3.fromRGB(40, 110, 70)
-	for k = 0, 3 do
-		local w = (9 - k * 2) * s
-		cylinderUp(pos + Vector3.new(0, (3 + k * 2.6) * s, 0), 2.4 * s, w,
-			{ Color = (snowy and k % 2 == 1) and Color3.fromRGB(245, 250, 255) or green,
-				Material = (snowy and k % 2 == 1) and M.Snow or M.Grass, CanCollide = k == 0 })
+	local s = rng:NextNumber(0.95, 1.35)
+	local h = 22 * s
+	segment(pos + Vector3.new(0, -0.5, 0), pos + Vector3.new(0, h * 0.5, 0), 1.8 * s, { Color = Color3.fromRGB(85, 58, 40), Material = M.Wood })
+	local green = Color3.fromRGB(38, 100, 62)
+	local tiers = 5
+	for k = 0, tiers - 1 do
+		local w = (13 - k * 2.3) * s
+		local y = (5 + k * 3.6) * s
+		local spin = rng:NextNumber(0, 1)
+		for n = 0, 1 do
+			deco({ Size = Vector3.new(w, 2.8 * s, w), CFrame = CFrame.new(pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, spin + n * math.pi / 4, 0),
+				Color = green:Lerp(Color3.new(0, 0, 0), n * 0.08), Material = M.LeafyGrass, CanCollide = k == 0 })
+		end
+		if snowy then
+			deco({ Size = Vector3.new(w * 0.72, 0.6 * s, w * 0.72), CFrame = CFrame.new(pos + Vector3.new(0, y + 1.6 * s, 0)) * CFrame.Angles(0, spin + math.pi / 8, 0),
+				Color = Color3.fromRGB(245, 250, 255), Material = M.Snow, CanCollide = false })
+		end
+	end
+	deco({ Size = Vector3.new(1.6, 3.5, 1.6) * s, CFrame = CFrame.new(pos + Vector3.new(0, (5 + tiers * 3.6) * s, 0)) * CFrame.Angles(0, math.rad(45), 0),
+		Color = snowy and Color3.fromRGB(245, 250, 255) or green, Material = snowy and M.Snow or M.LeafyGrass, CanCollide = false })
+end
+
+-- Roca formada por 2-3 bloques girados (más natural)
+local function rock(pos, color, material, size)
+	size = size or rng:NextNumber(4, 8)
+	for k = 1, rng:NextInteger(2, 3) do
+		local sz = size * (k == 1 and 1 or rng:NextNumber(0.45, 0.7))
+		local off = k == 1 and Vector3.zero or Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * size * 0.6
+		deco({ Size = Vector3.new(sz * rng:NextNumber(0.9, 1.3), sz * rng:NextNumber(0.6, 0.9), sz),
+			CFrame = CFrame.new(pos + off + Vector3.new(0, sz * 0.2, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)),
+			Color = color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.12)), Material = material or M.Rock })
 	end
 end
 
-local function rock(pos, color, material, size)
-	size = size or rng:NextNumber(2.5, 6)
-	deco({ Size = Vector3.new(size * rng:NextNumber(0.8, 1.4), size * rng:NextNumber(0.6, 1), size),
-		CFrame = CFrame.new(pos + Vector3.new(0, size * 0.25, 0)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)),
-		Color = color, Material = material or M.Rock })
+-- Grupo de cristales: uno grande y dos chicos inclinados
+local function crystal(pos, color, size)
+	size = size or rng:NextNumber(7, 13)
+	local main
+	for k = 1, 3 do
+		local h = size * (k == 1 and 1 or rng:NextNumber(0.4, 0.6))
+		local off = k == 1 and Vector3.zero or Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * size * 0.22
+		local part = deco({ Size = Vector3.new(h * 0.3, h, h * 0.3), Color = color, Material = M.Glass, Transparency = 0.2,
+			CFrame = CFrame.new(pos + off + Vector3.new(0, h * 0.4, 0)) * CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6), rng:NextNumber(-0.35, 0.35)) })
+		main = main or part
+	end
+	make("PointLight", { Color = color, Range = 12, Brightness = 0.7, Parent = main })
 end
 
-local function crystal(pos, color, size)
-	size = size or rng:NextNumber(3, 7)
-	local part = deco({ Size = Vector3.new(size * 0.35, size, size * 0.35), Color = color, Material = M.Glass, Transparency = 0.25,
-		CFrame = CFrame.new(pos + Vector3.new(0, size * 0.4, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)) })
-	make("PointLight", { Color = color, Range = 9, Brightness = 0.8, Parent = part })
+-- Flor: tallo + cabeza en forma de disco (NO esferas: así no se confunden con orbes)
+local FLOWER_COLORS = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(180, 130, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 130, 60) }
+local function flower(p, col, h)
+	deco({ Size = Vector3.new(0.15, h, 0.15), Position = p + Vector3.new(0, h / 2, 0), Color = Color3.fromRGB(70, 150, 60), Material = M.Grass, CanCollide = false })
+	local tilt = CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3))
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1.3, 1.3), CFrame = CFrame.new(p + Vector3.new(0, h, 0)) * tilt * CFrame.Angles(0, 0, math.pi / 2),
+		Color = col, Material = M.SmoothPlastic, CanCollide = false })
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.5, 0.5), CFrame = CFrame.new(p + Vector3.new(0, h + 0.05, 0)) * tilt * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(255, 200, 60), Material = M.SmoothPlastic, CanCollide = false })
 end
 
 local function flowers(pos)
-	local colors = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(180, 130, 255), Color3.fromRGB(255, 255, 255) }
-	local col = colors[rng:NextInteger(1, #colors)]
-	for _ = 1, 5 do
-		local p = pos + Vector3.new(rng:NextNumber(-2.5, 2.5), 0.4, rng:NextNumber(-2.5, 2.5))
-		ball(p, 0.9, col, M.SmoothPlastic)
+	local col = FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)]
+	for _ = 1, 6 do
+		flower(pos + Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), col, rng:NextNumber(1.3, 2.2))
+	end
+	-- hojitas de pasto
+	for _ = 1, 4 do
+		deco({ Size = Vector3.new(0.5, rng:NextNumber(1, 1.8), 0.1), CFrame = CFrame.new(pos + Vector3.new(rng:NextNumber(-3, 3), 0.6, rng:NextNumber(-3, 3)))
+			* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(80, 160, 60), Material = M.Grass, CanCollide = false })
 	end
 end
 
@@ -444,56 +565,80 @@ end
 -- Casita con puerta abierta (puedes entrar a esconderte), ventanas, techo a dos aguas y chimenea
 local function house(pos, look)
 	local cf = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z)) -- la puerta mira al centro de la isla
-	local W, Dp, H, T = 13, 11, 8.5, 0.6
+	-- tamaño real: el personaje mide ~5 studs, la puerta 5x8 y el techo bien alto
+	local W, Dp, H, T = 18, 15, 12, 0.8
+	local DW, DH = 5, 8 -- puerta
 	local function piece(size, offset, color, mat)
 		return deco({ Size = size, CFrame = cf * offset, Color = color, Material = mat })
 	end
 	local st = look.Style
-	piece(Vector3.new(W, 0.6, Dp), CFrame.new(0, 0.3, 0), Color3.fromRGB(120, 85, 55), M.WoodPlanks)
-	piece(Vector3.new(W, H, T), CFrame.new(0, H / 2, Dp / 2), st.Wall, st.WallMat) -- fondo
-	for _, side in ipairs({ -1, 1 }) do
-		piece(Vector3.new(T, H, Dp), CFrame.new(side * W / 2, H / 2, 0), st.Wall, st.WallMat)
-		piece(Vector3.new(0.2, 2.4, 3), CFrame.new(side * (W / 2 + 0.25), H * 0.55, 0), Color3.fromRGB(170, 220, 255), M.Glass).Transparency = 0.3
-		piece(Vector3.new((W - 4) / 2, H, T), CFrame.new(side * (W / 4 + 1), H / 2, -Dp / 2), st.Wall, st.WallMat) -- frente (con hueco de puerta)
-	end
-	piece(Vector3.new(4, 2, T), CFrame.new(0, H - 1, -Dp / 2), st.Wall, st.WallMat)
-	-- techo
-	for _, side in ipairs({ -1, 1 }) do
-		wedge({ Size = Vector3.new(W + 1.4, 3.5, Dp / 2 + 0.8), Color = st.Roof, Material = st.RoofMat,
-			CFrame = cf * CFrame.new(0, H + 1.75, side * (Dp / 4 + 0.4)) * CFrame.Angles(0, side == 1 and math.pi or 0, 0) })
-	end
-	piece(Vector3.new(1.4, 4, 1.4), CFrame.new(W / 4, H + 2.5, Dp / 4), Color3.fromRGB(120, 110, 105), M.Brick)
-	-- marco de la puerta, escalón y faroles a los lados de la entrada
 	local trim = st.Wall:Lerp(Color3.new(0, 0, 0), 0.35)
+	-- base de piedra y piso
+	piece(Vector3.new(W + 1, 1, Dp + 1), CFrame.new(0, 0.3, 0), Color3.fromRGB(140, 135, 130), M.Cobblestone)
+	piece(Vector3.new(W - 0.4, 0.2, Dp - 0.4), CFrame.new(0, 0.9, 0), Color3.fromRGB(150, 105, 70), M.WoodPlanks)
+	piece(Vector3.new(W, H, T), CFrame.new(0, H / 2 + 0.8, Dp / 2), st.Wall, st.WallMat) -- fondo
 	for _, side in ipairs({ -1, 1 }) do
-		piece(Vector3.new(0.5, H - 2, 0.9), CFrame.new(side * 2.2, (H - 2) / 2, -Dp / 2 - 0.1), trim, M.Wood)
-		-- jardinera bajo cada ventana lateral
-		piece(Vector3.new(0.8, 0.6, 3.4), CFrame.new(side * (W / 2 + 0.6), H * 0.55 - 1.6, 0), Color3.fromRGB(120, 80, 50), M.WoodPlanks)
+		piece(Vector3.new(T, H, Dp), CFrame.new(side * W / 2, H / 2 + 0.8, 0), st.Wall, st.WallMat)
+		-- ventana lateral con marco y jardinera
+		piece(Vector3.new(0.2, 3.6, 4.6), CFrame.new(side * (W / 2 + 0.3), H * 0.55, 0), Color3.fromRGB(170, 220, 255), M.Glass).Transparency = 0.3
+		piece(Vector3.new(0.4, 0.4, 5.2), CFrame.new(side * (W / 2 + 0.4), H * 0.55 + 2, 0), trim, M.Wood)
+		piece(Vector3.new(0.4, 0.4, 5.2), CFrame.new(side * (W / 2 + 0.4), H * 0.55 - 2, 0), trim, M.Wood)
+		piece(Vector3.new(1, 0.8, 4.8), CFrame.new(side * (W / 2 + 0.8), H * 0.55 - 2.6, 0), Color3.fromRGB(120, 80, 50), M.WoodPlanks)
 		for n = -1, 1 do
-			deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = cf * CFrame.new(side * (W / 2 + 0.6), H * 0.55 - 1.1, n * 1.1),
+			local p = (cf * CFrame.new(side * (W / 2 + 0.8), H * 0.55 - 2.2, n * 1.5)).Position
+			deco({ Size = Vector3.new(0.9, 0.2, 0.9), CFrame = CFrame.new(p + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, n, 0),
 				Color = ({ Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(255, 255, 255) })[n + 2],
 				Material = M.SmoothPlastic, CanCollide = false })
 		end
-		-- marco de la ventana
-		piece(Vector3.new(0.3, 0.3, 3.6), CFrame.new(side * (W / 2 + 0.3), H * 0.55 + 1.35, 0), trim, M.Wood)
+		-- frente (con hueco de puerta)
+		local fw = (W - DW) / 2
+		piece(Vector3.new(fw, H, T), CFrame.new(side * (DW / 2 + fw / 2), H / 2 + 0.8, -Dp / 2), st.Wall, st.WallMat)
+		-- ventanas del frente
+		piece(Vector3.new(3, 3, 0.2), CFrame.new(side * (DW / 2 + fw / 2), H * 0.55, -Dp / 2 - 0.45), Color3.fromRGB(170, 220, 255), M.Glass).Transparency = 0.3
+		piece(Vector3.new(3.6, 0.4, 0.4), CFrame.new(side * (DW / 2 + fw / 2), H * 0.55 - 1.7, -Dp / 2 - 0.5), trim, M.Wood)
+		-- marco de la puerta
+		piece(Vector3.new(0.6, DH, 1), CFrame.new(side * (DW / 2 + 0.1), DH / 2 + 0.8, -Dp / 2 - 0.1), trim, M.Wood)
+		-- vigas en las esquinas
+		piece(Vector3.new(1, H, 1), CFrame.new(side * W / 2, H / 2 + 0.8, -Dp / 2), trim, M.Wood)
+		piece(Vector3.new(1, H, 1), CFrame.new(side * W / 2, H / 2 + 0.8, Dp / 2), trim, M.Wood)
 	end
-	piece(Vector3.new(5, 0.5, 0.9), CFrame.new(0, H - 2.1, -Dp / 2 - 0.1), trim, M.Wood)
-	piece(Vector3.new(5, 0.4, 2), CFrame.new(0, 0.2, -Dp / 2 - 1), Color3.fromRGB(150, 145, 140), M.Cobblestone)
-	local doorLamp = piece(Vector3.new(0.6, 0.8, 0.6), CFrame.new(3, H - 2.6, -Dp / 2 - 0.5), Color3.fromRGB(255, 220, 150), M.Neon)
+	piece(Vector3.new(DW, H - DH, T), CFrame.new(0, DH + 0.8 + (H - DH) / 2, -Dp / 2), st.Wall, st.WallMat)
+	piece(Vector3.new(DW + 1.2, 0.6, 1), CFrame.new(0, DH + 0.8, -Dp / 2 - 0.1), trim, M.Wood)
+	-- techo a dos aguas con alero
+	for _, side in ipairs({ -1, 1 }) do
+		wedge({ Size = Vector3.new(W + 2, 5.5, Dp / 2 + 1.2), Color = st.Roof, Material = st.RoofMat,
+			CFrame = cf * CFrame.new(0, H + 0.8 + 2.75, side * (Dp / 4 + 0.6)) * CFrame.Angles(0, side == 1 and math.pi or 0, 0) })
+	end
+	-- frontones (triángulos de pared bajo el techo, adelante y atrás)
+	for _, z in ipairs({ -Dp / 2, Dp / 2 }) do
+		for _, side in ipairs({ -1, 1 }) do
+			wedge({ Size = Vector3.new(T, 5.5, W / 2), Color = st.Wall, Material = st.WallMat,
+				CFrame = cf * CFrame.new(side * W / 4, H + 0.8 + 2.75, z) * CFrame.Angles(0, -side * math.pi / 2, 0) })
+		end
+	end
+	piece(Vector3.new(2, 6, 2), CFrame.new(W / 4, H + 4.5, Dp / 4), Color3.fromRGB(120, 110, 105), M.Brick)
+	-- escalón y farol de la puerta
+	piece(Vector3.new(DW + 1, 0.5, 2.4), CFrame.new(0, 0.25, -Dp / 2 - 1.4), Color3.fromRGB(150, 145, 140), M.Cobblestone)
+	local doorLamp = piece(Vector3.new(0.7, 1, 0.7), CFrame.new(DW / 2 + 1.2, DH - 0.5, -Dp / 2 - 0.6), Color3.fromRGB(255, 220, 150), M.Neon)
 	doorLamp.CanCollide = false
-	make("PointLight", { Color = Color3.fromRGB(255, 215, 150), Range = 10, Brightness = 0.8, Parent = doorLamp })
-	-- mesita adentro
-	piece(Vector3.new(2.5, 0.3, 2.5), CFrame.new(-2.5, 2.2, 2), Color3.fromRGB(140, 95, 60), M.Wood)
-	piece(Vector3.new(0.4, 1.9, 0.4), CFrame.new(-2.5, 1.2, 2), Color3.fromRGB(110, 75, 45), M.Wood)
+	make("PointLight", { Color = Color3.fromRGB(255, 215, 150), Range = 14, Brightness = 0.9, Shadows = true, Parent = doorLamp })
+	-- adentro: mesa, dos sillas y una cama
+	piece(Vector3.new(3.6, 0.3, 3.6), CFrame.new(-4, 3.6, 3), Color3.fromRGB(140, 95, 60), M.Wood)
+	piece(Vector3.new(0.5, 2.7, 0.5), CFrame.new(-4, 2.2, 3), Color3.fromRGB(110, 75, 45), M.Wood)
+	for _, dx in ipairs({ -2.4, 2.4 }) do
+		piece(Vector3.new(1.6, 0.3, 1.6), CFrame.new(-4 + dx, 2.4, 3), Color3.fromRGB(140, 95, 60), M.Wood)
+	end
+	piece(Vector3.new(4, 1.4, 7), CFrame.new(5.5, 1.6, 3), Color3.fromRGB(120, 80, 50), M.Wood)
+	piece(Vector3.new(3.8, 0.5, 6.6), CFrame.new(5.5, 2.5, 3), Color3.fromRGB(70, 110, 200), M.Fabric)
+	piece(Vector3.new(3, 0.6, 1.4), CFrame.new(5.5, 2.9, 5.6), Color3.fromRGB(245, 245, 245), M.Fabric)
 end
 
--- Arbusto grande SIN colisión: te puedes meter adentro para esconderte
+-- Arbusto grande SIN colisión: te puedes meter adentro para esconderte (tapa al personaje completo)
 local function hideBush(pos, st)
 	for k = 1, 3 do
-		local off = Vector3.new(math.cos(k * 2.1) * 2.2, 0, math.sin(k * 2.1) * 2.2)
-		deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6.5, 8.5), Position = pos + off + Vector3.new(0, 2.6, 0),
-			Color = st.Bush:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15)), Material = st.BushMat, CanCollide = false,
-			Transparency = st.BushMat == M.Glass and 0.35 or 0 })
+		local off = Vector3.new(math.cos(k * 2.1) * 2.6, 0, math.sin(k * 2.1) * 2.6)
+		clump(pos + off + Vector3.new(0, 3.4, 0), rng:NextNumber(7.5, 9.5), st.Bush:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15)),
+			st.BushMat == M.Grass and M.LeafyGrass or st.BushMat, st.BushMat == M.Glass and 0.35 or 0)
 	end
 end
 
@@ -567,18 +712,21 @@ local LAMP_STYLE = {
 local function lamp(pos, theme)
 	local st = LAMP_STYLE[theme or "Meadow"] or LAMP_STYLE.Meadow
 	if st.Torch then
-		cylinderUp(pos, 5, 0.6, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
-		local bowl = deco({ Size = Vector3.new(1.4, 0.6, 1.4), Position = pos + Vector3.new(0, 5.2, 0),
+		cylinderUp(pos, 8, 0.8, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
+		local bowl = deco({ Size = Vector3.new(1.8, 0.8, 1.8), Position = pos + Vector3.new(0, 8.3, 0),
 			Color = Color3.fromRGB(60, 55, 55), Material = M.Metal, CastShadow = false })
 		make("Fire", { Size = 2.2, Heat = 5, Color = st.Light, SecondaryColor = Color3.fromRGB(255, 220, 120), Parent = bowl })
-		make("PointLight", { Color = st.Light, Range = 14, Brightness = 1, Parent = bowl })
+		make("PointLight", { Color = st.Light, Range = 18, Brightness = 1, Shadows = true, Parent = bowl })
 		return
 	end
-	cylinderUp(pos, 7, 0.4, { Color = st.Pole, Material = M.Metal })
-	deco({ Size = Vector3.new(1.6, 0.25, 1.6), Position = pos + Vector3.new(0, 8.35, 0), Color = st.Pole, Material = M.Metal })
-	local bulb = deco({ Size = Vector3.new(1, 1.2, 1), Position = pos + Vector3.new(0, 7.6, 0),
+	-- farola de tamaño real (~2 veces la altura del personaje)
+	deco({ Size = Vector3.new(1.6, 0.8, 1.6), Position = pos + Vector3.new(0, 0.4, 0), Color = st.Pole, Material = M.Metal })
+	cylinderUp(pos, 11, 0.55, { Color = st.Pole, Material = M.Metal })
+	deco({ Size = Vector3.new(2, 0.3, 2), Position = pos + Vector3.new(0, 12.75, 0), Color = st.Pole, Material = M.Metal })
+	deco({ Size = Vector3.new(0.8, 0.5, 0.8), Position = pos + Vector3.new(0, 13.1, 0), Color = st.Pole, Material = M.Metal })
+	local bulb = deco({ Size = Vector3.new(1.3, 1.6, 1.3), Position = pos + Vector3.new(0, 11.8, 0),
 		Color = st.Light, Material = M.Neon, Transparency = 0.25, CanCollide = false, CastShadow = false })
-	make("PointLight", { Color = st.Light, Range = 14, Brightness = 1, Parent = bulb })
+	make("PointLight", { Color = st.Light, Range = 20, Brightness = 1, Shadows = true, Parent = bulb })
 end
 
 -- Árbol/planta según el tema (para los islotes)
@@ -611,38 +759,8 @@ local FRUIT = {
 }
 local function fruitTree(pos, theme)
 	local st = FRUIT[theme] or FRUIT.Meadow
-	local s = rng:NextNumber(0.9, 1.25)
-	local h = 8 * s
-	cylinderUp(pos, h, 1.5 * s, { Color = st.Trunk, Material = st.TrunkMat or M.Wood })
-	local top = pos + Vector3.new(0, h, 0)
-	local leaf = st.Leaf[rng:NextInteger(1, #st.Leaf)]
-	local main = ball(top, 8.5 * s, leaf, st.LeafMat)
-	main.Transparency = st.LeafTransparency or 0
-	ball(top + Vector3.new(2.6 * s, -1.4 * s, 1 * s), 6 * s, leaf, st.LeafMat).Transparency = st.LeafTransparency or 0
-	ball(top + Vector3.new(-2.2 * s, -1 * s, -1.4 * s), 6 * s, leaf, st.LeafMat).Transparency = st.LeafTransparency or 0
-	local fruitColor = st.Fruits[rng:NextInteger(1, #st.Fruits)]
-	for _ = 1, 8 do
-		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 0.7), rng:NextNumber(-1, 1)).Unit
-		ball(top + dir * 4.1 * s, 0.95 * s, fruitColor, st.Glow and M.Neon or M.SmoothPlastic)
-	end
-	-- frutas caídas al pie del árbol
-	for _ = 1, 2 do
-		ball(pos + Vector3.new(rng:NextNumber(-3, 3), 0.45, rng:NextNumber(-3, 3)), 0.9 * s, fruitColor, st.Glow and M.Neon or M.SmoothPlastic)
-	end
-end
-
--- Arbusto de bayas (bajito, decorativo)
-local function berryBush(pos, theme)
-	local st = FRUIT[theme] or FRUIT.Meadow
-	local leaf = st.Leaf[1]
-	local size = rng:NextNumber(3.2, 4.4)
-	local b = ball(pos + Vector3.new(0, size * 0.35, 0), size, leaf:Lerp(Color3.new(0, 0, 0), 0.12), st.LeafMat)
-	b.Transparency = st.LeafTransparency or 0
-	local berry = st.Fruits[1]
-	for _ = 1, 7 do
-		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0, 1), rng:NextNumber(-1, 1)).Unit
-		ball(b.Position + dir * size * 0.48, 0.45, berry, st.Glow and M.Neon or M.SmoothPlastic)
-	end
+	bigTree(pos, rng:NextNumber(0.85, 1.1), { Leaf = st.Leaf, LeafMat = st.LeafMat == M.Grass and M.LeafyGrass or st.LeafMat,
+		LeafTransparency = st.LeafTransparency, Trunk = st.Trunk, TrunkMat = st.TrunkMat, Fruits = st.Fruits })
 end
 
 -- Hongo con sombrero de puntitos
@@ -651,15 +769,11 @@ local MUSHROOM = {
 	Volcano = Color3.fromRGB(255, 110, 30), Cosmos = Color3.fromRGB(190, 90, 255),
 }
 local function mushroom(pos, theme)
-	local s = rng:NextNumber(0.6, 1.4)
-	cylinderUp(pos, 1.6 * s, 0.8 * s, { Color = Color3.fromRGB(245, 235, 215), Material = M.SmoothPlastic, CanCollide = false })
-	local cap = deco({ Size = Vector3.new(2.6, 1.3, 2.6) * s, Position = pos + Vector3.new(0, 1.8 * s, 0),
-		Color = MUSHROOM[theme] or MUSHROOM.Meadow, Material = theme == "Cosmos" and M.Neon or M.SmoothPlastic, CanCollide = false })
+	local s = rng:NextNumber(1.2, 2)
+	cylinderUp(pos, 2 * s, 0.9 * s, { Color = Color3.fromRGB(245, 235, 215), Material = M.SmoothPlastic, CanCollide = false })
+	local cap = deco({ Size = Vector3.new(3.2, 1.6, 3.2) * s, Position = pos + Vector3.new(0, 2.1 * s, 0),
+		Color = MUSHROOM[theme] or MUSHROOM.Meadow, Material = M.SmoothPlastic, CanCollide = false })
 	make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = cap })
-	for k = 1, 4 do
-		local a = k / 4 * math.pi * 2 + rng:NextNumber(0, 1)
-		ball(pos + Vector3.new(math.cos(a) * 0.75 * s, 2.15 * s, math.sin(a) * 0.75 * s), 0.35 * s, Color3.new(1, 1, 1), M.SmoothPlastic)
-	end
 end
 
 -- Jardinera de flores con borde de madera
@@ -675,8 +789,7 @@ local function flowerBed(pos, lookAt)
 	for x = -2.2, 2.2, 1.1 do
 		for _, z in ipairs({ -0.6, 0.6 }) do
 			local p = (cf * CFrame.new(x, 0, z)).Position
-			deco({ Size = Vector3.new(0.12, 1, 0.12), Position = p + Vector3.new(0, 1.1, 0), Color = Color3.fromRGB(70, 150, 60), Material = M.Grass, CanCollide = false })
-			ball(p + Vector3.new(0, 1.7, 0), 0.7, colors[rng:NextInteger(1, #colors)], M.SmoothPlastic)
+			flower(p + Vector3.new(0, 0.6, 0), colors[rng:NextInteger(1, #colors)], rng:NextNumber(0.9, 1.4))
 		end
 	end
 end
@@ -685,10 +798,10 @@ end
 local function bench(pos, lookAt)
 	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
 	local wood = Color3.fromRGB(150, 100, 60)
-	deco({ Size = Vector3.new(5, 0.35, 1.6), CFrame = cf * CFrame.new(0, 1.3, 0), Color = wood, Material = M.WoodPlanks })
-	deco({ Size = Vector3.new(5, 1.3, 0.3), CFrame = cf * CFrame.new(0, 2.25, 0.75), Color = wood, Material = M.WoodPlanks })
-	for _, x in ipairs({ -2.1, 2.1 }) do
-		deco({ Size = Vector3.new(0.35, 1.3, 1.4), CFrame = cf * CFrame.new(x, 0.65, 0), Color = Color3.fromRGB(60, 60, 65), Material = M.Metal })
+	deco({ Size = Vector3.new(6.5, 0.4, 2.2), CFrame = cf * CFrame.new(0, 2, 0), Color = wood, Material = M.WoodPlanks })
+	deco({ Size = Vector3.new(6.5, 1.8, 0.35), CFrame = cf * CFrame.new(0, 3.3, 1.05), Color = wood, Material = M.WoodPlanks })
+	for _, x in ipairs({ -2.8, 2.8 }) do
+		deco({ Size = Vector3.new(0.4, 2, 2), CFrame = cf * CFrame.new(x, 1, 0), Color = Color3.fromRGB(60, 60, 65), Material = M.Metal })
 	end
 end
 
@@ -719,11 +832,11 @@ local function stall(pos, lookAt, awning, theme)
 	local wood = Color3.fromRGB(140, 95, 60)
 	deco({ Size = Vector3.new(7, 2.6, 2.4), CFrame = cf * CFrame.new(0, 1.3, 0), Color = wood, Material = M.WoodPlanks })
 	for _, x in ipairs({ -3.3, 3.3 }) do
-		deco({ Size = Vector3.new(0.4, 5.6, 0.4), CFrame = cf * CFrame.new(x, 2.8, -1.1), Color = wood, Material = M.Wood })
-		deco({ Size = Vector3.new(0.4, 6.6, 0.4), CFrame = cf * CFrame.new(x, 3.3, 1.6), Color = wood, Material = M.Wood })
+		deco({ Size = Vector3.new(0.5, 7.4, 0.5), CFrame = cf * CFrame.new(x, 3.7, -1.1), Color = wood, Material = M.Wood })
+		deco({ Size = Vector3.new(0.5, 8.6, 0.5), CFrame = cf * CFrame.new(x, 4.3, 1.6), Color = wood, Material = M.Wood })
 	end
 	for n = 0, 3 do
-		deco({ Size = Vector3.new(1.9, 0.25, 3.6), CFrame = cf * CFrame.new(-2.85 + n * 1.9, 6.1, 0.25) * CFrame.Angles(-0.28, 0, 0),
+		deco({ Size = Vector3.new(1.9, 0.25, 3.6), CFrame = cf * CFrame.new(-2.85 + n * 1.9, 8, 0.25) * CFrame.Angles(-0.28, 0, 0),
 			Color = n % 2 == 0 and awning or Color3.fromRGB(250, 245, 235), Material = M.Fabric, CanCollide = false })
 	end
 	local st = FRUIT[theme] or FRUIT.Meadow
@@ -784,32 +897,27 @@ local function homestead(pos, faceTo, st, theme)
 	ambienceCount.Houses += 1
 	local out = ((pos - faceTo) * Vector3.new(1, 0, 1)).Unit
 	local perp = Vector3.new(-out.Z, 0, out.X)
-	local fb = claim(pos + perp * 11.5 - out * 2, 3.5, true)
+	local fb = claim(pos + perp * 13.5 - out * 3, 3.5, true)
 	if fb then
 		flowerBed(fb, faceTo)
 	end
-	local ft = claim(pos + out * 12 - perp * 6, 5, true)
+	local ft = claim(pos + out * 17 - perp * 7, 8, true)
 	if ft then
 		fruitTree(ft, theme)
 		ambienceCount.Fruit += 1
-	end
-	local lp = claim(pos - out * 8 + perp * 7.5, 1.5, true)
-	if lp then
-		lamp(lp, theme)
-		ambienceCount.Lamps += 1
 	end
 end
 
 -- Isla principal: aldea alrededor de la plaza (casas en anillo), farolas en los
 -- caminos, bancas, pozo y puestos de mercado.
-local HOUSE_ANGLES = { 0.38, 1.12, 2.02, 2.72, -0.38, -1.12, -2.02, -2.72 }
+local HOUSE_ANGLES = { 0.42, 1.15, 2.0, 2.75, -0.42, -2.0 }
 
 local function mainVillage(i, st, theme)
 	local c = zoneCenter(i)
 	local ringR = R * 0.72
 	for _, a in ipairs(HOUSE_ANGLES) do
 		for _, dr in ipairs({ 0, -12, 12 }) do
-			local hp = claim(c + flat(a) * (ringR + dr), 11)
+			local hp = claim(c + flat(a) * (ringR + dr), 14)
 			if hp then
 				homestead(hp, c, st, theme)
 				break
@@ -820,19 +928,18 @@ local function mainVillage(i, st, theme)
 	for _, a in ipairs(BRIDGE_ANGLES) do
 		local dir = flat(a)
 		local perp = Vector3.new(-dir.Z, 0, dir.X)
-		for _, r in ipairs({ R * 0.3, R * 0.55, R * 0.8 }) do
-			for _, side in ipairs({ -1, 1 }) do
-				local lp = claim(c + dir * r + perp * side * 8.5, 1.5)
-				if lp then
-					lamp(lp, theme)
-					ambienceCount.Lamps += 1
-				end
+		for n, r in ipairs({ R * 0.4, R * 0.8 }) do
+			local side = n == 1 and 1 or -1 -- una farola por lado, alternadas (sin amontonar)
+			local lp = claim(c + dir * r + perp * side * 9, 2)
+			if lp then
+				lamp(lp, theme)
+				ambienceCount.Lamps += 1
 			end
 		end
 	end
 	-- bancas alrededor de la plaza
-	for _, a in ipairs({ 0.4, 1.2, 1.95, 2.75, -0.4, -1.2, -1.95, -2.75 }) do
-		local bp = claim(c + flat(a) * 36, 3)
+	for _, a in ipairs({ 0.4, 2.75, -0.4, -2.75 }) do
+		local bp = claim(c + flat(a) * 38, 3.5)
 		if bp then
 			bench(bp, c)
 		end
@@ -856,7 +963,7 @@ local function ambience(i)
 	local c = zoneCenter(i)
 
 	mainVillage(i, st, theme)
-	for _ = 1, 6 do
+	for _ = 1, 4 do
 		local b = randomSpot(i, 40, R - 14, 7)
 		if b then
 			hideBush(b, st)
@@ -864,21 +971,15 @@ local function ambience(i)
 		end
 	end
 	-- frutales, arbustos de bayas y hongos repartidos por la isla
-	for _ = 1, 8 do
-		local p = randomSpot(i, 45, R - 10, 6)
+	for _ = 1, 4 do
+		local p = randomSpot(i, 45, R - 12, 9)
 		if p then
 			fruitTree(p, theme)
 			ambienceCount.Fruit += 1
 		end
 	end
-	for _ = 1, 10 do
-		local p = randomSpot(i, 30, R - 6, 3)
-		if p then
-			berryBush(p, theme)
-		end
-	end
-	for _ = 1, 8 do
-		local p = randomSpot(i, 30, R - 6, 3)
+	for _ = 1, 4 do
+		local p = randomSpot(i, 40, R - 8, 4)
 		if p then
 			mushroom(p, theme)
 		end
@@ -893,8 +994,8 @@ local function ambience(i)
 	elseif theme == "Cosmos" then
 		local p = randomSpot(i, 60, R - 25, 12)
 		if p then ruins(p, Color3.fromRGB(110, 90, 170), M.Slate) end
-		for _ = 1, 6 do
-			local q = randomSpot(i, 40, R - 10, 4)
+		for _ = 1, 4 do
+			local q = randomSpot(i, 40, R - 10, 6)
 			if q then pylon(q, ({ Color3.fromRGB(180, 90, 255), Color3.fromRGB(90, 200, 255) })[rng:NextInteger(1, 2)]) end
 		end
 	end
@@ -914,14 +1015,14 @@ local function ambience(i)
 				-- aldea: pozo al centro, 5 casitas en anillo, farolas y mercado
 				reserve(ground, 7)
 				well(ground)
-				for _, a in ipairs({ 0.95, 1.95, math.pi, -1.95, -0.95 }) do
-					local hp = spot(shape.R * 0.58, a, 11)
+				for _, a in ipairs({ 1.1, 2.4, -2.4, -1.1 }) do
+					local hp = spot(shape.R * 0.58, a, 14)
 					if hp then
 						homestead(hp, center, st, theme)
 					end
 				end
-				for k = 0, 5 do
-					local lp = spot(14, k / 6 * math.pi * 2 + 0.5, 1.5)
+				for k = 0, 3 do
+					local lp = spot(15, k / 4 * math.pi * 2 + 0.6, 2)
 					if lp then
 						lamp(lp, theme)
 						ambienceCount.Lamps += 1
@@ -931,15 +1032,15 @@ local function ambience(i)
 				if sp then
 					stall(sp, center, STALL_COLORS[i % #STALL_COLORS + 1], theme)
 				end
-				for _ = 1, 3 do
-					local b = spotAt(center, 20, shape.R - 8, 7)
+				for _ = 1, 2 do
+					local b = spotAt(center, 20, shape.R - 8, 8)
 					if b then
 						hideBush(b, st)
 						ambienceCount.Bushes += 1
 					end
 				end
-				for _ = 1, 5 do
-					local t = spotAt(center, 24, shape.R - 5, 5)
+				for _ = 1, 3 do
+					local t = spotAt(center, 24, shape.R - 6, 8)
 					if t then
 						if rng:NextNumber() < 0.6 then
 							fruitTree(t, theme)
@@ -963,14 +1064,14 @@ local function ambience(i)
 				if rp then
 					ruins(rp, Color3.fromRGB(160, 155, 145), M.Cobblestone)
 				end
-				for _ = 1, 6 do
-					local t = spotAt(center, 10, shape.R - 5, 5)
+				for _ = 1, 4 do
+					local t = spotAt(center, 10, shape.R - 6, 8)
 					if t then
 						themePlant(theme, t)
 					end
 				end
-				for _ = 1, 6 do
-					local t = spotAt(center, 8, shape.R - 5, 2.5)
+				for _ = 1, 3 do
+					local t = spotAt(center, 8, shape.R - 5, 4)
 					if t then
 						mushroom(t, theme)
 					end
@@ -1010,8 +1111,8 @@ local function ambience(i)
 						bench(bp, center)
 					end
 				end
-				for _ = 1, 3 do
-					local t = spotAt(center, 20, shape.R - 5, 5)
+				for _ = 1, 2 do
+					local t = spotAt(center, 20, shape.R - 6, 8)
 					if t then
 						themePlant(theme, t)
 					end
@@ -1032,12 +1133,12 @@ local function decorate(i)
 		warn("[World] Error en la ambientación de la isla " .. i .. ":", err)
 	end
 	if theme == "Meadow" then
-		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
-		for _ = 1, 22 do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
-		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 4, 4) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
+		for _ = 1, 14 do local p = randomSpot(i, 40, R - 12, 10) if p then tree(p) end end
+		for _ = 1, 10 do local p = randomSpot(i, 34, R - 6, 5) if p then flowers(p) end end
+		for _ = 1, 6 do local p = randomSpot(i, 40, R - 6, 7) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
 		-- palmeras en la playa
-		for k = 1, 26 do
-			local a = k / 26 * math.pi * 2 + 0.3
+		for k = 1, 14 do
+			local a = k / 14 * math.pi * 2 + 0.3
 			if not nearBridge(a, 0.35) then
 				local x, z = c.X + math.cos(a) * (R + 6), c.Z + math.sin(a) * (R + 6)
 				local y = groundAt(x, z)
@@ -1045,20 +1146,20 @@ local function decorate(i)
 			end
 		end
 	elseif theme == "Desert" then
-		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 28, R - 4, 5) if p then cactus(p) end end
-		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 6, 6) if p then palm(p) end end
-		for _ = 1, math.floor(10 * D) do local p = randomSpot(i, 25, R - 2, 5) if p then rock(p, Color3.fromRGB(200, 140, 80), M.Sandstone, rng:NextNumber(3, 8)) end end
+		for _ = 1, 12 do local p = randomSpot(i, 34, R - 6, 8) if p then cactus(p) end end
+		for _ = 1, 6 do local p = randomSpot(i, 40, R - 8, 9) if p then palm(p) end end
+		for _ = 1, 7 do local p = randomSpot(i, 34, R - 4, 8) if p then rock(p, Color3.fromRGB(200, 140, 80), M.Sandstone, rng:NextNumber(5, 10)) end end
 	elseif theme == "Ice" then
-		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 30, R - 6, 6) if p then pine(p, true) end end
-		for _ = 1, math.floor(12 * D) do local p = randomSpot(i, 25, R - 3, 4) if p then crystal(p, Color3.fromRGB(140, 220, 255)) end end
-		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 3, 5) if p then rock(p, Color3.fromRGB(200, 230, 250), M.Ice) end end
+		for _ = 1, 14 do local p = randomSpot(i, 40, R - 10, 9) if p then pine(p, true) end end
+		for _ = 1, 6 do local p = randomSpot(i, 34, R - 6, 6) if p then crystal(p, Color3.fromRGB(140, 220, 255)) end end
+		for _ = 1, 5 do local p = randomSpot(i, 34, R - 4, 7) if p then rock(p, Color3.fromRGB(200, 230, 250), M.Ice) end end
 	elseif theme == "Volcano" then
 		volcano(i)
-		for _ = 1, math.floor(7 * D) do local p = randomSpot(i, 28, R - 8, 9) if p then lavaPool(p) end end
-		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 25, R - 3, 5) if p then rock(p, Color3.fromRGB(45, 35, 35), M.Basalt, rng:NextNumber(3, 9)) end end
+		for _ = 1, 4 do local p = randomSpot(i, 40, R - 10, 10) if p then lavaPool(p) end end
+		for _ = 1, 9 do local p = randomSpot(i, 34, R - 4, 8) if p then rock(p, Color3.fromRGB(45, 35, 35), M.Basalt, rng:NextNumber(5, 11)) end end
 	elseif theme == "Cosmos" then
-		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 25, R - 3, 4) if p then crystal(p, ({ Color3.fromRGB(180, 90, 255), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 120, 230) })[rng:NextInteger(1, 3)], rng:NextNumber(4, 10)) end end
-		for _ = 1, 12 do -- rocas flotantes
+		for _ = 1, 9 do local p = randomSpot(i, 34, R - 4, 7) if p then crystal(p, ({ Color3.fromRGB(180, 90, 255), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 120, 230) })[rng:NextInteger(1, 3)], rng:NextNumber(8, 15)) end end
+		for _ = 1, 8 do -- rocas flotantes
 			local a = rng:NextNumber(0, math.pi * 2)
 			local pos = c + Vector3.new(math.cos(a) * rng:NextNumber(30, R + 30), rng:NextNumber(18, 45), math.sin(a) * rng:NextNumber(30, R + 30))
 			rock(pos, Color3.fromRGB(60, 45, 100), M.Slate, rng:NextNumber(4, 10))
@@ -1343,11 +1444,18 @@ function World.Build()
 		ambienceCount.Houses, ambienceCount.Lamps, ambienceCount.Fruit, ambienceCount.Bushes, ambienceCount.Chests))
 
 	-- ambiente: día soleado tropical
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
+	-- tarde soleada: el sol algo más bajo da sombras más largas y con más volumen
+	Lighting.ClockTime = 15.2
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 2.2
+	Lighting.GlobalShadows = true
+	pcall(function()
+		Lighting.ShadowSoftness = 0.25
+	end)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.8
+	Lighting.Ambient = Color3.fromRGB(70, 70, 80)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 125, 140)
 	make("Atmosphere", { Density = 0.33, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
 		Glare = 0.1, Haze = 1.2, Parent = Lighting })
 	-- brillo moderado: antes el "bloom" hacía que lo neón encandilara
@@ -1406,7 +1514,7 @@ local function spawnOrb(zone, def)
 	for _, sh in ipairs(shapes) do
 		total += sh.R * sh.R
 	end
-	for _ = 1, 6 do
+	for _ = 1, 10 do
 		local roll = rng:NextNumber(0, total)
 		local shape = shapes[1]
 		for _, sh in ipairs(shapes) do
@@ -1420,8 +1528,9 @@ local function spawnOrb(zone, def)
 		local r = math.sqrt(rng:NextNumber()) * (shape.R - 8)
 		local x, z = shape.Pos.X + math.cos(a) * r, shape.Pos.Z + math.sin(a) * r
 		local y = groundAt(x, z)
-		if y then
-			createOrb(Vector3.new(x, y + def.Size / 2 + 0.6, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
+		-- nunca dentro de una casa, roca o árbol; y flotando sobre el suelo (no medio enterrado)
+		if y and isFree(Vector3.new(x, 0, z), def.Size) then
+			createOrb(Vector3.new(x, y + def.Size / 2 + 1.4, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
 			if not golden then
 				zoneCount[zone] += 1
 			end
