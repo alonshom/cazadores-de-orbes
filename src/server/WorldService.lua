@@ -31,7 +31,8 @@ World.ZoneCenter = zoneCenter
 
 local M = Enum.Material
 local THEMES = {
-	Meadow = { Top = M.Grass, Shore = M.Sand, Hill = M.Grass },
+	-- Pradera: suelo plano verde (Ground) en vez de pasto 3D en toda la isla = menos lag
+	Meadow = { Top = M.Ground, Shore = M.Sand, Hill = M.LeafyGrass },
 	Desert = { Top = M.Sand, Shore = M.Sandstone, Hill = M.Sandstone },
 	Ice = { Top = M.Snow, Shore = M.Glacier, Hill = M.Glacier },
 	Volcano = { Top = M.Basalt, Shore = M.Rock, Hill = M.Basalt },
@@ -112,6 +113,10 @@ local function buildSea()
 	T.WaterWaveSpeed = 8
 
 	T:SetMaterialColor(M.Grass, Color3.fromRGB(95, 190, 75))
+	T:SetMaterialColor(M.Ground, Color3.fromRGB(110, 185, 80))
+	T:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(85, 165, 70))
+	T:SetMaterialColor(M.Pavement, Color3.fromRGB(225, 215, 190))
+	T:SetMaterialColor(M.Cobblestone, Color3.fromRGB(170, 165, 150))
 	T:SetMaterialColor(M.Sand, Color3.fromRGB(240, 215, 150))
 	T:SetMaterialColor(M.Sandstone, Color3.fromRGB(215, 160, 95))
 	T:SetMaterialColor(M.Snow, Color3.fromRGB(240, 248, 255))
@@ -129,33 +134,6 @@ local function buildSea()
 	end)
 end
 
-local function buildIsland(i)
-	local T = workspace.Terrain
-	local c = zoneCenter(i)
-	local theme = THEMES[Config.Zones[i].Theme]
-
-	-- playa irregular alrededor
-	T:FillCylinder(CFrame.new(c + Vector3.new(0, -16.5, 0)), 27, R + 14, theme.Shore)
-	for k = 1, 10 do
-		local a = k / 10 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
-		T:FillBall(c + Vector3.new(math.cos(a) * (R + 8), -9, math.sin(a) * (R + 8)), rng:NextNumber(14, 20), theme.Shore)
-	end
-	-- meseta plana (aquí aparecen los orbes)
-	T:FillCylinder(CFrame.new(c + Vector3.new(0, -12, 0)), 24, R, theme.Top)
-	-- colinas en el borde (dejando libres los puentes: ángulos 0 y pi)
-	for k = 1, 11 do
-		local a = math.pi * 0.2 + (k - 1) * (math.pi * 0.6 / 10)
-		if k % 2 == 0 then
-			a += math.pi
-		end
-		local r = rng:NextNumber(R - 8, R + 2)
-		T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(11, 17), theme.Hill)
-	end
-end
-
----------------------------------------------------------------------------
--- DECORACIÓN
----------------------------------------------------------------------------
 local reserved = {} -- { {pos, radius} }
 
 local function isFree(pos, radius)
@@ -172,6 +150,67 @@ local function reserve(pos, radius)
 	table.insert(reserved, { pos, radius })
 end
 
+local function buildIsland(i)
+	local T = workspace.Terrain
+	local c = zoneCenter(i)
+	local theme = THEMES[Config.Zones[i].Theme]
+
+	-- playa irregular alrededor
+	T:FillCylinder(CFrame.new(c + Vector3.new(0, -16.5, 0)), 27, R + 14, theme.Shore)
+	for k = 1, 10 do
+		local a = k / 10 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		T:FillBall(c + Vector3.new(math.cos(a) * (R + 8), -9, math.sin(a) * (R + 8)), rng:NextNumber(14, 20), theme.Shore)
+	end
+	-- meseta plana (aquí aparecen los orbes)
+	T:FillCylinder(CFrame.new(c + Vector3.new(0, -12, 0)), 24, R, theme.Top)
+	if Config.Zones[i].Theme == "Meadow" then
+		-- plaza central de piedra
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 26, M.Pavement)
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 22, M.Cobblestone)
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 9, M.Pavement)
+		-- caminos de tierra: al puente, a la venta, al huevo y al tablero
+		local function path(target, width)
+			local a = c + (target - c).Unit * 24
+			local len = (target - a).Magnitude
+			if len > 1 then
+				T:FillBlock(CFrame.lookAt((a + target) / 2 + Vector3.new(0, -2, 0), target + Vector3.new(0, -2, 0)),
+					Vector3.new(width, 4, len), M.Sand)
+			end
+		end
+		path(c + Vector3.new(R + 4, 0, 0), 12)
+		path(Config.SellPadPos(i), 9)
+		path(Config.EggPos(i, 0), 9)
+		path(c + Vector3.new(-38, 0, -36), 7)
+		-- laguna con orilla de arena
+		local pond = c + Vector3.new(58, 0, 52)
+		reserve(pond, 22)
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 19, M.Sand)
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 15, M.Water)
+		-- unas pocas manchas de pasto alto (con moderación: el pasto 3D cuesta rendimiento)
+		for _ = 1, 6 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local r = rng:NextNumber(40, R - 20)
+			local spot = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+			if math.abs(spot.Z) > 12 then
+				T:FillCylinder(CFrame.new(spot + Vector3.new(0, -2, 0)), 4, rng:NextNumber(6, 10), M.Grass)
+			end
+		end
+	end
+
+	-- colinas en el borde (dejando libres los puentes: ángulos 0 y pi)
+	for k = 1, 11 do
+		local a = math.pi * 0.2 + (k - 1) * (math.pi * 0.6 / 10)
+		if k % 2 == 0 then
+			a += math.pi
+		end
+		local r = rng:NextNumber(R - 8, R + 2)
+		T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(11, 17), theme.Hill)
+	end
+end
+
+---------------------------------------------------------------------------
+-- DECORACIÓN
+---------------------------------------------------------------------------
 -- Punto libre sobre la isla i entre minR y maxR del centro
 local function randomSpot(i, minR, maxR, radius)
 	local c = zoneCenter(i)
@@ -308,7 +347,7 @@ local function decorate(i)
 	local c = zoneCenter(i)
 	if theme == "Meadow" then
 		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
-		for _ = 1, math.floor(14 * D) do local p = randomSpot(i, 20, R - 4, 3) if p then flowers(p) end end
+		for _ = 1, math.floor(8 * D) do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
 		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 4, 4) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
 		-- palmeras en la playa
 		for k = 1, 16 do
@@ -354,6 +393,14 @@ local function safeZoneMarker(pos, radius)
 		CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(90, 255, 150),
 		Material = M.ForceField, Transparency = 0.3, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = Map })
 	return ring
+end
+
+-- Justo encima del punto de venta (donde está la moneda amarilla), mirando al centro de la isla
+function World.SellCFrame(zone)
+	local pad = Config.SellPadPos(zone)
+	local pos = pad + Vector3.new(0, (padY[zone] or 0) + 3.5, 0)
+	local center = zoneCenter(zone)
+	return CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z))
 end
 
 function World.HomeCFrame(zone)
@@ -631,7 +678,11 @@ function World.GoSell(player)
 	end
 	lastGoSell[player] = os.clock()
 	local zone = math.clamp(Config.ZoneAt(root.Position), 1, data.Zone)
-	player.Character:PivotTo(World.HomeCFrame(zone))
+	local root2 = player.Character:FindFirstChild("HumanoidRootPart")
+	if root2 then
+		root2.AssemblyLinearVelocity = Vector3.zero
+	end
+	player.Character:PivotTo(World.SellCFrame(zone))
 	World.Sell(player) -- vende al instante al llegar
 	return { ok = true }
 end

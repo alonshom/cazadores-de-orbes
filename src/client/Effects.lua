@@ -296,7 +296,10 @@ function Effects.Hatch(results, egg, onDone)
 		c.icon.Text = pet.Icon
 		c.title.Text = pet.Name
 		c.title.TextColor3 = rarity.Color
-		c.sub.Text = rarity.Name .. "  •  +" .. Util.Format(pet.Boost * 100) .. "%" .. (result.Guaranteed and "  (¡garantizado!)" or "")
+		c.sub.Text = rarity.Name .. "  •  +" .. Util.Format(pet.Boost * 100) .. "% orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
+		if result.New then
+			c.title.Text = "✨ ¡NUEVA! " .. pet.Name
+		end
 		c.sub.TextColor3 = rarity.Color
 		c.rays.BackgroundColor3 = rarity.Color
 		c.rays.BackgroundTransparency = rarity.Order >= 3 and 0 or 0.5

@@ -149,6 +149,9 @@ DataService.Loaded.Event:Connect(function(player)
 		return
 	end
 	Stats.Session[player] = { Start = os.time(), Claimed = {} }
+	for _, pet in ipairs(data.Pets) do -- jugadores antiguos: llena el Índice con lo que ya tienen
+		data.Index[pet.I] = true
+	end
 	Leaderboard.CreateLeaderstats(player)
 	Stats.UpdatePetAttribute(player, data)
 

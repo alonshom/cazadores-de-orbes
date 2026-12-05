@@ -48,6 +48,9 @@ local function updateGates(state)
 end
 
 function Client.SetState(state)
+	if state.History == nil then
+		state.History = Client.State and Client.State.History or {}
+	end
 	Client.State = state
 	Client.StateTime = os.clock()
 	updateGates(state)

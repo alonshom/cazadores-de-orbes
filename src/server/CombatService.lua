@@ -77,38 +77,146 @@ local function buildTool(def)
 	tool.RequiresHandle = true
 	tool:SetAttribute("WeaponId", def.Id)
 
-	local wood = Color3.fromRGB(90, 60, 35)
-	local bladeMat = def.Neon and Enum.Material.Neon or Enum.Material.Metal
-	local handle
+	local MAT = Enum.Material
+	local WOOD = Color3.fromRGB(105, 68, 40)
+	local LEATHER = Color3.fromRGB(55, 35, 25)
+	local GOLD = Color3.fromRGB(235, 185, 60)
+	local STEEL = Color3.fromRGB(200, 205, 215)
+	local bladeMat = def.Neon and MAT.Neon or MAT.Metal
+
+	-- El "Handle" (invisible) está justo donde va la mano. Todo se arma hacia +Y.
+	local handle = part(tool, { Name = "Handle", Size = Vector3.new(0.3, 1.1, 0.3), Transparency = 1 })
+	tool.Grip = CFrame.new(0, 0, 0)
+
+	local function add(props, offset, class)
+		local p = part(tool, props)
+		if class == "Wedge" then
+			-- (part() crea un Part normal; para cuñas creamos un WedgePart)
+			local w = Instance.new("WedgePart")
+			w.CanCollide, w.CanQuery, w.CanTouch, w.Massless = false, false, false, true
+			w.Size, w.Color, w.Material = p.Size, p.Color, p.Material
+			w.Reflectance = p.Reflectance
+			w.Parent = tool
+			p:Destroy()
+			p = w
+		end
+		attach(handle, p, offset)
+		return p
+	end
+	-- cilindro a lo largo de Y
+	local function cyl(y, len, dia, color, mat)
+		return add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, dia, dia), Color = color, Material = mat or MAT.SmoothPlastic },
+			CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2))
+	end
+	local function ball(pos, dia, color, mat)
+		return add({ Shape = Enum.PartType.Ball, Size = Vector3.one * dia, Color = color, Material = mat or MAT.SmoothPlastic }, CFrame.new(pos))
+	end
+	-- punta simétrica (dos cuñas) que apunta hacia +Y desde la altura y
+	local function tip(y, len, width, thick, color, mat)
+		local half = width / 2
+		add({ Size = Vector3.new(thick, len, half), Color = color, Material = mat }, CFrame.new(0, y + len / 2, -half / 2), "Wedge")
+		add({ Size = Vector3.new(thick, len, half), Color = color, Material = mat },
+			CFrame.new(0, y + len / 2, half / 2) * CFrame.Angles(0, math.pi, 0), "Wedge")
+	end
+	-- empuñadura con vendas
+	local function grip(from, to, dia, color, bandColor)
+		cyl((from + to) / 2, to - from, dia, color, MAT.Fabric)
+		for y = from + 0.15, to - 0.1, 0.3 do
+			cyl(y, 0.08, dia + 0.05, bandColor, MAT.Fabric)
+		end
+	end
 
 	if def.Style == "Stick" then
-		handle = part(tool, { Name = "Handle", Size = Vector3.new(0.45, 3.4, 0.45), Color = def.Color, Material = Enum.Material.Wood })
-		tool.Grip = CFrame.new(0, -1.1, 0)
+		-- Garrote de madera: mango vendado, cuerpo que se ensancha, nudos y una hojita
+		grip(-0.6, 0.6, 0.36, WOOD, LEATHER)
+		cyl(1.2, 1.2, 0.46, WOOD, MAT.Wood)
+		cyl(2.2, 1.0, 0.6, WOOD, MAT.Wood)
+		ball(Vector3.new(0, 2.75, 0), 0.78, Color3.fromRGB(120, 80, 45), MAT.Wood)
+		ball(Vector3.new(0, -0.7, 0), 0.42, Color3.fromRGB(80, 52, 30), MAT.Wood)
+		ball(Vector3.new(0.24, 1.9, 0.1), 0.25, Color3.fromRGB(80, 52, 30), MAT.Wood)
+		ball(Vector3.new(-0.22, 2.35, -0.12), 0.22, Color3.fromRGB(80, 52, 30), MAT.Wood)
+		local leaf = add({ Size = Vector3.new(0.08, 0.55, 0.3), Color = Color3.fromRGB(90, 190, 70), Material = MAT.SmoothPlastic },
+			CFrame.new(0.3, 2.95, 0.1) * CFrame.Angles(0, 0, -0.7))
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = leaf
+
 	elseif def.Style == "Sword" then
-		handle = part(tool, { Name = "Handle", Size = Vector3.new(0.35, 1.3, 0.35), Color = wood, Material = Enum.Material.Wood })
-		local guard = part(tool, { Size = Vector3.new(0.35, 0.25, 1.6), Color = Color3.fromRGB(200, 170, 60), Material = Enum.Material.Metal })
-		attach(handle, guard, CFrame.new(0, 0.75, 0))
-		local blade = part(tool, { Size = Vector3.new(0.15, 3.6, 0.6), Color = def.Color, Material = bladeMat, Reflectance = def.Neon and 0 or 0.3 })
-		attach(handle, blade, CFrame.new(0, 2.65, 0))
-		tool.Grip = CFrame.new(0, -0.2, 0)
+		-- Espada clásica: pomo, empuñadura vendada, guarda dorada, hoja con canal y punta
+		grip(-0.55, 0.55, 0.28, LEATHER, Color3.fromRGB(30, 20, 15))
+		ball(Vector3.new(0, -0.72, 0), 0.4, GOLD, MAT.Metal)
+		add({ Size = Vector3.new(0.3, 0.22, 1.7), Color = GOLD, Material = MAT.Metal }, CFrame.new(0, 0.7, 0))
+		ball(Vector3.new(0, 0.7, 0.9), 0.3, GOLD, MAT.Metal)
+		ball(Vector3.new(0, 0.7, -0.9), 0.3, GOLD, MAT.Metal)
+		ball(Vector3.new(0, 0.7, 0), 0.34, Color3.fromRGB(220, 40, 60), MAT.Glass)
+		local bladeLen = 3.1
+		add({ Size = Vector3.new(0.14, bladeLen, 0.56), Color = def.Color, Material = bladeMat, Reflectance = def.Neon and 0 or 0.35 },
+			CFrame.new(0, 0.81 + bladeLen / 2, 0))
+		add({ Size = Vector3.new(0.17, bladeLen - 0.6, 0.1), Color = Color3.fromRGB(150, 155, 170), Material = MAT.Metal },
+			CFrame.new(0, 0.81 + (bladeLen - 0.6) / 2 + 0.1, 0))
+		tip(0.81 + bladeLen, 0.7, 0.56, 0.14, def.Color, bladeMat)
+
+	elseif def.Style == "Katana" then
+		-- Katana láser: empuñadura con rombos, tsuba redonda, hoja fina y curva con filo brillante
+		grip(-0.75, 0.6, 0.26, Color3.fromRGB(25, 25, 35), Color3.fromRGB(240, 240, 255))
+		cyl(-0.82, 0.12, 0.3, GOLD, MAT.Metal)
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.95, 0.95), Color = Color3.fromRGB(30, 30, 40), Material = MAT.Metal },
+			CFrame.new(0, 0.66, 0) * CFrame.Angles(0, 0, math.pi / 2))
+		cyl(0.76, 0.12, 0.34, GOLD, MAT.Metal)
+		local cur = CFrame.new(0, 0.82, 0)
+		for k = 1, 4 do
+			local len = 1.0
+			local cf = cur * CFrame.new(0, len / 2, 0)
+			add({ Size = Vector3.new(0.09, len + 0.04, 0.32), Color = STEEL, Material = MAT.Metal, Reflectance = 0.4 }, cf)
+			add({ Size = Vector3.new(0.1, len + 0.04, 0.08), Color = def.Color, Material = MAT.Neon }, cf * CFrame.new(0, 0, -0.18))
+			cur = cur * CFrame.new(0, len, 0) * CFrame.Angles(-0.05 * k, 0, 0)
+		end
+		add({ Size = Vector3.new(0.09, 0.55, 0.36), Color = def.Color, Material = MAT.Neon }, cur * CFrame.new(0, 0.27, 0), "Wedge")
+
 	elseif def.Style == "Hammer" then
-		handle = part(tool, { Name = "Handle", Size = Vector3.new(0.4, 3.6, 0.4), Color = wood, Material = Enum.Material.Wood })
-		local head = part(tool, { Size = Vector3.new(1.4, 1.4, 2.6), Color = def.Color, Material = Enum.Material.Metal })
-		attach(handle, head, CFrame.new(0, 1.9, 0))
-		tool.Grip = CFrame.new(0, -1.2, 0)
+		-- Martillo de guerra: mango largo vendado, cabeza con caras redondas, bandas doradas y runa
+		grip(-0.6, 0.6, 0.34, LEATHER, Color3.fromRGB(30, 20, 15))
+		cyl(1.6, 2.0, 0.32, WOOD, MAT.Wood)
+		ball(Vector3.new(0, -0.75, 0), 0.45, GOLD, MAT.Metal)
+		local headY = 2.9
+		add({ Size = Vector3.new(1.4, 1.3, 2.2), Color = def.Color, Material = MAT.Metal }, CFrame.new(0, headY, 0))
+		for _, side in ipairs({ -1, 1 }) do
+			add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.7, 1.7), Color = Color3.fromRGB(150, 150, 165), Material = MAT.Metal },
+				CFrame.new(0, headY, side * 1.25) * CFrame.Angles(0, math.pi / 2, 0))
+			add({ Size = Vector3.new(1.5, 1.4, 0.18), Color = GOLD, Material = MAT.Metal }, CFrame.new(0, headY, side * 0.75))
+		end
+		add({ Size = Vector3.new(1.45, 0.25, 0.9), Color = Color3.fromRGB(80, 200, 255), Material = MAT.Neon }, CFrame.new(0, headY, 0))
+		tip(headY + 0.65, 0.5, 0.5, 0.5, Color3.fromRGB(150, 150, 165), MAT.Metal)
+
 	elseif def.Style == "Scythe" then
-		handle = part(tool, { Name = "Handle", Size = Vector3.new(0.35, 5.5, 0.35), Color = Color3.fromRGB(40, 30, 60), Material = Enum.Material.Metal })
-		local blade = part(tool, { Size = Vector3.new(0.15, 0.8, 3.6), Color = def.Color, Material = bladeMat })
-		attach(handle, blade, CFrame.new(0, 2.5, -1.6) * CFrame.Angles(math.rad(-15), 0, 0))
-		local tip = part(tool, { Size = Vector3.new(0.15, 0.5, 1.2), Color = def.Color, Material = bladeMat })
-		attach(handle, tip, CFrame.new(0, 2.1, -3.5) * CFrame.Angles(math.rad(-50), 0, 0))
-		tool.Grip = CFrame.new(0, -1.8, 0)
+		-- Guadaña cósmica: asta oscura con anillos, ornamento brillante y hoja curva hecha de tramos
+		grip(-0.7, 0.7, 0.3, Color3.fromRGB(35, 25, 55), def.Color)
+		cyl(2.3, 3.2, 0.28, Color3.fromRGB(40, 30, 60), MAT.Metal)
+		cyl(-1.5, 1.6, 0.28, Color3.fromRGB(40, 30, 60), MAT.Metal)
+		for _, y in ipairs({ 1.0, 2.2, 3.4 }) do
+			cyl(y, 0.12, 0.36, GOLD, MAT.Metal)
+		end
+		add({ Size = Vector3.new(0.3, 0.6, 0.3), Color = def.Color, Material = MAT.Neon },
+			CFrame.new(0, -2.45, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)))
+		ball(Vector3.new(0, 3.95, 0), 0.6, def.Color, MAT.Neon)
+		local pos = Vector3.new(0, 3.9, -0.2)
+		local ang = -0.15
+		for k = 1, 6 do
+			local len = 0.75
+			local width = 0.75 - k * 0.09
+			local cf = CFrame.new(pos) * CFrame.Angles(ang, 0, 0) * CFrame.new(0, 0, -len / 2)
+			add({ Size = Vector3.new(0.12, width, len + 0.05), Color = Color3.fromRGB(60, 40, 90), Material = MAT.Metal }, cf * CFrame.new(0, width / 2 - 0.1, 0))
+			add({ Size = Vector3.new(0.14, 0.12, len + 0.05), Color = def.Color, Material = MAT.Neon }, cf * CFrame.new(0, -0.1, 0))
+			pos = (CFrame.new(pos) * CFrame.Angles(ang, 0, 0) * CFrame.new(0, 0, -len)).Position
+			ang -= 0.22
+		end
 	end
 
 	if def.Neon then
 		local light = Instance.new("PointLight")
 		light.Color = def.Color
 		light.Range = 8
+		light.Brightness = 1.5
 		light.Parent = handle
 	end
 	tool:SetAttribute("BaseGrip", tool.Grip)
@@ -238,6 +346,7 @@ local function onDied(victim, position)
 				kData.Coins += bounty
 				kData.TotalCoins += bounty
 				Deps.Effect(killer, "Reward", bounty)
+				Deps.Stats.AddHistory(kData, "🎯 Cobraste la recompensa de " .. victim.DisplayName .. ": 🪙 " .. Util.Format(bounty))
 				Deps.Announce("🎯 " .. killer.DisplayName .. " cobró la recompensa de " .. victim.DisplayName
 					.. ": 🪙 " .. Util.Format(bounty), Color3.fromRGB(255, 215, 0))
 			end
@@ -246,6 +355,14 @@ local function onDied(victim, position)
 		streaks[killer] = (streaks[killer] or 0) + 1
 		local s = streaks[killer]
 		Deps.Effect(killer, "Killed", victim.DisplayName, dropped)
+		if kData then
+			Deps.Stats.AddHistory(kData, "⚔️ Eliminaste a " .. victim.DisplayName
+				.. (dropped > 0 and (" y le robaste " .. Util.Format(dropped) .. " orbes") or ""))
+		end
+		if data then
+			Deps.Stats.AddHistory(data, "💀 " .. killer.DisplayName .. " te eliminó"
+				.. (dropped > 0 and (" y te robó " .. Util.Format(dropped) .. " orbes") or ""))
+		end
 		Deps.Effect(victim, "Died", killer.DisplayName, dropped)
 		Deps.Announce("⚔️ " .. killer.DisplayName .. " eliminó a " .. victim.DisplayName
 			.. (dropped > 0 and (" y soltó " .. Util.Format(dropped) .. " orbes") or ""), Color3.fromRGB(255, 110, 110))

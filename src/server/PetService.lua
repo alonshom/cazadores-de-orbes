@@ -99,6 +99,11 @@ function PetService.Hatch(player, eggId, amount)
 
 		local rarity = rarityOf(petId)
 		local pet = Config.Pets[petId]
+		local isNew = not data.Index[petId]
+		data.Index[petId] = true
+		results[#results].New = isNew
+		Deps.Stats.AddHistory(data, "🥚 " .. egg.Name .. ": te salió " .. pet.Icon .. " " .. pet.Name .. " (" .. rarity.Name .. ", +"
+			.. Util.Format(pet.Boost * 100) .. "% orbes)" .. (isNew and "  ✨ ¡NUEVA en tu Índice!" or ""))
 		if rarity.Order >= 7 then
 			-- ¡SECRETO! Se anuncia en TODOS los servidores del juego
 			local text = "🌈 " .. player.DisplayName .. " consiguió " .. pet.Icon .. " " .. pet.Name .. " (SECRETO)!!"
@@ -129,6 +134,9 @@ function PetService.Equip(player, uid)
 			return fail("Máximo " .. Deps.Stats.MaxEquipped(player) .. " equipadas (VIP da +2)")
 		end
 		table.insert(data.Equipped, uid)
+		local pet = Config.Pets[Deps.Stats.FindPet(data, uid).I]
+		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. " equipada: +" .. Util.Format(pet.Boost * 100)
+			.. "% orbes  •  Total de tus mascotas: +" .. Util.Format((Deps.Stats.PetBoost(data) - 1) * 100) .. "%", "info")
 	end
 	Deps.Stats.UpdatePetAttribute(player, data)
 	Deps.MarkDirty(player)

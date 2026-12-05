@@ -136,7 +136,7 @@ Config.Weapons = {
 	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
 		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
 	{ Id = "Katana", Name = "Katana Láser", Icon = "⚡", Price = 750000, Damage = 28, Cooldown = 0.4, Range = 9,
-		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Sword" },
+		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Katana" },
 	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 30000000, Damage = 55, Cooldown = 0.7, Range = 11,
 		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
 }
@@ -176,6 +176,9 @@ Config.Rebirth = {
 -- MASCOTAS
 ---------------------------------------------------------------------------
 Config.MaxEquipped = 3
+Config.MaxExtraSlots = 6 -- casillas extra que se pueden comprar con Robux
+Config.IndexBonus = 0.02 -- +2% de orbes por cada mascota DISTINTA descubierta en el Índice
+Config.HistoryMax = 40 -- cuántos eventos guarda el historial
 Config.MaxPets = 60
 Config.PityThreshold = 60 -- cada 60 aperturas sin suerte, garantiza lo mejor del huevo
 
@@ -330,6 +333,9 @@ Config.DevProducts = {
 	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3500, Robux = 99 },
 	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 25000, Robux = 399 },
 	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 49 },
+	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
+	{ Key = "Slot1", Id = 0, Icon = "➕", Name = "+1 casilla de mascota", Slots = 1, Robux = 40 },
+	{ Key = "Slot2", Id = 0, Icon = "➕", Name = "+2 casillas de mascota", Slots = 2, Robux = 65 },
 }
 
 ---------------------------------------------------------------------------

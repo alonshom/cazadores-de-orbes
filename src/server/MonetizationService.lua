@@ -109,6 +109,19 @@ function M.Init(deps)
 			data.TotalCoins += amount
 			Deps.Effect(player, "Reward", amount)
 		end
+		if product.Slots then
+			local before = data.ExtraSlots
+			data.ExtraSlots = math.min(Config.MaxExtraSlots, data.ExtraSlots + product.Slots)
+			local got = data.ExtraSlots - before
+			if got > 0 then
+				Deps.Notify(player, "➕ ¡+" .. got .. " casilla(s) de mascota! Ahora equipas " .. Deps.Stats.MaxEquipped(player), "gold")
+			end
+			if got < product.Slots then
+				-- ya estaba en el máximo: lo compensamos con boost para no perder la compra
+				Deps.Stats.AddBoost(data, (product.Slots - got) * 1800)
+				Deps.Notify(player, "Ya tenías el máximo de casillas: te dimos ⚡ Boost x2", "gold")
+			end
+		end
 		if product.BoostSeconds then
 			Deps.Stats.AddBoost(data, product.BoostSeconds)
 			Deps.Notify(player, "⚡ ¡Boost x2 activado!", "gold")

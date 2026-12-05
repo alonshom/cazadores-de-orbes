@@ -48,6 +48,9 @@ local function template()
 		Daily = { Streak = 0, Last = 0 },
 		BoostUntil = 0,
 		Receipts = {},
+		ExtraSlots = 0, -- casillas de mascota compradas con Robux
+		Index = {}, -- [petId] = true (mascotas descubiertas)
+		History = {}, -- { {T = os.time(), X = "texto"}, ... } (más reciente primero)
 		FirstJoin = os.time(),
 	}
 end

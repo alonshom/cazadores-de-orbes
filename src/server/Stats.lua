@@ -10,10 +10,34 @@ local Stats = {}
 Stats.FriendBoost = {} -- [player] = 0..0.5
 Stats.Session = {} -- [player] = { Start = os.time(), Claimed = {} }
 
-local Monetization
+local Monetization, Deps
 
 function Stats.Init(deps)
+	Deps = deps
 	Monetization = deps.Monetization
+end
+
+-- El historial solo se envía al cliente cuando cambia (ahorra red)
+local historyVersion = setmetatable({}, { __mode = "k" }) -- [data] = n
+local historySent = setmetatable({}, { __mode = "k" }) -- [data] = n
+
+-- Agrega una línea al historial del jugador (lo más nuevo primero)
+function Stats.AddHistory(data, text)
+	historyVersion[data] = (historyVersion[data] or 0) + 1
+	table.insert(data.History, 1, { T = os.time(), X = text })
+	while #data.History > Config.HistoryMax do
+		table.remove(data.History)
+	end
+end
+
+function Stats.IndexCount(data)
+	local n = 0
+	for id in pairs(data.Index) do
+		if Config.Pets[id] then
+			n += 1
+		end
+	end
+	return n
 end
 
 function Stats.FindPet(data, uid)
@@ -56,7 +80,9 @@ function Stats.WalkSpeed(data)
 end
 
 function Stats.MaxEquipped(player)
-	return Config.MaxEquipped + (Monetization.Owns(player, "VIP") and 2 or 0)
+	local data = Deps and Deps.DataService.Get(player)
+	local extra = data and math.min(data.ExtraSlots or 0, Config.MaxExtraSlots) or 0
+	return Config.MaxEquipped + (Monetization.Owns(player, "VIP") and 2 or 0) + extra
 end
 
 function Stats.MaxPets(player)
@@ -84,6 +110,7 @@ end
 
 function Stats.Multiplier(player, data)
 	local m = Stats.PetBoost(data) * Config.Rebirth.Mult(data.Rebirths)
+	m *= 1 + Stats.IndexCount(data) * Config.IndexBonus
 	if Monetization.Owns(player, "DoubleOrbs") then
 		m *= 2
 	end
@@ -154,6 +181,18 @@ function Stats.Snapshot(player, data)
 		MaxPets = Stats.MaxPets(player),
 		Multiplier = Stats.Multiplier(player, data),
 		PetBoost = Stats.PetBoost(data),
+		Index = data.Index,
+		IndexCount = Stats.IndexCount(data),
+		History = (function()
+			local v = historyVersion[data] or 0
+			if historySent[data] ~= v then
+				historySent[data] = v
+				return data.History
+			end
+			return nil -- sin cambios: el cliente conserva el que ya tiene
+		end)(),
+		ExtraSlots = data.ExtraSlots,
+		ServerTime = os.time(),
 		PetMagnet = Stats.PetPerk(data, "Magnet"),
 		PetSpeed = Stats.PetPerk(data, "Speed"),
 		BoostLeft = Stats.BoostLeft(data),
