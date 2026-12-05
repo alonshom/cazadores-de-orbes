@@ -20,30 +20,30 @@ local M = Enum.Material
 
 -- Rasgos de cada mascota (se combinan sobre el cuerpo base)
 local LOOKS = {
-	Bunny = { "LongEars" },
+	Bunny = { "LongEars", "PuffTail" },
 	Chick = { "Beak", "SmallWings", "Tuft" },
-	Fox = { "PointyEars" },
+	Fox = { "PointyEars", "BushyTail" },
 	Owl = { "PointyEars", "Beak", "SmallWings" },
 	Unicorn = { "Horn", "PointyEars" },
-	BabyDragon = { "Snout", "Horns", "SmallWings", "Spikes" },
-	GoldDragon = { "Snout", "Horns", "Wings", "Spikes", "Crown" },
-	StarDragon = { "Snout", "Horns", "Wings", "Halo", "Flame" },
+	BabyDragon = { "Snout", "Horns", "SmallWings", "Spikes", "DragonTail" },
+	GoldDragon = { "Snout", "Horns", "Wings", "Spikes", "Crown", "DragonTail" },
+	StarDragon = { "Snout", "Horns", "Wings", "Halo", "Flame", "DragonTail" },
 
 	Beetle = { "Antennae" },
-	Camel = { "RoundEars", "Tuft" },
+	Camel = { "RoundEars", "Tuft", "PuffTail" },
 	Scorpion = { "Antennae", "Spikes" },
 	SunPhoenix = { "Beak", "Wings", "Flame" },
 	Sphinx = { "PointyEars", "Crown" },
 
 	Penguin = { "Beak", "SmallWings" },
 	Walrus = { "Tusks", "RoundEars" },
-	Yeti = { "RoundEars", "Horns" },
-	IceDragon = { "Snout", "Horns", "Wings" },
+	Yeti = { "RoundEars", "Horns", "PuffTail" },
+	IceDragon = { "Snout", "Horns", "Wings", "DragonTail" },
 	Crystal = { "Spikes" },
 
-	Salamander = { "RoundEars", "Spikes" },
+	Salamander = { "RoundEars", "Spikes", "DragonTail" },
 	Golem = { "Spikes" },
-	MagmaDragon = { "Snout", "Horns", "Wings", "Flame" },
+	MagmaDragon = { "Snout", "Horns", "Wings", "Flame", "DragonTail" },
 	Titan = { "Horns", "Flame", "Crown" },
 
 	Comet = { "Flame", "Ring" },
@@ -74,7 +74,7 @@ local function makePet(petId, golden)
 		return nil
 	end
 	local rarity = Config.Rarities[def.Rarity]
-	local s = (0.9 + rarity.Order * 0.12) * (golden and 1.15 or 1) -- las raras (y doradas) son más grandes
+	local s = (0.55 + rarity.Order * 0.06) * (golden and 1.12 or 1) -- pequeñas; las raras (y doradas) un poco más grandes
 	local color = golden and def.Color:Lerp(Color3.fromRGB(255, 200, 40), 0.65) or def.Color
 	local dark = (color.R + color.G + color.B) / 3 < 0.25
 
@@ -136,17 +136,37 @@ local function makePet(petId, golden)
 	end
 
 	-- aura suave alrededor (espíritu)
-	ball(2.15 * s, CFrame.new(), lighten(color, 0.4), M.ForceField, 0.2)
+	ball(2.0 * s, CFrame.new(), lighten(color, 0.4), M.ForceField, 0.45)
 
-	-- carita (mira hacia -Z)
-	local eyeColor = dark and Color3.new(1, 1, 1) or Color3.fromRGB(25, 20, 35)
+	-- pancita más clara
+	piece({ Size = Vector3.new(1.1, 1.0, 0.5) * s, Ellipsoid = true, Color = lighten(color, 0.45),
+		Offset = CFrame.new(0, -0.3 * s, -0.55 * s) })
+
+	-- ojos chibi: grandes, con iris de color y dos brillos
+	local iris = dark and Color3.fromRGB(120, 220, 255) or color:Lerp(Color3.fromRGB(40, 25, 60), 0.6)
 	for _, side in ipairs({ -1, 1 }) do
-		ball(0.36 * s, CFrame.new(side * 0.32 * s, 0.12 * s, -0.7 * s), eyeColor, M.SmoothPlastic)
-		ball(0.13 * s, CFrame.new(side * 0.32 * s + 0.06 * s, 0.2 * s, -0.86 * s), Color3.new(1, 1, 1), M.Neon)
-		piece({ Size = Vector3.new(0.3, 0.16, 0.08) * s, Ellipsoid = true, Color = Color3.fromRGB(255, 130, 160),
-			Offset = CFrame.new(side * 0.55 * s, -0.15 * s, -0.62 * s) * CFrame.Angles(0, side * 0.5, 0), Transparency = 0.15 })
+		local eye = CFrame.new(side * 0.33 * s, 0.14 * s, -0.74 * s) * CFrame.Angles(0, side * 0.25, 0)
+		piece({ Size = Vector3.new(0.36, 0.46, 0.16) * s, Ellipsoid = true, Color = Color3.fromRGB(25, 20, 35), Offset = eye })
+		piece({ Size = Vector3.new(0.24, 0.3, 0.1) * s, Ellipsoid = true, Color = iris, Offset = eye * CFrame.new(0, -0.05 * s, -0.05 * s) })
+		piece({ Size = Vector3.new(0.13, 0.13, 0.06) * s, Ellipsoid = true, Color = Color3.new(1, 1, 1), Material = M.Neon,
+			Offset = eye * CFrame.new(0.06 * s, 0.1 * s, -0.09 * s) })
+		piece({ Size = Vector3.new(0.06, 0.06, 0.04) * s, Ellipsoid = true, Color = Color3.new(1, 1, 1), Material = M.Neon,
+			Offset = eye * CFrame.new(-0.07 * s, -0.1 * s, -0.09 * s) })
+		-- mejillas
+		piece({ Size = Vector3.new(0.28, 0.14, 0.06) * s, Ellipsoid = true, Color = Color3.fromRGB(255, 130, 160),
+			Offset = CFrame.new(side * 0.55 * s, -0.12 * s, -0.66 * s) * CFrame.Angles(0, side * 0.6, 0), Transparency = 0.1 })
+		-- patitas y bracitos
+		piece({ Size = Vector3.new(0.38, 0.26, 0.48) * s, Ellipsoid = true, Color = lighten(color, 0.15),
+			Offset = CFrame.new(side * 0.33 * s, -0.8 * s, -0.12 * s) })
+		piece({ Size = Vector3.new(0.24, 0.36, 0.24) * s, Ellipsoid = true, Color = color,
+			Offset = CFrame.new(side * 0.72 * s, -0.25 * s, -0.3 * s) * CFrame.Angles(0, 0, side * 0.5) })
 	end
-	ball(0.12 * s, CFrame.new(0, -0.18 * s, -0.82 * s), dark and Color3.new(1, 1, 1) or Color3.fromRGB(60, 30, 40))
+	-- boquita en forma de "w"
+	local mouthColor = dark and Color3.new(1, 1, 1) or Color3.fromRGB(70, 30, 40)
+	for _, side in ipairs({ -1, 1 }) do
+		piece({ Size = Vector3.new(0.14, 0.04, 0.03) * s, Color = mouthColor,
+			Offset = CFrame.new(side * 0.06 * s, -0.17 * s, -0.84 * s) * CFrame.Angles(0, 0, side * 0.5) })
+	end
 
 	local wings = {}
 	local accent = lighten(color, 0.55)
@@ -228,6 +248,20 @@ local function makePet(petId, golden)
 			fire.Color = color
 			fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
 			fire.Parent = att
+		elseif feature == "PuffTail" then
+			ball(0.45 * s, CFrame.new(0, -0.35 * s, 0.85 * s), lighten(color, 0.6))
+		elseif feature == "BushyTail" then
+			piece({ Size = Vector3.new(0.45, 0.45, 1.0) * s, Ellipsoid = true,
+				Offset = CFrame.new(0, -0.2 * s, 1.05 * s) * CFrame.Angles(0.5, 0, 0) })
+			piece({ Size = Vector3.new(0.3, 0.3, 0.35) * s, Ellipsoid = true, Color = Color3.new(1, 1, 1),
+				Offset = CFrame.new(0, 0.05 * s, 1.5 * s) * CFrame.Angles(0.5, 0, 0) })
+		elseif feature == "DragonTail" then
+			for n = 1, 3 do
+				piece({ Size = Vector3.new(0.4, 0.4, 0.55) * s * (1 - n * 0.2), Ellipsoid = true,
+					Offset = CFrame.new(0, -0.4 * s + n * 0.12 * s, (0.75 + n * 0.35) * s) })
+			end
+			piece({ Size = Vector3.new(0.08, 0.3, 0.3) * s, Color = accent, Material = M.Neon,
+				Offset = CFrame.new(0, -0.0 * s, 1.95 * s) * CFrame.Angles(math.rad(45), 0, 0) })
 		elseif feature == "Snout" then
 			-- hocico de dragón con orificios nasales (los ojos quedan arriba)
 			piece({ Size = Vector3.new(0.75, 0.5, 0.6) * s, Ellipsoid = true, Color = lighten(color, 0.2),
@@ -338,8 +372,8 @@ function PetVisuals.Init()
 				if root then
 					-- se reparten en arco detrás del jugador, flotando
 					local angle = (i - (n + 1) / 2) * 0.85
-					local bob = math.sin(t * 2.5 + pet.phase) * 0.45
-					local offset = CFrame.new(math.sin(angle) * 5, 2 + bob, 3.5 + math.cos(angle) * 1.5)
+					local bob = math.sin(t * 2.5 + pet.phase) * 0.3
+					local offset = CFrame.new(math.sin(angle) * 3.8, 1.4 + bob, 3 + math.cos(angle) * 1.2)
 					local pos = (root.CFrame * offset).Position
 					-- miran hacia donde mira su dueño, con un leve balanceo tierno
 					local look = root.CFrame.LookVector

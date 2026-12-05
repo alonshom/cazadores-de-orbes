@@ -26,6 +26,7 @@ local R = Config.IslandRadius
 local D = (R / 85) ^ 2 -- cuánto más grande es la isla que el diseño original (más decoración)
 local zoneCenter = Config.ZoneCenter
 local padY = {} -- altura real del suelo bajo cada punto de venta
+local buildBridge, buildEgg -- (definidas más abajo)
 local spawnY = 0
 World.ZoneCenter = zoneCenter
 
@@ -150,25 +151,49 @@ local function reserve(pos, radius)
 	table.insert(reserved, { pos, radius })
 end
 
+-- Direcciones de los puentes desde la isla principal (para no taparlos con colinas ni árboles)
+local BRIDGE_ANGLES = { 0, math.pi }
+for _, islet in ipairs(Config.Islets) do
+	table.insert(BRIDGE_ANGLES, math.atan2(islet.Offset.Z, islet.Offset.X))
+end
+local function nearBridge(a, tolerance)
+	for _, b in ipairs(BRIDGE_ANGLES) do
+		local d = math.abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+		if d < (tolerance or 0.4) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Un trozo de tierra redondo: playa suave + meseta plana a la altura 0
+local function landmass(center, radius, theme)
+	local T = workspace.Terrain
+	T:FillCylinder(CFrame.new(center + Vector3.new(0, -16.5, 0)), 27, radius + 12, theme.Shore)
+	local bumps = math.max(5, math.floor(radius / 10))
+	for k = 1, bumps do
+		local a = k / bumps * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		T:FillBall(center + Vector3.new(math.cos(a) * (radius + 6), -12, math.sin(a) * (radius + 6)), rng:NextNumber(9, 12), theme.Shore)
+	end
+	T:FillCylinder(CFrame.new(center + Vector3.new(0, -12, 0)), 24, radius, theme.Top)
+end
+
 local function buildIsland(i)
 	local T = workspace.Terrain
 	local c = zoneCenter(i)
-	local theme = THEMES[Config.Zones[i].Theme]
+	local themeName = Config.Zones[i].Theme
+	local theme = THEMES[themeName]
 
-	-- playa irregular alrededor
-	T:FillCylinder(CFrame.new(c + Vector3.new(0, -16.5, 0)), 27, R + 14, theme.Shore)
-	for k = 1, 10 do
-		local a = k / 10 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
-		T:FillBall(c + Vector3.new(math.cos(a) * (R + 8), -9, math.sin(a) * (R + 8)), rng:NextNumber(14, 20), theme.Shore)
+	for _, shape in ipairs(Config.ZoneShapes(i)) do
+		landmass(shape.Pos, shape.R, theme)
 	end
-	-- meseta plana (aquí aparecen los orbes)
-	T:FillCylinder(CFrame.new(c + Vector3.new(0, -12, 0)), 24, R, theme.Top)
-	if Config.Zones[i].Theme == "Meadow" then
+
+	if themeName == "Meadow" then
 		-- plaza central de piedra
 		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 26, M.Pavement)
 		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 22, M.Cobblestone)
 		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 9, M.Pavement)
-		-- caminos de tierra: al puente, a la venta, al huevo y al tablero
+		-- caminos de tierra: a cada puente, a la venta, al huevo y al tablero
 		local function path(target, width)
 			local a = c + (target - c).Unit * 24
 			local len = (target - a).Magnitude
@@ -177,48 +202,50 @@ local function buildIsland(i)
 					Vector3.new(width, 4, len), M.Sand)
 			end
 		end
-		path(c + Vector3.new(R + 4, 0, 0), 12)
+		path(c + Vector3.new(R + 2, 0, 0), 11)
+		for _, islet in ipairs(Config.Islets) do
+			path(c + islet.Offset.Unit * (R + 2), 9)
+		end
 		path(Config.SellPadPos(i), 9)
 		path(Config.EggPos(i, 0), 9)
 		path(c + Vector3.new(-38, 0, -36), 7)
 		-- laguna con orilla de arena
-		local pond = c + Vector3.new(58, 0, 52)
-		reserve(pond, 22)
-		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 19, M.Sand)
-		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 15, M.Water)
-		-- unas pocas manchas de pasto alto (con moderación: el pasto 3D cuesta rendimiento)
-		for _ = 1, 6 do
+		local pond = c + Vector3.new(48, 0, 42)
+		reserve(pond, 20)
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 17, M.Sand)
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 13, M.Water)
+		-- pocas manchas de pasto alto (el pasto 3D cuesta rendimiento)
+		for _ = 1, 5 do
 			local a = rng:NextNumber(0, math.pi * 2)
-			local r = rng:NextNumber(40, R - 20)
-			local spot = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-			if math.abs(spot.Z) > 12 then
-				T:FillCylinder(CFrame.new(spot + Vector3.new(0, -2, 0)), 4, rng:NextNumber(6, 10), M.Grass)
+			if not nearBridge(a, 0.5) then
+				local spot = c + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(35, R - 18)
+				T:FillCylinder(CFrame.new(spot + Vector3.new(0, -2, 0)), 4, rng:NextNumber(6, 9), M.Grass)
 			end
 		end
 	end
 
-	-- colinas en el borde (dejando libres los puentes: ángulos 0 y pi)
-	for k = 1, 11 do
-		local a = math.pi * 0.2 + (k - 1) * (math.pi * 0.6 / 10)
-		if k % 2 == 0 then
-			a += math.pi
+	-- colinas en el borde de la isla principal (nunca donde llegan los puentes)
+	local placed = 0
+	for _ = 1, 40 do
+		if placed >= 10 then
+			break
 		end
-		local r = rng:NextNumber(R - 8, R + 2)
-		T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(11, 17), theme.Hill)
+		local a = rng:NextNumber(0, math.pi * 2)
+		if not nearBridge(a, 0.45) then
+			placed += 1
+			local r = rng:NextNumber(R - 8, R + 2)
+			T:FillBall(c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(10, 15), theme.Hill)
+		end
 	end
 end
 
----------------------------------------------------------------------------
--- DECORACIÓN
----------------------------------------------------------------------------
--- Punto libre sobre la isla i entre minR y maxR del centro
-local function randomSpot(i, minR, maxR, radius)
-	local c = zoneCenter(i)
+-- Punto libre en un círculo de tierra (center) entre minR y maxR del centro
+local function spotAt(center, minR, maxR, radius, avoidBridges)
 	for _ = 1, 30 do
 		local a = rng:NextNumber(0, math.pi * 2)
-		local r = rng:NextNumber(minR, maxR)
-		local x, z = c.X + math.cos(a) * r, c.Z + math.sin(a) * r
-		if math.abs(z) > 14 or math.abs(math.cos(a)) < 0.7 then -- no tapar el camino de los puentes
+		if not (avoidBridges and nearBridge(a, 0.3)) then
+			local r = rng:NextNumber(minR, maxR)
+			local x, z = center.X + math.cos(a) * r, center.Z + math.sin(a) * r
 			local y = groundAt(x, z)
 			local pos = y and Vector3.new(x, y, z)
 			if pos and isFree(pos, radius) then
@@ -228,6 +255,11 @@ local function randomSpot(i, minR, maxR, radius)
 		end
 	end
 	return nil
+end
+
+-- Punto libre sobre la isla principal i (sin tapar los caminos de los puentes)
+local function randomSpot(i, minR, maxR, radius)
+	return spotAt(zoneCenter(i), minR, maxR, radius, true)
 end
 
 local function cylinderUp(pos, height, width, props)
@@ -449,27 +481,132 @@ local function secretGrotto(i, pos, look)
 	end)
 end
 
+-- Faro en el islote que lleva a la siguiente zona
+local function lighthouse(pos, zoneColor)
+	local stripes = { Color3.fromRGB(245, 245, 245), Color3.fromRGB(220, 60, 60) }
+	for k = 0, 5 do
+		deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, 7 - k * 0.35, 7 - k * 0.35),
+			CFrame = CFrame.new(pos + Vector3.new(0, 1.6 + k * 3.2, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = stripes[k % 2 + 1], Material = M.SmoothPlastic })
+	end
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7.5, 7.5), CFrame = CFrame.new(pos + Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(60, 60, 70), Material = M.Metal })
+	local lamp = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 4, Position = pos + Vector3.new(0, 22.4, 0), Color = Color3.fromRGB(255, 240, 170),
+		Material = M.Neon, CanCollide = false, CastShadow = false })
+	make("PointLight", { Color = Color3.fromRGB(255, 230, 150), Range = 40, Brightness = 3, Parent = lamp })
+	deco({ Shape = Enum.PartType.Ball, Size = Vector3.new(6, 6, 6), Position = pos + Vector3.new(0, 25, 0), Color = zoneColor, Material = M.SmoothPlastic })
+end
+
+-- Farolito decorativo
+local function lamp(pos)
+	cylinderUp(pos, 7, 0.4, { Color = Color3.fromRGB(50, 50, 60), Material = M.Metal })
+	local bulb = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, Position = pos + Vector3.new(0, 7.4, 0),
+		Color = Color3.fromRGB(255, 225, 150), Material = M.Neon, CanCollide = false, CastShadow = false })
+	make("PointLight", { Color = Color3.fromRGB(255, 220, 150), Range = 12, Brightness = 1.2, Parent = bulb })
+end
+
+-- Árbol/planta según el tema (para los islotes)
+local function themePlant(theme, pos)
+	if theme == "Meadow" then
+		tree(pos, rng:NextNumber(0.8, 1.1))
+	elseif theme == "Desert" then
+		if rng:NextNumber() < 0.5 then cactus(pos) else palm(pos) end
+	elseif theme == "Ice" then
+		pine(pos, true)
+	elseif theme == "Volcano" then
+		rock(pos, Color3.fromRGB(45, 35, 35), M.Basalt, rng:NextNumber(3, 6))
+	else
+		crystal(pos, Color3.fromRGB(180, 110, 255), rng:NextNumber(4, 8))
+	end
+end
+
+local ambienceCount = { Houses = 0, Bushes = 0, Chests = 0 }
+
 local function ambience(i)
 	local theme = Config.Zones[i].Theme
 	local st = LOOK[theme]
 	local c = zoneCenter(i)
-	for _ = 1, 2 do
-		local p = randomSpot(i, 45, R - 25, 12)
-		if p then
-			house(p, { Style = st, X = c.X, Z = c.Z })
-		end
-	end
-	for _ = 1, 4 do
-		local p = randomSpot(i, 35, R - 12, 7)
-		if p then
-			hideBush(p, st)
-		end
-	end
-	local p = randomSpot(i, R - 30, R - 18, 12)
+	-- isla principal: una casita y arbustos para esconderse
+	local p = randomSpot(i, 40, R - 22, 12)
 	if p then
-		-- la entrada mira hacia AFUERA de la isla: hay que rodearla para encontrarla
-		local away = p + (p - c) * Vector3.new(1, 0, 1)
-		secretGrotto(i, p, away)
+		house(p, { Style = st, X = c.X, Z = c.Z })
+		ambienceCount.Houses += 1
+	end
+	for _ = 1, 3 do
+		local b = randomSpot(i, 30, R - 12, 7)
+		if b then
+			hideBush(b, st)
+			ambienceCount.Bushes += 1
+		end
+	end
+
+	for _, shape in ipairs(Config.ZoneShapes(i)) do
+		local islet = shape.Islet
+		if islet then
+			local center = shape.Pos
+			local gy = groundAt(center.X, center.Z) or 0
+			local ground = Vector3.new(center.X, gy, center.Z)
+			local fromMain = (c - center) * Vector3.new(1, 0, 1)
+			if islet.Role == "Village" then
+				-- aldea: 2 casitas mirando a la plaza, farolitos y arbustos
+				reserve(ground, 9)
+				for _, side in ipairs({ -1, 1 }) do
+					local perp = Vector3.new(-fromMain.Unit.Z, 0, fromMain.Unit.X)
+					local hp = ground + perp * side * 15 - fromMain.Unit * 6
+					local hy = groundAt(hp.X, hp.Z)
+					if hy then
+						reserve(hp, 10)
+						house(Vector3.new(hp.X, hy, hp.Z), { Style = st, X = center.X, Z = center.Z })
+						ambienceCount.Houses += 1
+					end
+				end
+				local perp2 = Vector3.new(-fromMain.Unit.Z, 0, fromMain.Unit.X)
+				lamp(ground + fromMain.Unit * 10 + perp2 * 8)
+				lamp(ground + fromMain.Unit * 10 - perp2 * 8)
+				for _ = 1, 2 do
+					local b = spotAt(center, 18, shape.R - 8, 7)
+					if b then
+						hideBush(b, st)
+						ambienceCount.Bushes += 1
+					end
+				end
+				for _ = 1, 4 do
+					local t = spotAt(center, 20, shape.R - 5, 5)
+					if t then
+						themePlant(theme, t)
+					end
+				end
+			elseif islet.Role == "Secret" then
+				-- gruta secreta: la entrada mira al mar (hay que rodearla)
+				local gp = ground - fromMain.Unit * 12
+				local gy2 = groundAt(gp.X, gp.Z)
+				if gy2 then
+					gp = Vector3.new(gp.X, gy2, gp.Z)
+					reserve(gp, 12)
+					secretGrotto(i, gp, gp - fromMain.Unit * 10)
+					ambienceCount.Chests += 1
+				end
+				for _ = 1, 5 do
+					local t = spotAt(center, 10, shape.R - 5, 5)
+					if t then
+						themePlant(theme, t)
+					end
+				end
+				local b = spotAt(center, 10, shape.R - 8, 7)
+				if b then
+					hideBush(b, st)
+					ambienceCount.Bushes += 1
+				end
+			elseif islet.Role == "Gateway" then
+				reserve(ground, 6)
+				lighthouse(ground + Vector3.new(0, 0, 10), Config.Zones[i].Color)
+				local nextZone = Config.Zones[i + 1]
+				local sign = block({ Size = Vector3.one, Position = ground + Vector3.new(0, 30, 10), Transparency = 1,
+					CanCollide = false, CanQuery = false, CanTouch = false, Parent = Map })
+				billboard(sign, nextZone and ("➡️ " .. nextZone.Name) or "🌌 Fin del mapa… por ahora",
+					nextZone and nextZone.Color or Color3.new(1, 1, 1), Vector2.new(320, 70))
+			end
+		end
 	end
 end
 
@@ -479,15 +616,18 @@ local function decorate(i)
 	if theme == "Volcano" then
 		reserve(c + Vector3.new(-40, 0, -48), 30) -- el volcán va aquí
 	end
-	ambience(i)
+	local ok, err = pcall(ambience, i)
+	if not ok then
+		warn("[World] Error en la ambientación de la isla " .. i .. ":", err)
+	end
 	if theme == "Meadow" then
 		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
-		for _ = 1, math.floor(8 * D) do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
+		for _ = 1, 10 do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
 		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 4, 4) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
 		-- palmeras en la playa
 		for k = 1, 16 do
 			local a = k / 16 * math.pi * 2 + 0.3
-			if math.abs(math.cos(a)) < 0.85 then
+			if not nearBridge(a, 0.35) then
 				local x, z = c.X + math.cos(a) * (R + 6), c.Z + math.sin(a) * (R + 6)
 				local y = groundAt(x, z)
 				if y then palm(Vector3.new(x, y, z)) end
@@ -523,9 +663,117 @@ end
 ---------------------------------------------------------------------------
 -- MAPA
 ---------------------------------------------------------------------------
+-- Puente de madera entre dos puntos (a la altura del suelo). Antes de ponerlo
+-- se despeja el terreno encima del camino, así colinas/playa no lo tapan.
+buildBridge = function(a, b, width)
+	local T = workspace.Terrain
+	a = Vector3.new(a.X, 0, a.Z)
+	b = Vector3.new(b.X, 0, b.Z)
+	local len = (b - a).Magnitude
+	local mid = (a + b) / 2
+	local cf = CFrame.lookAt(mid, b)
+	T:FillBlock(cf * CFrame.new(0, 8, 0), Vector3.new(width + 6, 16, len + 4), M.Air)
+	local wood = Color3.fromRGB(150, 105, 65)
+	local dark = Color3.fromRGB(105, 70, 42)
+	-- tablones (alternando tono) sobre dos vigas
+	local planks = math.max(1, math.floor(len / 2.5))
+	for n = 0, planks - 1 do
+		local z = -len / 2 + (n + 0.5) * (len / planks)
+		block({ Size = Vector3.new(width, 0.6, len / planks - 0.15), CFrame = cf * CFrame.new(0, 0.3, z),
+			Color = n % 2 == 0 and wood or wood:Lerp(dark, 0.3), Material = M.WoodPlanks, Parent = Map })
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		block({ Size = Vector3.new(0.8, 0.8, len), CFrame = cf * CFrame.new(side * (width / 2 - 0.6), -0.3, 0), Color = dark, Material = M.Wood, Parent = Map })
+		-- barandas y postes
+		block({ Size = Vector3.new(0.5, 0.5, len), CFrame = cf * CFrame.new(side * (width / 2 - 0.3), 3.4, 0), Color = dark, Material = M.Wood, Parent = Map })
+		for z = -len / 2 + 1, len / 2 - 0.5, 5 do
+			block({ Size = Vector3.new(0.7, 3.6, 0.7), CFrame = cf * CFrame.new(side * (width / 2 - 0.3), 1.6, z), Color = dark, Material = M.Wood, Parent = Map })
+		end
+		-- postes de entrada con farol
+		for _, z in ipairs({ -len / 2, len / 2 }) do
+			local post = block({ Size = Vector3.new(1.2, 5.5, 1.2), CFrame = cf * CFrame.new(side * (width / 2 - 0.3), 2.6, z), Color = dark, Material = M.Wood, Parent = Map })
+			local bulb = block({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = post.CFrame * CFrame.new(0, 3.3, 0),
+				Color = Color3.fromRGB(255, 220, 140), Material = M.Neon, CanCollide = false, CastShadow = false, Parent = Map })
+			make("PointLight", { Color = Color3.fromRGB(255, 210, 140), Range = 10, Brightness = 1, Parent = bulb })
+		end
+	end
+end
+
+-- Huevo decorado: cáscara brillante con manchas, franja en zigzag, pedestal
+-- hundido en el suelo (sin parpadeos) y aro de luz. El cliente lo hace girar.
+buildEgg = function(egg, pos, parent)
+	local gy = groundAt(pos.X, pos.Z) or 0
+	local base = Vector3.new(pos.X, gy, pos.Z)
+	local rotZ = CFrame.Angles(0, 0, math.pi / 2)
+	local function noShadow(props)
+		props.CastShadow = false
+		props.Parent = parent
+		return block(props)
+	end
+	-- pedestal: empieza 1.5 studs BAJO el suelo para que no se mezcle con el terreno
+	noShadow({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.4, 11, 11), CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * rotZ,
+		Color = Color3.fromRGB(65, 68, 92), Material = M.Marble })
+	noShadow({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 11.8, 11.8), CFrame = CFrame.new(base + Vector3.new(0, 1.9, 0)) * rotZ,
+		Color = Color3.fromRGB(235, 190, 70), Material = M.Metal })
+	noShadow({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.5, 8.5), CFrame = CFrame.new(base + Vector3.new(0, 2.15, 0)) * rotZ,
+		Color = egg.Color, Material = M.Neon, Transparency = 0.25, CanCollide = false })
+
+	local center = base + Vector3.new(0, 6.4, 0)
+	local shell = noShadow({ Name = egg.Id, Size = Vector3.new(5, 7, 5), Position = center, Color = egg.Color,
+		Material = M.SmoothPlastic, Reflectance = 0.12 })
+	shell:SetAttribute("EggShell", true)
+	make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = shell })
+	local light = egg.Color:Lerp(Color3.new(1, 1, 1), 0.55)
+	local darkC = egg.Color:Lerp(Color3.new(0, 0, 0), 0.25)
+	local function stick(props)
+		props.Anchored = false
+		props.Massless = true
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		props.CastShadow = false
+		props.Parent = parent
+		local p = make("Part", props)
+		make("WeldConstraint", { Part0 = shell, Part1 = p, Parent = p })
+		return p
+	end
+	-- manchas sobre la superficie del huevo (elipsoide 2.5 x 3.5 x 2.5)
+	for n = 1, 9 do
+		local y = rng:NextNumber(-0.55, 0.85)
+		local a = n / 9 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local dir = Vector3.new(math.cos(a) * math.sqrt(1 - y * y), y, math.sin(a) * math.sqrt(1 - y * y))
+		local surf = Vector3.new(dir.X * 2.5, dir.Y * 3.5, dir.Z * 2.5)
+		local normal = Vector3.new(dir.X / 2.5, dir.Y / 3.5, dir.Z / 2.5).Unit
+		local size = rng:NextNumber(0.9, 1.5)
+		local spot = stick({ Size = Vector3.new(size, size, 0.3), Color = light, Material = M.SmoothPlastic,
+			CFrame = CFrame.lookAt(center + surf * 0.97, center + surf + normal) })
+		make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = spot })
+	end
+	-- franja en zigzag en la cintura
+	for n = 0, 15 do
+		local a = n / 16 * math.pi * 2
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		local p = center + out * 2.42
+		stick({ Size = Vector3.new(0.62, 0.62, 0.18), Color = n % 2 == 0 and Color3.new(1, 1, 1) or darkC, Material = M.SmoothPlastic,
+			CFrame = CFrame.lookAt(p, p + out) * CFrame.Angles(0, 0, math.rad(45)) })
+	end
+	-- coronita brillante arriba
+	local top = stick({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, Color = Color3.fromRGB(255, 240, 160), Material = M.Neon,
+		CFrame = CFrame.new(center + Vector3.new(0, 3.6, 0)) })
+	make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = shell })
+	make("Sparkles", { SparkleColor = egg.Color, Parent = top })
+	billboard(shell, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(260, 90), Vector3.new(0, 6, 0))
+	local prompt = make("ProximityPrompt", {
+		ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
+		MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = shell,
+	})
+	prompt:SetAttribute("EggId", egg.Id)
+	return shell
+end
+
 local function safeZoneMarker(pos, radius)
-	local ring = block({ Name = "SafeZone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, radius * 2, radius * 2),
-		CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(90, 255, 150),
+	local ring = block({ Name = "SafeZone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, radius * 2, radius * 2),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(90, 255, 150),
 		Material = M.ForceField, Transparency = 0.3, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = Map })
 	return ring
 end
@@ -598,61 +846,61 @@ function World.Build()
 				local pos = Config.EggPos(i, k)
 				reserve(pos, 10)
 				k += 1
-				block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 10, 10), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-					Color = Color3.fromRGB(70, 70, 95), Material = M.Marble, CastShadow = false, Parent = eggs })
-				-- (sin sombra: la sombra del huevo parpadeaba al moverse la cámara)
-				local eggPart = block({ Name = egg.Id, Size = Vector3.new(5, 7, 5), Position = pos + Vector3.new(0, 6, 0),
-					Color = egg.Color, Material = M.SmoothPlastic, CastShadow = false, Parent = eggs })
-				make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = eggPart })
-				make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = eggPart })
-				make("Sparkles", { SparkleColor = egg.Color, Parent = eggPart })
-				billboard(eggPart, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(260, 90), Vector3.new(0, 6, 0))
-				local prompt = make("ProximityPrompt", {
-					ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
-					MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = eggPart,
-				})
-				prompt:SetAttribute("EggId", egg.Id)
+				buildEgg(egg, pos, eggs)
 			end
 		end
 
-		-- puente + puerta (bloquea la entrada a la isla i)
+		-- puentes gratis hacia los islotes de esta zona
+		for _, islet in ipairs(Config.Islets) do
+			local target = c + islet.Offset
+			local dir = (target - c).Unit
+			buildBridge(c + dir * (R - 7), target - dir * (islet.Radius - 7), 12)
+		end
+
+		-- puente desde el islote-faro de la zona anterior + puerta y muro de compra
 		if i > 1 then
-			local fromX = zoneCenter(i - 1).X + R - 4
-			local toX = c.X - R + 4
-			local len = toX - fromX
-			local midX = (fromX + toX) / 2
-			block({ Size = Vector3.new(len, 1.5, 14), Position = Vector3.new(midX, -0.75, 0),
-				Color = Color3.fromRGB(150, 105, 65), Material = M.WoodPlanks, Parent = Map })
-			for x = fromX + 4, toX - 4, 10 do
-				for _, side in ipairs({ -1, 1 }) do
-					block({ Size = Vector3.new(1, 4, 1), Position = Vector3.new(x, 1.5, side * 6.5), Color = Color3.fromRGB(110, 75, 45),
-						Material = M.Wood, Parent = Map })
+			local gateIslet
+			for _, islet in ipairs(Config.Islets) do
+				if islet.Role == "Gateway" then
+					gateIslet = islet
 				end
 			end
-			for _, side in ipairs({ -1, 1 }) do
-				block({ Size = Vector3.new(len, 0.6, 0.6), Position = Vector3.new(midX, 3.2, side * 6.5), Color = Color3.fromRGB(110, 75, 45),
-					Material = M.Wood, Parent = Map })
-			end
-			-- muro invisible y gigante alrededor de la isla: no se puede pasar
-			-- (ni nadando ni saltando) hasta comprarla. El cliente lo quita
+			local from = zoneCenter(i - 1) + gateIslet.Offset
+			local dir = (c - from).Unit
+			buildBridge(from + dir * (gateIslet.Radius - 7), c - dir * (R - 7), 14)
+
+			-- muro invisible alrededor de TODA la zona (isla + islotes): no se puede
+			-- pasar (ni nadando ni saltando) hasta comprarla. El cliente lo quita
 			-- solo para quien ya la desbloqueó.
-			local br = Config.BarrierRadius
-			local segs = 56
-			for k = 0, segs - 1 do
-				local a = k / segs * math.pi * 2
-				local wall = block({ Name = "Barrier_" .. i, Size = Vector3.new(2, 400, 2 * math.pi * br / segs + 2),
-					CFrame = CFrame.new(c + Vector3.new(math.cos(a) * br, 160, math.sin(a) * br)) * CFrame.Angles(0, -a, 0),
-					Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Parent = gates })
-				wall:SetAttribute("Zone", i)
-				wall:SetAttribute("Hidden", true)
+			for _, shape in ipairs(Config.ZoneShapes(i)) do
+				local br = shape.R + Config.BarrierPad
+				local segs = math.max(12, math.ceil(2 * math.pi * br / 16))
+				for n = 0, segs - 1 do
+					local a = n / segs * math.pi * 2
+					local wall = block({ Name = "Barrier_" .. i, Size = Vector3.new(2, 400, 2 * math.pi * br / segs + 2),
+						CFrame = CFrame.new(shape.Pos + Vector3.new(math.cos(a) * br, 160, math.sin(a) * br)) * CFrame.Angles(0, -a, 0),
+						Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Parent = gates })
+					wall:SetAttribute("Zone", i)
+					wall:SetAttribute("Hidden", true)
+				end
 			end
 
-			local gateX = c.X - br - 1.5
-			local gate = block({ Name = "Gate_" .. i, Size = Vector3.new(2, 24, 16), Position = Vector3.new(gateX, 12, 0),
+			-- puerta visible sobre el puente, con botón de compra
+			local gatePos = c - dir * (Config.BarrierRadius + 1.5)
+			local gate = block({ Name = "Gate_" .. i, Size = Vector3.new(2, 20, 15), CFrame = CFrame.lookAt(gatePos + Vector3.new(0, 10.5, 0),
+				gatePos + Vector3.new(0, 10.5, 0) + Vector3.new(dir.Z, 0, -dir.X)),
 				Color = zone.Color, Material = M.ForceField, Transparency = 0.2, CanQuery = false, Parent = gates })
 			gate:SetAttribute("Zone", i)
-			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(320, 110), Vector3.new(0, 16, 0))
-			local at = make("Attachment", { Position = Vector3.new(-3, -9, 0), Parent = gate })
+			-- arco de piedra alrededor de la puerta (decoración)
+			for _, side in ipairs({ -1, 1 }) do
+				local pillarPos = gatePos + Vector3.new(-dir.Z, 0, dir.X) * side * 8.5
+				deco({ Size = Vector3.new(2.5, 22, 2.5), Position = pillarPos + Vector3.new(0, 10.5, 0), Color = Color3.fromRGB(150, 145, 140), Material = M.Cobblestone })
+				deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Position = pillarPos + Vector3.new(0, 22.5, 0), Color = zone.Color, Material = M.Neon, CastShadow = false })
+			end
+			deco({ Size = Vector3.new(2.5, 2.5, 19.5), CFrame = gate.CFrame * CFrame.new(0, 10.5, 0), Color = Color3.fromRGB(150, 145, 140), Material = M.Cobblestone })
+			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(320, 110), Vector3.new(0, 15, 0))
+			local at = make("Attachment", { Parent = gate })
+			at.WorldPosition = gatePos - dir * 3 + Vector3.new(0, 2.5, 0)
 			local prompt = make("ProximityPrompt", {
 				ActionText = "Comprar isla (🪙 " .. Util.Format(zone.Price) .. ")", ObjectText = zone.Name,
 				HoldDuration = 0, MaxActivationDistance = 20, RequiresLineOfSight = false, Parent = at,
@@ -679,6 +927,9 @@ function World.Build()
 	World.Board = block({ Name = "Leaderboard", Size = Vector3.new(22, 26, 1),
 		Position = zoneCenter(1) + Vector3.new(-38, 13, -42), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
 	World.Board.CFrame = CFrame.lookAt(World.Board.Position, zoneCenter(1) + Vector3.new(0, 13, 0)) * CFrame.Angles(0, math.pi, 0)
+
+	print(string.format("[World] Mapa listo: %d casas, %d arbustos para esconderse, %d cofres secretos",
+		ambienceCount.Houses, ambienceCount.Bushes, ambienceCount.Chests))
 
 	-- ambiente: día soleado tropical
 	Lighting.ClockTime = 14
@@ -737,11 +988,25 @@ end
 
 local function spawnOrb(zone, def)
 	local golden = def == Config.GoldenOrb
-	local c = zoneCenter(zone)
+	-- elige isla principal o islote (según su tamaño)
+	local shapes = Config.ZoneShapes(zone)
+	local total = 0
+	for _, sh in ipairs(shapes) do
+		total += sh.R * sh.R
+	end
 	for _ = 1, 6 do
+		local roll = rng:NextNumber(0, total)
+		local shape = shapes[1]
+		for _, sh in ipairs(shapes) do
+			roll -= sh.R * sh.R
+			if roll <= 0 then
+				shape = sh
+				break
+			end
+		end
 		local a = rng:NextNumber(0, math.pi * 2)
-		local r = math.sqrt(rng:NextNumber()) * (R - 10)
-		local x, z = c.X + math.cos(a) * r, c.Z + math.sin(a) * r
+		local r = math.sqrt(rng:NextNumber()) * (shape.R - 8)
+		local x, z = shape.Pos.X + math.cos(a) * r, shape.Pos.Z + math.sin(a) * r
 		local y = groundAt(x, z)
 		if y then
 			createOrb(Vector3.new(x, y + def.Size / 2 + 0.6, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })

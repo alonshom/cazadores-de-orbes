@@ -143,7 +143,7 @@ local function pill(order, icon, color)
 end
 
 local function buildHud()
-	hud.stats = new("Frame", { Size = UDim2.fromOffset(222, 178), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1, Parent = gui },
+	hud.stats = new("Frame", { Size = UDim2.fromOffset(222, 224), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1, Parent = gui },
 		{ new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 	hud.coinPill, hud.coins = pill(1, "🪙", GOLD)
@@ -155,17 +155,22 @@ local function buildHud()
 
 	hud.multPill, hud.mult = pill(3, "✨", Color3.fromRGB(200, 100, 255))
 	hud.rebirthPill, hud.rebirth = pill(4, "🔁", Color3.fromRGB(255, 120, 80))
+	-- barra de vida
+	hud.hpPill, hud.hp = pill(0, "❤️", Color3.fromRGB(230, 60, 70))
+	hud.hpFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 44, 0, 4), ZIndex = 0,
+		BackgroundColor3 = Color3.fromRGB(220, 50, 60), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hud.hpPill }, { corner(14) })
+	hud.hp.ZIndex = 2
 	hud.boost = text({ Size = UDim2.fromOffset(260, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6),
 		Text = "", Visible = false, TextColor3 = Color3.fromRGB(255, 230, 80), Parent = gui })
 
 	-- botones del menú: cuadrícula de 3 columnas justo bajo las estadísticas
 	-- (compacta: cabe completa en celulares y no tapa el joystick)
-	local side = new("Frame", { Size = UDim2.fromOffset(222, 222), Position = UDim2.fromOffset(12, 196), -- 3x3 botones
+	local side = new("Frame", { Size = UDim2.fromOffset(222, 222), Position = UDim2.fromOffset(12, 242), -- 3x3 botones
 		BackgroundTransparency = 1, Parent = gui },
 		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local defs = {
-		{ "Shop", "🛒", "Tienda", Color3.fromRGB(70, 200, 90) },
+		{ "Shop", "⬆️", "Mejoras", Color3.fromRGB(70, 200, 90) },
 		{ "Weapons", "⚔️", "Armas", Color3.fromRGB(230, 70, 70) },
 		{ "Pets", "🐾", "Mascotas", Color3.fromRGB(255, 150, 60) },
 		{ "Rebirth", "🔁", "Renacer", Color3.fromRGB(200, 100, 255) },
@@ -265,12 +270,12 @@ end
 local Panels = {}
 
 Panels.Shop = {
-	title = "🛒 Tienda de mejoras",
+	title = "⬆️ Mejoras: mochila, velocidad, imán y vida",
 	sig = function(s)
 		local parts = {}
 		for key, up in pairs(Config.Upgrades) do
 			local lvl = s.Upgrades[key]
-			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= up.Cost(lvl)))
+			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)))
 		end
 		table.sort(parts)
 		return table.concat(parts) .. tostring(s.RandomRestricted)
@@ -296,7 +301,7 @@ Panels.Shop = {
 			text({ Size = UDim2.new(0.5, -70, 0, 24), Position = UDim2.fromOffset(70, 38), Text = nextText,
 				TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 			if lvl < up.Max then
-				local cost = up.Cost(lvl)
+				local cost = Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)
 				button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 10),
 					Color = s.Coins >= cost and GREEN or GRAY, Text = "🪙 " .. Util.Format(cost), Parent = r }, function()
 					action("Upgrade", key)
@@ -1166,6 +1171,13 @@ function UI.Init(client, effects)
 
 		hud.mult.Text = Util.FormatMult(s.Multiplier) .. (s.FriendBoost > 0 and "  👥" or "")
 		hud.rebirth.Text = "Renacer " .. s.Rebirths
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.MaxHealth > 0 then
+			local frac = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+			hud.hp.Text = math.ceil(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
+			hud.hpFill.Size = UDim2.new(frac * (1 - 48 / 222), 0, 1, -8)
+			hud.hpFill.BackgroundColor3 = frac > 0.5 and Color3.fromRGB(80, 200, 90) or (frac > 0.25 and Color3.fromRGB(240, 180, 40) or Color3.fromRGB(230, 50, 60))
+		end
 
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")

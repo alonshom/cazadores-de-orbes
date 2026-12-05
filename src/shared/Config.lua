@@ -17,11 +17,19 @@ Config.StudioGrantAllPasses = false
 ---------------------------------------------------------------------------
 -- MUNDO
 ---------------------------------------------------------------------------
-Config.IslandRadius = 130 -- radio de cada isla (studs): grandes para muchos jugadores
-Config.ZoneSpacing = 360 -- distancia entre centros de islas (el resto es mar + puente)
-Config.BarrierRadius = 146 -- muro invisible alrededor de las islas bloqueadas
+Config.IslandRadius = 95 -- radio de la isla PRINCIPAL de cada zona (studs)
+Config.ZoneSpacing = 290 -- distancia entre las islas principales
+Config.BarrierPad = 12 -- el muro invisible de una zona bloqueada queda a esta distancia de la orilla
+Config.BarrierRadius = Config.IslandRadius + Config.BarrierPad
+-- Islotes (ramificaciones GRATIS de cada zona, unidos con puentes).
+-- "Gate" es el islote que lleva hacia la siguiente zona (ahí está la puerta de compra).
+Config.Islets = {
+	{ Id = "North", Offset = Vector3.new(10, 0, -150), Radius = 42, Role = "Village" },
+	{ Id = "South", Offset = Vector3.new(-15, 0, 150), Radius = 40, Role = "Secret" },
+	{ Id = "Gate", Offset = Vector3.new(145, 0, 0), Radius = 30, Role = "Gateway" },
+}
 Config.GrassLength = 0.35 -- largo del pasto (0.1 a 1; Roblox usa 0.7 por defecto)
-Config.OrbsPerZone = 85
+Config.OrbsPerZone = 75
 Config.OrbSpawnInterval = 0.35 -- segundos entre reapariciones
 Config.CollectTick = 0.1 -- frecuencia con la que el servidor revisa el imán
 
@@ -33,12 +41,14 @@ Config.OrbTypes = {
 }
 Config.GoldenOrb = { Id = "Golden", Name = "Dorado", Value = 400, Color = Color3.fromRGB(255, 215, 0), Size = 3.4 }
 
+-- PRECIOS: calculados con lo que se gana en cada isla (~6 monedas/s x multiplicador
+-- de la isla x mascotas). Isla nueva ≈ 10 min en la anterior; huevo ≈ 30 s en su isla.
 Config.Zones = {
 	{ Name = "Pradera Brillante", Price = 0, Mult = 1, Color = Color3.fromRGB(96, 200, 86), Theme = "Meadow" },
 	{ Name = "Desierto Dorado", Price = 2500, Mult = 4, Color = Color3.fromRGB(240, 200, 110), Theme = "Desert" },
-	{ Name = "Glaciar Cristal", Price = 75000, Mult = 18, Color = Color3.fromRGB(170, 225, 255), Theme = "Ice" },
-	{ Name = "Volcán Rugiente", Price = 2000000, Mult = 80, Color = Color3.fromRGB(255, 90, 40), Theme = "Volcano" },
-	{ Name = "Cosmos Infinito", Price = 60000000, Mult = 400, Color = Color3.fromRGB(170, 110, 255), Theme = "Cosmos" },
+	{ Name = "Glaciar Cristal", Price = 20000, Mult = 18, Color = Color3.fromRGB(170, 225, 255), Theme = "Ice" },
+	{ Name = "Volcán Rugiente", Price = 150000, Mult = 80, Color = Color3.fromRGB(255, 90, 40), Theme = "Volcano" },
+	{ Name = "Cosmos Infinito", Price = 1500000, Mult = 400, Color = Color3.fromRGB(170, 110, 255), Theme = "Cosmos" },
 }
 
 -- Geometría compartida (servidor y cliente la usan igual)
@@ -54,14 +64,25 @@ end
 function Config.EggPos(i, k)
 	return Config.ZoneCenter(i) + Vector3.new(34, 0, -40 + k * 20)
 end
--- ¿En qué isla está esta posición? (0 = mar o puente)
+-- Todas las "piezas" de tierra de una zona: isla principal + islotes
+function Config.ZoneShapes(i)
+	local c = Config.ZoneCenter(i)
+	local list = { { Pos = c, R = Config.IslandRadius, Main = true } }
+	for _, islet in ipairs(Config.Islets) do
+		table.insert(list, { Pos = c + islet.Offset, R = islet.Radius, Islet = islet })
+	end
+	return list
+end
+
+-- ¿En qué zona está esta posición? (0 = mar o puente)
 -- margin = cuántos studs fuera de la orilla todavía cuentan como "la isla"
 function Config.ZoneAt(pos, margin)
-	margin = margin or 22
+	margin = margin or 10
 	for i = 1, #Config.Zones do
-		local c = Config.ZoneCenter(i)
-		if Vector2.new(pos.X - c.X, pos.Z - c.Z).Magnitude <= Config.IslandRadius + margin then
-			return i
+		for _, shape in ipairs(Config.ZoneShapes(i)) do
+			if Vector2.new(pos.X - shape.Pos.X, pos.Z - shape.Pos.Z).Magnitude <= shape.R + margin then
+				return i
+			end
 		end
 	end
 	return 0
@@ -109,6 +130,15 @@ Config.Upgrades = {
 	},
 }
 
+-- Las mejoras cuestan según lo que ganas: precio base x multiplicador de tu isla x renacer.
+-- (La mochila también crece igual, así nunca queda chica al cambiar de isla.)
+function Config.PriceScale(zone, rebirths)
+	return Config.Zones[zone].Mult * Config.Rebirth.Mult(rebirths)
+end
+function Config.UpgradeCost(key, level, zone, rebirths)
+	return math.floor(Config.Upgrades[key].Cost(level) * Config.PriceScale(zone, rebirths))
+end
+
 ---------------------------------------------------------------------------
 -- COMBATE (PvP): roba los orbes de la mochila de otros jugadores
 ---------------------------------------------------------------------------
@@ -131,13 +161,13 @@ Config.PvP = {
 Config.Weapons = {
 	{ Id = "Stick", Name = "Palo de Madera", Icon = "🪵", Price = 0, Damage = 0, Cooldown = 0.7, Range = 7, Knockback = 70,
 		Color = Color3.fromRGB(140, 95, 55), Style = "Stick", PushOnly = true, BossDamage = 3 }, -- solo empuja (no hace daño a jugadores)
-	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 2000, Damage = 15, Cooldown = 0.55, Range = 8,
+	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 1500, Damage = 15, Cooldown = 0.55, Range = 8,
 		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
-	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
+	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 25000, Damage = 32, Cooldown = 1.1, Range = 8.5,
 		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
-	{ Id = "Katana", Name = "Katana Láser", Icon = "⚡", Price = 750000, Damage = 28, Cooldown = 0.4, Range = 9,
+	{ Id = "Katana", Name = "Katana Láser", Icon = "⚡", Price = 300000, Damage = 28, Cooldown = 0.4, Range = 9,
 		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Katana" },
-	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 30000000, Damage = 55, Cooldown = 0.7, Range = 11,
+	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 5000000, Damage = 55, Cooldown = 0.7, Range = 11,
 		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
 }
 Config.WeaponById = {}
@@ -168,7 +198,7 @@ function Config.TitleFor(rebirths)
 end
 
 Config.Rebirth = {
-	Cost = function(r) return math.floor(1000000 * 3 ^ r) end,
+	Cost = function(r) return math.floor(5000000 * 3 ^ r) end,
 	Mult = function(r) return 1 + r end, -- x2, x3, x4...
 }
 
@@ -205,8 +235,8 @@ Config.Rarities = {
 -- BALANCE: Boost = Base del huevo x Factor de rareza, para que cada mascota
 -- valga según lo difícil que es conseguirla:
 --   Factor: Común 1 · Poco común 2.5 · Raro 6 · Épico 15 · Legendario 35 · Mítico 100 · Secreto 300
---   Base:   Pradera 0.1 · Arena 0.6 · Glaciar 4 · Magma 25 · Estelar 150
--- (cada huevo nuevo da ~6x más que el anterior; las Doradas x2.5)
+--   Base:   Pradera 0.1 · Arena 0.25 · Glaciar 0.6 · Magma 1.5 · Estelar 4
+-- (cada huevo nuevo da ~2.5x más que el anterior; las Doradas x2.5)
 Config.Pets = {
 	Bunny = { Name = "Conejito", Icon = "🐰", Rarity = "Common", Boost = 0.10, Color = Color3.fromRGB(240, 240, 240) },
 	Chick = { Name = "Pollito", Icon = "🐥", Rarity = "Common", Boost = 0.12, Color = Color3.fromRGB(255, 230, 90) },
@@ -215,29 +245,29 @@ Config.Pets = {
 	Unicorn = { Name = "Unicornio", Icon = "🦄", Rarity = "Legendary", Boost = 3.5, Color = Color3.fromRGB(255, 150, 230) },
 	BabyDragon = { Name = "Dragoncito", Icon = "🐉", Rarity = "Mythic", Boost = 10, Color = Color3.fromRGB(90, 210, 110) },
 
-	Beetle = { Name = "Escarabajo", Icon = "🪲", Rarity = "Common", Boost = 0.6, Color = Color3.fromRGB(60, 140, 90) },
-	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 1.5, Color = Color3.fromRGB(210, 170, 110) },
-	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 3.6, Color = Color3.fromRGB(200, 70, 40) },
-	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 9, Color = Color3.fromRGB(255, 120, 0) },
-	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 60, Color = Color3.fromRGB(240, 200, 120) },
-	GoldDragon = { Name = "Dragón Dorado", Icon = "🐲", Rarity = "Secret", Boost = 180, Color = Color3.fromRGB(255, 200, 40) },
+	Beetle = { Name = "Escarabajo", Icon = "🪲", Rarity = "Common", Boost = 0.25, Color = Color3.fromRGB(60, 140, 90) },
+	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 0.6, Color = Color3.fromRGB(210, 170, 110) },
+	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 1.5, Color = Color3.fromRGB(200, 70, 40) },
+	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 3.8, Color = Color3.fromRGB(255, 120, 0) },
+	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 25, Color = Color3.fromRGB(240, 200, 120) },
+	GoldDragon = { Name = "Dragón Dorado", Icon = "🐲", Rarity = "Secret", Boost = 75, Color = Color3.fromRGB(255, 200, 40) },
 
-	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 10, Color = Color3.fromRGB(40, 40, 60) },
-	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 24, Color = Color3.fromRGB(150, 120, 110) },
-	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 60, Color = Color3.fromRGB(230, 245, 255) },
-	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 140, Color = Color3.fromRGB(120, 200, 255) },
-	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(0, 255, 230) },
+	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 1.5, Color = Color3.fromRGB(40, 40, 60) },
+	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 3.6, Color = Color3.fromRGB(150, 120, 110) },
+	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 9, Color = Color3.fromRGB(230, 245, 255) },
+	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 21, Color = Color3.fromRGB(120, 200, 255) },
+	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 180, Color = Color3.fromRGB(0, 255, 230) },
 
-	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 150, Color = Color3.fromRGB(255, 90, 40) },
-	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 375, Color = Color3.fromRGB(110, 60, 50) },
-	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 875, Color = Color3.fromRGB(255, 60, 20) },
-	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 2500, Color = Color3.fromRGB(255, 30, 60) },
+	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 9, Color = Color3.fromRGB(255, 90, 40) },
+	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 22, Color = Color3.fromRGB(110, 60, 50) },
+	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 52, Color = Color3.fromRGB(255, 60, 20) },
+	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 150, Color = Color3.fromRGB(255, 30, 60) },
 
-	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 2250, Color = Color3.fromRGB(130, 180, 255) },
-	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 5250, Color = Color3.fromRGB(170, 80, 255) },
-	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 15000, Color = Color3.fromRGB(20, 10, 30) },
-	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 45000, Color = Color3.fromRGB(255, 255, 255) },
-	StarDragon = { Name = "Dragón Estelar", Icon = "🐉", Rarity = "Secret", Boost = 60000, Color = Color3.fromRGB(80, 60, 200) },
+	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 60, Color = Color3.fromRGB(130, 180, 255) },
+	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 140, Color = Color3.fromRGB(170, 80, 255) },
+	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 400, Color = Color3.fromRGB(20, 10, 30) },
+	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(255, 255, 255) },
+	StarDragon = { Name = "Dragón Estelar", Icon = "🐉", Rarity = "Secret", Boost = 1600, Color = Color3.fromRGB(80, 60, 200) },
 }
 
 -- FUSIÓN: junta 5 iguales (normales) y obtén 1 DORADA con x2.5 de bonus
@@ -260,19 +290,19 @@ Config.Eggs = {
 		{ Pet = "Bunny", Chance = 50 }, { Pet = "Chick", Chance = 30 }, { Pet = "Fox", Chance = 15 },
 		{ Pet = "Owl", Chance = 4.4 }, { Pet = "Unicorn", Chance = 0.5 }, { Pet = "BabyDragon", Chance = 0.1 },
 	} },
-	{ Id = "Sand", Name = "Huevo Arena", Zone = 2, Price = 6000, Color = Color3.fromRGB(240, 210, 130), Pets = {
+	{ Id = "Sand", Name = "Huevo Arena", Zone = 2, Price = 800, Color = Color3.fromRGB(240, 210, 130), Pets = {
 		{ Pet = "Beetle", Chance = 50 }, { Pet = "Camel", Chance = 32 }, { Pet = "Scorpion", Chance = 14 },
 		{ Pet = "SunPhoenix", Chance = 3.88 }, { Pet = "Sphinx", Chance = 0.1 }, { Pet = "GoldDragon", Chance = 0.02 },
 	} },
-	{ Id = "Ice", Name = "Huevo Glaciar", Zone = 3, Price = 200000, Color = Color3.fromRGB(180, 230, 255), Pets = {
+	{ Id = "Ice", Name = "Huevo Glaciar", Zone = 3, Price = 8000, Color = Color3.fromRGB(180, 230, 255), Pets = {
 		{ Pet = "Penguin", Chance = 55 }, { Pet = "Walrus", Chance = 33 }, { Pet = "Yeti", Chance = 11 },
 		{ Pet = "IceDragon", Chance = 0.99 }, { Pet = "Crystal", Chance = 0.01 },
 	} },
-	{ Id = "Magma", Name = "Huevo Magma", Zone = 4, Price = 6000000, Color = Color3.fromRGB(255, 100, 40), Pets = {
+	{ Id = "Magma", Name = "Huevo Magma", Zone = 4, Price = 80000, Color = Color3.fromRGB(255, 100, 40), Pets = {
 		{ Pet = "Salamander", Chance = 60 }, { Pet = "Golem", Chance = 32 },
 		{ Pet = "MagmaDragon", Chance = 7.8 }, { Pet = "Titan", Chance = 0.2 },
 	} },
-	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 200000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
+	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 2000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
 		{ Pet = "Comet", Chance = 70 }, { Pet = "Nebula", Chance = 27 },
 		{ Pet = "BlackHole", Chance = 2.96 }, { Pet = "CosmicGod", Chance = 0.03 }, { Pet = "StarDragon", Chance = 0.01 },
 	} },

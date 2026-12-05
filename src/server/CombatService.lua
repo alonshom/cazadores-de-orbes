@@ -458,7 +458,7 @@ function Combat.UpdateTag(player)
 	if not gui then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "PlayerTag"
-		gui.Size = UDim2.fromOffset(220, 74)
+		gui.Size = UDim2.fromOffset(220, 88)
 		gui.StudsOffset = Vector3.new(0, 3.2, 0)
 		gui.MaxDistance = 140
 		gui.LightInfluence = 0
@@ -478,10 +478,41 @@ function Combat.UpdateTag(player)
 			l.Parent = gui
 			return l
 		end
-		label("BountyLabel", 0, 0.3)
-		label("NameLabel", 0.3, 0.4)
-		label("InfoLabel", 0.7, 0.3)
+		label("BountyLabel", 0, 0.24)
+		label("NameLabel", 0.24, 0.34)
+		label("InfoLabel", 0.58, 0.24)
+		-- barra de vida
+		local back = Instance.new("Frame")
+		back.Name = "HpBack"
+		back.Size = UDim2.new(0.7, 0, 0.11, 0)
+		back.Position = UDim2.fromScale(0.15, 0.86)
+		back.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+		back.BorderSizePixel = 0
+		local c1 = Instance.new("UICorner")
+		c1.CornerRadius = UDim.new(1, 0)
+		c1.Parent = back
+		local fill = Instance.new("Frame")
+		fill.Name = "HpFill"
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(80, 220, 90)
+		fill.BorderSizePixel = 0
+		local c2 = c1:Clone()
+		c2.Parent = fill
+		fill.Parent = back
+		back.Parent = gui
 		gui.Parent = head
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			local function update()
+				local frac = hum.MaxHealth > 0 and math.clamp(hum.Health / hum.MaxHealth, 0, 1) or 0
+				fill.Size = UDim2.fromScale(frac, 1)
+				fill.BackgroundColor3 = frac > 0.5 and Color3.fromRGB(80, 220, 90)
+					or (frac > 0.25 and Color3.fromRGB(240, 180, 40) or Color3.fromRGB(230, 50, 60))
+			end
+			hum.HealthChanged:Connect(update)
+			hum:GetPropertyChangedSignal("MaxHealth"):Connect(update)
+			update()
+		end
 	end
 	local title = Config.TitleFor(data.Rebirths)
 	local streak = streaks[player] or 0

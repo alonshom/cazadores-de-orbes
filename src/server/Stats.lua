@@ -51,7 +51,8 @@ function Stats.FindPet(data, uid)
 end
 
 function Stats.Capacity(player, data)
-	local cap = Config.Upgrades.Backpack.Value(data.Upgrades.Backpack)
+	-- crece con tu isla y tus renacimientos (igual que lo que ganas por orbe)
+	local cap = Config.Upgrades.Backpack.Value(data.Upgrades.Backpack) * Config.PriceScale(data.Zone, data.Rebirths)
 	if Monetization.Owns(player, "BigBackpack") then
 		cap *= 3
 	end

@@ -63,6 +63,26 @@ PetVisuals.Init()
 
 Remotes.State.OnClientEvent:Connect(Client.SetState)
 
+-- Oculta la barra de vida de Roblox (usamos la nuestra en el HUD)
+pcall(function()
+	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
+
+-- Huevos: giran suavemente y flotan (solo en tu pantalla, sin costo de red)
+task.spawn(function()
+	local eggs = workspace:WaitForChild("Map"):WaitForChild("Eggs")
+	local bases = {}
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local t = os.clock()
+		for _, part in ipairs(eggs:GetChildren()) do
+			if part:GetAttribute("EggShell") then
+				bases[part] = bases[part] or part.CFrame
+				part.CFrame = bases[part] * CFrame.new(0, math.sin(t * 1.6 + bases[part].X) * 0.35, 0) * CFrame.Angles(0, t * 0.5, 0)
+			end
+		end
+	end)
+end)
+
 -- Botón grande "COMPRAR ISLA" cuando estás frente a la puerta de la siguiente isla
 task.spawn(function()
 	while true do

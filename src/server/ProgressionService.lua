@@ -24,7 +24,7 @@ function P.Upgrade(player, key)
 	if level >= up.Max then
 		return fail("¡Nivel máximo!")
 	end
-	local cost = up.Cost(level)
+	local cost = Config.UpgradeCost(key, level, data.Zone, data.Rebirths)
 	if data.Coins < cost then
 		return fail("Te faltan 🪙 " .. Util.Format(cost - data.Coins))
 	end
