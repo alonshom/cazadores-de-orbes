@@ -281,7 +281,9 @@ function Boss.Init(deps)
 			if #Players:GetPlayers() > 0 and not active then
 				Deps.Announce("⚠️ Un GUARDIÁN aparecerá en 1 minuto… ¡prepara tu arma!", Color3.fromRGB(255, 140, 90))
 				task.wait(B.Warning)
-				spawnBoss()
+				if #Players:GetPlayers() > 0 and not active then
+					spawnBoss()
+				end
 			end
 		end
 	end)

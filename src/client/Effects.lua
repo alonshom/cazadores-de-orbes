@@ -24,6 +24,7 @@ Effects.LastCombat = 0
 local gui, toastHolder, announceHolder, comboLabel
 local sounds = {}
 local combo, lastCollect = 0, 0
+local fxK = 1 -- escala de textos grandes (más chica en celular)
 
 local function new(class, props, children)
 	local inst = Instance.new(class)
@@ -185,7 +186,7 @@ end
 
 local function bigNumber(text, color)
 	local label = new("TextLabel", {
-		Size = UDim2.fromOffset(500, 90), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(500 * fxK, 90 * fxK), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42),
 		BackgroundTransparency = 1, Text = text, TextScaled = true, Font = Enum.Font.FredokaOne,
 		TextColor3 = color, Parent = gui,
 	}, { new("UIStroke", { Thickness = 4 }) })
@@ -244,6 +245,7 @@ function Effects.Hatch(results, egg, onDone)
 			Size = UDim2.fromOffset(220, 260), AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(x, 0.48), BackgroundTransparency = 1, ZIndex = 51, Parent = overlay,
 		})
+		new("UIScale", { Scale = fxK, Parent = holder }) -- en celular las tarjetas caben en pantalla
 		local rays = new("Frame", {
 			Size = UDim2.fromOffset(340, 340), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
 			BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 51, Parent = holder,
@@ -310,8 +312,9 @@ function Effects.Hatch(results, egg, onDone)
 		c.sub.TextColor3 = rarity.Color
 		c.rays.BackgroundColor3 = rarity.Color
 		c.rays.BackgroundTransparency = rarity.Order >= 3 and 0 or 0.5
-		local scale = new("UIScale", { Scale = 0.1, Parent = c.holder })
-		tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		local scale = c.holder:FindFirstChildOfClass("UIScale")
+		scale.Scale = 0.1 * fxK
+		tween(scale, 0.45, { Scale = fxK }, Enum.EasingStyle.Back)
 	end
 	task.spawn(function()
 		while spinning do
@@ -373,7 +376,10 @@ function Effects.Handle(kind, ...)
 		Effects.Confetti()
 	elseif kind == "Upgrade" then
 		Effects.Play("Upgrade")
-		Effects.Toast("✅ ¡Mejora comprada!", "info")
+		local key = ...
+		if Config.Upgrades[key] then -- (las armas ya muestran su propio aviso)
+			Effects.Toast("✅ ¡" .. Config.Upgrades[key].Name .. " mejorada!", "info")
+		end
 	elseif kind == "Slam" then
 		Effects.Slam(...)
 	elseif kind == "Hit" then
@@ -481,6 +487,24 @@ function Effects.Init()
 		BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
 		TextColor3 = Color3.fromRGB(255, 120, 220), Rotation = 8, Visible = false, Parent = gui,
 	}, { new("UIStroke", { Thickness = 3 }), new("UIScale", {}) })
+
+	-- en celular los avisos se achican para no tapar la pantalla
+	local fxScale = new("UIScale", { Parent = toastHolder })
+	local annScale = new("UIScale", { Parent = announceHolder })
+	local function rescale()
+		local size = gui.AbsoluteSize
+		if size.Y <= 0 then
+			return
+		end
+		local k = math.clamp(math.min(size.Y / 720, size.X / 1000), 0.5, 1)
+		fxScale.Scale, annScale.Scale = k, k
+		fxK = k
+		comboLabel.Size = UDim2.fromOffset(240 * k, 60 * k)
+		toastHolder.Position = UDim2.new(0.5, 0, 0, 130 * k)
+		announceHolder.Position = UDim2.new(0.5, 0, 0, 60 * k)
+	end
+	rescale()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
 	RunService.Heartbeat:Connect(function()
 		if comboLabel.Visible and os.clock() - lastCollect > 1.3 then

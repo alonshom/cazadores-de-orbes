@@ -83,6 +83,35 @@ task.spawn(function()
 	end)
 end)
 
+-- Monedas gigantes de los puntos de venta: giran sobre sí mismas (solo en tu pantalla)
+task.spawn(function()
+	local map = workspace:WaitForChild("Map")
+	local coins, bases = {}, {}
+	local function scan()
+		for _, child in ipairs(map:GetChildren()) do
+			if child:GetAttribute("SpinCoin") and not bases[child] then
+				bases[child] = child.CFrame
+				table.insert(coins, child)
+			end
+		end
+	end
+	scan()
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			scan()
+		end
+	end)
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local t = os.clock()
+		for _, coin in ipairs(coins) do
+			if coin.Parent then
+				coin.CFrame = CFrame.new(bases[coin].Position + Vector3.new(0, math.sin(t * 2) * 0.4, 0)) * CFrame.Angles(0, t * 2, 0)
+			end
+		end
+	end)
+end)
+
 -- Botón grande "COMPRAR ISLA" cuando estás frente a la puerta de la siguiente isla
 task.spawn(function()
 	while true do

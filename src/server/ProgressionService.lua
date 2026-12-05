@@ -84,7 +84,7 @@ function P.Rebirth(player)
 		player.Character:PivotTo(Deps.World.HomeCFrame(1))
 	end
 	Deps.Effect(player, "Confetti")
-	Deps.Announce("🔁 " .. player.DisplayName .. " renació! Ahora tiene x" .. Config.Rebirth.Mult(data.Rebirths) .. " orbes", Color3.fromRGB(180, 120, 255))
+	Deps.Announce("♻️ " .. player.DisplayName .. " renació! Ahora tiene x" .. Config.Rebirth.Mult(data.Rebirths) .. " orbes", Color3.fromRGB(180, 120, 255))
 	Deps.MarkDirty(player)
 	return { ok = true }
 end

@@ -350,7 +350,7 @@ local function bigTree(pos, s, opts)
 		local a = k / 4 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		segment(pos + dir * 0.4 * s + Vector3.new(0, 1.4 * s, 0), pos + dir * 2.6 * s + Vector3.new(0, -0.2, 0), 0.9 * s,
-			{ Color = bark, Material = barkMat })
+			{ Color = bark, Material = barkMat, CanCollide = false }) -- (sin colisión: no te traban al caminar)
 	end
 	-- tronco en dos tramos con una leve inclinación
 	local lean = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 0.9 * s
@@ -369,7 +369,7 @@ local function bigTree(pos, s, opts)
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		local from = p1:Lerp(p2, rng:NextNumber(0.4, 0.9))
 		local to = p2 + dir * 4.6 * s + Vector3.new(0, rng:NextNumber(-1.5, 1.5) * s, 0)
-		segment(from, to, 0.8 * s, { Color = bark, Material = barkMat })
+		segment(from, to, 0.8 * s, { Color = bark, Material = barkMat, CanCollide = false })
 		clump(to + Vector3.new(0, 0.8 * s, 0), rng:NextNumber(6.5, 8) * s, leaves[rng:NextInteger(1, #leaves)], mat, tr)
 		table.insert(tops, to)
 	end
@@ -452,7 +452,7 @@ local function pine(pos, snowy)
 		local spin = rng:NextNumber(0, 1)
 		for n = 0, 1 do
 			deco({ Size = Vector3.new(w, 2.8 * s, w), CFrame = CFrame.new(pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, spin + n * math.pi / 4, 0),
-				Color = green:Lerp(Color3.new(0, 0, 0), n * 0.08), Material = M.LeafyGrass, CanCollide = k == 0 })
+				Color = green:Lerp(Color3.new(0, 0, 0), n * 0.08), Material = M.LeafyGrass, CanCollide = false })
 		end
 		if snowy then
 			deco({ Size = Vector3.new(w * 0.72, 0.6 * s, w * 0.72), CFrame = CFrame.new(pos + Vector3.new(0, y + 1.6 * s, 0)) * CFrame.Angles(0, spin + math.pi / 8, 0),
@@ -1302,7 +1302,13 @@ function World.HomeCFrame(zone)
 	if zone <= 1 then
 		return CFrame.new(Config.SpawnPos() + Vector3.new(0, spawnY + 4, 0))
 	end
-	return CFrame.new(Config.SellPadPos(zone) + Vector3.new(0, (padY[zone] or 0) + 4, 0))
+	-- al lado del punto de venta (no encima), mirando al centro de la isla
+	local pad = Config.SellPadPos(zone)
+	local center = zoneCenter(zone)
+	local toCenter = ((center - pad) * Vector3.new(1, 0, 1)).Unit
+	local spot = pad + toCenter * 10
+	local pos = Vector3.new(spot.X, (groundAt(spot.X, spot.Z) or padY[zone] or 0) + 4, spot.Z)
+	return CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z))
 end
 
 function World.Build()
@@ -1336,20 +1342,15 @@ function World.Build()
 		local pad = block({ Name = "SellPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14),
 			CFrame = CFrame.new(padPos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
 			Color = Color3.fromRGB(70, 190, 100), Material = M.SmoothPlastic, Parent = Map })
-		local coin = block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5, 5), CFrame = CFrame.new(padPos + Vector3.new(0, 7, 0)),
-			Color = Color3.fromRGB(240, 190, 50), Material = M.Metal, Reflectance = 0.15, CanCollide = false, CanQuery = false, Parent = Map })
+		-- moneda gigante flotando ALTO (antes quedaba a la altura de la cabeza y atravesaba al jugador)
+		local coin = block({ Name = "SellCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5, 5), CFrame = CFrame.new(padPos + Vector3.new(0, 12, 0)),
+			Color = Color3.fromRGB(240, 190, 50), Material = M.Metal, Reflectance = 0.15, CanCollide = false, CanQuery = false,
+			CastShadow = false, Parent = Map })
+		coin:SetAttribute("SpinCoin", true) -- la hace girar cada cliente (fluido y sin gastar red)
 		make("PointLight", { Color = Color3.fromRGB(255, 220, 80), Range = 12, Brightness = 1, Parent = coin })
-		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(200, 60), Vector3.new(0, 9, 0), 110)
+		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(200, 60), Vector3.new(0, 16, 0), 110)
 		safeZoneMarker(padPos, Config.PvP.SellSafeRadius)
 		-- (la venta se revisa por distancia en el servidor: ver checkSellPads)
-		task.spawn(function() -- moneda girando
-			local base = coin.CFrame
-			local t = 0
-			while coin.Parent do
-				t += task.wait(0.05)
-				coin.CFrame = base * CFrame.Angles(t * 2, 0, 0)
-			end
-		end)
 
 		-- huevos de esta zona
 		local k = 0
@@ -1605,7 +1606,12 @@ function World.GoSell(player)
 		return { ok = false, err = "Espera " .. math.ceil(wait) .. " s para volver a usarlo" }
 	end
 	lastGoSell[player] = os.clock()
-	local zone = math.clamp(Config.ZoneAt(root.Position), 1, data.Zone)
+	-- isla donde estás; si estás en un puente o en el mar, la más cercana que ya tengas
+	local zone = Config.ZoneAt(root.Position)
+	if zone == 0 then
+		zone = math.floor(root.Position.X / Config.ZoneSpacing + 0.5) + 1
+	end
+	zone = math.clamp(zone, 1, data.Zone)
 	local root2 = player.Character:FindFirstChild("HumanoidRootPart")
 	if root2 then
 		root2.AssemblyLinearVelocity = Vector3.zero

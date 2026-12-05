@@ -47,7 +47,8 @@ local function pick(list)
 end
 
 local function rarityOf(petId)
-	return Config.Rarities[Config.Pets[petId].Rarity]
+	local def = Config.Pets[petId]
+	return def and Config.Rarities[def.Rarity] or Config.Rarities.Common
 end
 
 local function equipNewIfFree(player, data, uid)
@@ -191,7 +192,7 @@ function PetService.DeleteWeak(player)
 	end
 	local kept, removed = {}, 0
 	for _, pet in ipairs(data.Pets) do
-		if rarityOf(pet.I).Order <= 2 and not pet.G and not table.find(data.Equipped, pet.U) then
+		if Config.Pets[pet.I] and rarityOf(pet.I).Order <= 2 and not pet.G and not table.find(data.Equipped, pet.U) then
 			removed += 1
 		else
 			table.insert(kept, pet)

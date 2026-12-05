@@ -271,7 +271,7 @@ end
 local Panels = {}
 
 Panels.Shop = {
-	title = "⬆️ Mejoras: mochila, velocidad, imán y vida",
+	title = "🚀 Mejoras: mochila, velocidad, imán y vida",
 	sig = function(s)
 		local parts = {}
 		for key, up in pairs(Config.Upgrades) do
@@ -279,7 +279,8 @@ Panels.Shop = {
 			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)))
 		end
 		table.sort(parts)
-		return table.concat(parts) .. tostring(s.RandomRestricted)
+		-- (la isla y los renacimientos cambian los precios)
+		return table.concat(parts) .. tostring(s.RandomRestricted) .. ":" .. s.Zone .. ":" .. s.Rebirths
 	end,
 	render = function(s)
 		listLayout()
@@ -384,7 +385,7 @@ local fuseMode = false
 local function renderFuse(s)
 	local counts = {}
 	for _, pet in ipairs(s.Pets) do
-		if not pet.G then
+		if not pet.G and Config.Pets[pet.I] then
 			counts[pet.I] = (counts[pet.I] or 0) + 1
 		end
 	end
@@ -564,7 +565,13 @@ Panels.Pets = {
 		})
 		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
 
-		local sorted = table.clone(s.Pets)
+		-- (se ignoran mascotas que ya no existen en Config, por si cambias la lista)
+		local sorted = {}
+		for _, pet in ipairs(s.Pets) do
+			if Config.Pets[pet.I] then
+				table.insert(sorted, pet)
+			end
+		end
 		table.sort(sorted, function(a, b)
 			local ea, eb = table.find(s.Equipped, a.U) ~= nil, table.find(s.Equipped, b.U) ~= nil
 			if ea ~= eb then
@@ -998,7 +1005,7 @@ Panels.Team = {
 }
 
 Panels.Passes = {
-	title = "💎 Pases (¡para siempre!)",
+	title = "🎟️ Pases (¡para siempre!)",
 	sig = function(s)
 		local parts = {}
 		for key in pairs(Config.GamePasses) do
