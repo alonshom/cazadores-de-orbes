@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
+local PetVisuals = require(script.Parent.PetVisuals)
 
 local player = Players.LocalPlayer
 local UI = {}
@@ -153,8 +154,8 @@ local function buildHud()
 	hud.bagFill = new("Frame", { Size = UDim2.new(0, 0, 0, 5), Position = UDim2.new(0, 48, 1, -8),
 		BackgroundColor3 = Color3.fromRGB(90, 220, 255), BorderSizePixel = 0, Parent = hud.bagPill }, { corner(3) })
 
-	hud.multPill, hud.mult = pill(3, "✨", Color3.fromRGB(200, 100, 255))
-	hud.rebirthPill, hud.rebirth = pill(4, "🔁", Color3.fromRGB(255, 120, 80))
+	hud.multPill, hud.mult = pill(3, "🔮", Color3.fromRGB(200, 100, 255))
+	hud.rebirthPill, hud.rebirth = pill(4, "♻️", Color3.fromRGB(255, 120, 80))
 	-- barra de vida
 	hud.hpPill, hud.hp = pill(0, "❤️", Color3.fromRGB(230, 60, 70))
 	hud.hpFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 44, 0, 4), ZIndex = 0,
@@ -170,15 +171,15 @@ local function buildHud()
 		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local defs = {
-		{ "Shop", "⬆️", "Mejoras", Color3.fromRGB(70, 200, 90) },
+		{ "Shop", "🚀", "Mejoras", Color3.fromRGB(70, 200, 90) },
 		{ "Weapons", "⚔️", "Armas", Color3.fromRGB(230, 70, 70) },
 		{ "Pets", "🐾", "Mascotas", Color3.fromRGB(255, 150, 60) },
-		{ "Rebirth", "🔁", "Renacer", Color3.fromRGB(200, 100, 255) },
+		{ "Rebirth", "♻️", "Renacer", Color3.fromRGB(200, 100, 255) },
 		{ "Gifts", "🎁", "Regalos", Color3.fromRGB(255, 80, 120) },
 		{ "Index", "📖", "Índice", Color3.fromRGB(60, 190, 200) },
 		{ "Quests", "📋", "Misiones", Color3.fromRGB(240, 170, 40) },
 		{ "Team", "🤝", "Equipo", Color3.fromRGB(80, 200, 160) },
-		{ "Passes", "💎", "Pases", Color3.fromRGB(70, 170, 255) },
+		{ "Passes", "🎟️", "Pases", Color3.fromRGB(70, 170, 255) },
 	}
 	for i, d in ipairs(defs) do
 		local b = button({ Size = UDim2.fromOffset(70, 70), Color = d[4], LayoutOrder = i, Radius = 14, Parent = side }, function()
@@ -596,7 +597,11 @@ Panels.Pets = {
 			end
 			border.Thickness = equipped and 4 or 2
 			border.Transparency = 0
-			text({ Size = UDim2.new(1, 0, 0.5, 0), Text = def.Icon, Parent = card })
+			-- ícono 3D de la mascota (si falla, queda el emoji)
+			local look = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundTransparency = 1, Parent = card })
+			if not PetVisuals.Preview(look, pet.I, pet.G) then
+				text({ Size = UDim2.fromScale(1, 1), Text = def.Icon, Parent = look })
+			end
 			text({ Size = UDim2.new(1, 0, 0.18, 0), Position = UDim2.fromScale(0, 0.5), Text = (pet.G and "✨" or "") .. def.Name,
 				TextColor3 = pet.G and Color3.fromRGB(255, 220, 90) or nil, Parent = card })
 			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.68), Text = rarity.Name, TextColor3 = rarity.Color, Parent = card })
@@ -671,7 +676,7 @@ Panels.Egg = {
 -- Panel: Renacer
 ---------------------------------------------------------------------------
 Panels.Rebirth = {
-	title = "🔁 Renacer",
+	title = "♻️ Renacer",
 	sig = function(s)
 		return s.Rebirths .. tostring(s.Coins >= Config.Rebirth.Cost(s.Rebirths)) .. math.floor(s.Coins / Config.Rebirth.Cost(s.Rebirths) * 20)
 	end,
@@ -689,7 +694,7 @@ Panels.Rebirth = {
 		text({ Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), Text = "🪙 " .. Util.Format(s.Coins) .. " / " .. Util.Format(cost), Parent = barBg })
 		local holder = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundTransparency = 1, LayoutOrder = 4, Parent = panelContent })
 		button({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromScale(0.2, 0), Color = progress >= 1 and Color3.fromRGB(200, 100, 255) or GRAY,
-			Text = "🔁 ¡RENACER!", Parent = holder }, function()
+			Text = "♻️ ¡RENACER!", Parent = holder }, function()
 			local res = action("Rebirth")
 			if res and res.ok then
 				UI.Close()
@@ -848,7 +853,14 @@ Panels.Index = {
 				local card = new("Frame", { BackgroundColor3 = found and Color3.fromRGB(50, 54, 80) or Color3.fromRGB(30, 30, 40),
 					LayoutOrder = k, Parent = grid }, { corner(12) })
 				new("UIStroke", { Thickness = 2, Color = found and rarity.Color or Color3.fromRGB(70, 70, 80), Parent = card })
-				text({ Size = UDim2.new(1, 0, 0.5, 0), Text = found and def.Icon or "❓", Parent = card })
+				-- las que ya encontraste se ven en 3D; las que faltan, como silueta
+				local look = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundTransparency = 1, Parent = card })
+				local vp = PetVisuals.Preview(look, entry.Pet, false, not found and { ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.25 } or nil)
+				if not vp then
+					text({ Size = UDim2.fromScale(1, 1), Text = found and def.Icon or "❓", Parent = look })
+				elseif not found then
+					text({ Size = UDim2.fromScale(0.4, 0.5), Position = UDim2.fromScale(0.3, 0.25), Text = "❓", Parent = look })
+				end
 				text({ Size = UDim2.new(1, -6, 0.2, 0), Position = UDim2.new(0, 3, 0.5, 0), Text = found and def.Name or "???", Parent = card })
 				text({ Size = UDim2.new(1, -6, 0.15, 0), Position = UDim2.new(0, 3, 0.7, 0), Text = rarity.Name,
 					TextColor3 = found and rarity.Color or Color3.fromRGB(120, 120, 130), Parent = card })
@@ -1169,8 +1181,8 @@ function UI.Init(client, effects)
 			hud.sell.BackgroundColor3 = full and Color3.fromRGB(255, 170, 40) or Color3.fromRGB(60, 200, 90)
 		end
 
-		hud.mult.Text = Util.FormatMult(s.Multiplier) .. (s.FriendBoost > 0 and "  👥" or "")
-		hud.rebirth.Text = "Renacer " .. s.Rebirths
+		hud.mult.Text = Util.FormatMult(s.Multiplier) .. " orbes" .. (s.FriendBoost > 0 and "  👥" or "")
+		hud.rebirth.Text = "Renacimientos: " .. s.Rebirths
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum and hum.MaxHealth > 0 then
 			local frac = math.clamp(hum.Health / hum.MaxHealth, 0, 1)

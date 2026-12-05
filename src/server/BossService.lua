@@ -76,7 +76,7 @@ local function buildModel(zone)
 	make("Fire", { Size = 6, Heat = 4, Color = color, SecondaryColor = Color3.fromRGB(255, 255, 255), Parent = root })
 
 	-- barra de vida
-	local gui = make("BillboardGui", { Size = UDim2.fromOffset(360, 70), StudsOffset = Vector3.new(0, 13, 0), MaxDistance = 400,
+	local gui = make("BillboardGui", { Size = UDim2.fromScale(14, 2.6), StudsOffset = Vector3.new(0, 13, 0), MaxDistance = 300,
 		AlwaysOnTop = true, LightInfluence = 0, Parent = root })
 	local label = make("TextLabel", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne,
 		TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = "👹 Guardián de " .. Config.Zones[zone].Name, Parent = gui })

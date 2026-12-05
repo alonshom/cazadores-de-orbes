@@ -17,19 +17,19 @@ Config.StudioGrantAllPasses = false
 ---------------------------------------------------------------------------
 -- MUNDO
 ---------------------------------------------------------------------------
-Config.IslandRadius = 95 -- radio de la isla PRINCIPAL de cada zona (studs)
-Config.ZoneSpacing = 290 -- distancia entre las islas principales
+Config.IslandRadius = 150 -- radio de la isla PRINCIPAL de cada zona (studs). Cabe ~10 jugadores cómodos
+Config.ZoneSpacing = 440 -- distancia entre las islas principales
 Config.BarrierPad = 12 -- el muro invisible de una zona bloqueada queda a esta distancia de la orilla
 Config.BarrierRadius = Config.IslandRadius + Config.BarrierPad
 -- Islotes (ramificaciones GRATIS de cada zona, unidos con puentes).
 -- "Gate" es el islote que lleva hacia la siguiente zona (ahí está la puerta de compra).
 Config.Islets = {
-	{ Id = "North", Offset = Vector3.new(10, 0, -150), Radius = 42, Role = "Village" },
-	{ Id = "South", Offset = Vector3.new(-15, 0, 150), Radius = 40, Role = "Secret" },
-	{ Id = "Gate", Offset = Vector3.new(145, 0, 0), Radius = 30, Role = "Gateway" },
+	{ Id = "North", Offset = Vector3.new(15, 0, -240), Radius = 62, Role = "Village" },
+	{ Id = "South", Offset = Vector3.new(-20, 0, 238), Radius = 56, Role = "Secret" },
+	{ Id = "Gate", Offset = Vector3.new(215, 0, 0), Radius = 40, Role = "Gateway" },
 }
 Config.GrassLength = 0.35 -- largo del pasto (0.1 a 1; Roblox usa 0.7 por defecto)
-Config.OrbsPerZone = 75
+Config.OrbsPerZone = 140
 Config.OrbSpawnInterval = 0.35 -- segundos entre reapariciones
 Config.CollectTick = 0.1 -- frecuencia con la que el servidor revisa el imán
 
@@ -59,10 +59,10 @@ function Config.SpawnPos()
 	return Config.ZoneCenter(1)
 end
 function Config.SellPadPos(i)
-	return Config.ZoneCenter(i) + Vector3.new(-32, 0, 34)
+	return Config.ZoneCenter(i) + Vector3.new(-46, 0, 46)
 end
 function Config.EggPos(i, k)
-	return Config.ZoneCenter(i) + Vector3.new(34, 0, -40 + k * 20)
+	return Config.ZoneCenter(i) + Vector3.new(48, 0, -48 + k * 22)
 end
 -- Todas las "piezas" de tierra de una zona: isla principal + islotes
 function Config.ZoneShapes(i)
@@ -165,7 +165,7 @@ Config.Weapons = {
 		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
 	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 25000, Damage = 32, Cooldown = 1.1, Range = 8.5,
 		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
-	{ Id = "Katana", Name = "Katana Láser", Icon = "⚡", Price = 300000, Damage = 28, Cooldown = 0.4, Range = 9,
+	{ Id = "Katana", Name = "Katana Láser", Icon = "⚔️", Price = 300000, Damage = 28, Cooldown = 0.4, Range = 9,
 		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Katana" },
 	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 5000000, Damage = 55, Cooldown = 0.7, Range = 11,
 		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
@@ -249,24 +249,24 @@ Config.Pets = {
 	Camel = { Name = "Camello", Icon = "🐫", Rarity = "Uncommon", Boost = 0.6, Color = Color3.fromRGB(210, 170, 110) },
 	Scorpion = { Name = "Escorpión", Icon = "🦂", Rarity = "Rare", Boost = 1.5, Color = Color3.fromRGB(200, 70, 40) },
 	SunPhoenix = { Name = "Fénix Solar", Icon = "🔥", Rarity = "Epic", Boost = 3.8, Color = Color3.fromRGB(255, 120, 0) },
-	Sphinx = { Name = "Esfinge", Icon = "🗿", Rarity = "Mythic", Boost = 25, Color = Color3.fromRGB(240, 200, 120) },
+	Sphinx = { Name = "Esfinge", Icon = "🦁", Rarity = "Mythic", Boost = 25, Color = Color3.fromRGB(240, 200, 120) },
 	GoldDragon = { Name = "Dragón Dorado", Icon = "🐲", Rarity = "Secret", Boost = 75, Color = Color3.fromRGB(255, 200, 40) },
 
 	Penguin = { Name = "Pingüino", Icon = "🐧", Rarity = "Uncommon", Boost = 1.5, Color = Color3.fromRGB(40, 40, 60) },
 	Walrus = { Name = "Morsa", Icon = "🦭", Rarity = "Rare", Boost = 3.6, Color = Color3.fromRGB(150, 120, 110) },
-	Yeti = { Name = "Yeti", Icon = "👣", Rarity = "Epic", Boost = 9, Color = Color3.fromRGB(230, 245, 255) },
+	Yeti = { Name = "Yeti", Icon = "🦍", Rarity = "Epic", Boost = 9, Color = Color3.fromRGB(230, 245, 255) },
 	IceDragon = { Name = "Dragón de Hielo", Icon = "🐉", Rarity = "Legendary", Boost = 21, Color = Color3.fromRGB(120, 200, 255) },
 	Crystal = { Name = "Cristalito", Icon = "💎", Rarity = "Secret", Boost = 180, Color = Color3.fromRGB(0, 255, 230) },
 
 	Salamander = { Name = "Salamandra", Icon = "🦎", Rarity = "Rare", Boost = 9, Color = Color3.fromRGB(255, 90, 40) },
-	Golem = { Name = "Gólem de Lava", Icon = "🪨", Rarity = "Epic", Boost = 22, Color = Color3.fromRGB(110, 60, 50) },
+	Golem = { Name = "Gólem de Lava", Icon = "🗿", Rarity = "Epic", Boost = 22, Color = Color3.fromRGB(110, 60, 50) },
 	MagmaDragon = { Name = "Dragón de Magma", Icon = "🐲", Rarity = "Legendary", Boost = 52, Color = Color3.fromRGB(255, 60, 20) },
 	Titan = { Name = "Titán Ígneo", Icon = "🌋", Rarity = "Mythic", Boost = 150, Color = Color3.fromRGB(255, 30, 60) },
 
 	Comet = { Name = "Cometa", Icon = "☄️", Rarity = "Epic", Boost = 60, Color = Color3.fromRGB(130, 180, 255) },
 	Nebula = { Name = "Nebulosa", Icon = "🌌", Rarity = "Legendary", Boost = 140, Color = Color3.fromRGB(170, 80, 255) },
-	BlackHole = { Name = "Agujero Negro", Icon = "🕳️", Rarity = "Mythic", Boost = 400, Color = Color3.fromRGB(20, 10, 30) },
-	CosmicGod = { Name = "Dios Cósmico", Icon = "👁️", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(255, 255, 255) },
+	BlackHole = { Name = "Agujero Negro", Icon = "🌀", Rarity = "Mythic", Boost = 400, Color = Color3.fromRGB(20, 10, 30) },
+	CosmicGod = { Name = "Dios Cósmico", Icon = "🌟", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(255, 255, 255) },
 	StarDragon = { Name = "Dragón Estelar", Icon = "🐉", Rarity = "Secret", Boost = 1600, Color = Color3.fromRGB(80, 60, 200) },
 }
 
@@ -391,8 +391,8 @@ Config.DevProducts = {
 	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 25000, Robux = 399 },
 	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 49 },
 	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
-	{ Key = "Slot1", Id = 0, Icon = "➕", Name = "+1 casilla de mascota", Slots = 1, Robux = 40 },
-	{ Key = "Slot2", Id = 0, Icon = "➕", Name = "+2 casillas de mascota", Slots = 2, Robux = 65 },
+	{ Key = "Slot1", Id = 0, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 40 },
+	{ Key = "Slot2", Id = 0, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 65 },
 }
 
 ---------------------------------------------------------------------------

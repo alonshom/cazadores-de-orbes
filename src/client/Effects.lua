@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
+local PetVisuals = require(script.Parent.PetVisuals)
 
 local player = Players.LocalPlayer
 local Effects = {}
@@ -121,7 +122,7 @@ end
 local function floatText(position, text, color, big)
 	local att = new("Attachment", { Position = position, Parent = workspace.Terrain })
 	local bb = new("BillboardGui", {
-		Size = UDim2.fromOffset(big and 160 or 110, big and 60 or 40), AlwaysOnTop = true,
+		Size = UDim2.fromOffset(big and 120 or 84, big and 44 or 30), AlwaysOnTop = true, MaxDistance = 80,
 		StudsOffset = Vector3.new(0, 1.5, 0), Adornee = att, LightInfluence = 0, Parent = att,
 	})
 	local label = new("TextLabel", {
@@ -294,6 +295,12 @@ function Effects.Hatch(results, egg, onDone)
 		local c = cards[i]
 		c.icon.Rotation = 0
 		c.icon.Text = pet.Icon
+		-- modelo 3D de la mascota (si no se puede, queda el emoji)
+		local vp = PetVisuals.Preview(c.icon, result.Id, false, { ZIndex = 54 })
+		if vp then
+			c.icon.Text = ""
+			c.vp = vp
+		end
 		c.title.Text = pet.Name
 		c.title.TextColor3 = rarity.Color
 		c.sub.Text = rarity.Name .. "  •  +" .. Util.Format(pet.Boost * 100) .. "% orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
@@ -310,6 +317,9 @@ function Effects.Hatch(results, egg, onDone)
 		while spinning do
 			for _, c in ipairs(cards) do
 				c.rays.Rotation += 2
+				if c.vp and c.vp.CurrentCamera then
+					c.vp.CurrentCamera.CFrame = CFrame.Angles(0, 0.025, 0) * c.vp.CurrentCamera.CFrame
+				end
 				local g = c.rays:FindFirstChildOfClass("UIGradient")
 				g.Rotation += 3
 			end

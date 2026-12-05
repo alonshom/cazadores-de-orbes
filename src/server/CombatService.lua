@@ -458,9 +458,10 @@ function Combat.UpdateTag(player)
 	if not gui then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "PlayerTag"
-		gui.Size = UDim2.fromOffset(220, 88)
-		gui.StudsOffset = Vector3.new(0, 3.2, 0)
-		gui.MaxDistance = 140
+		-- tamaño en studs: se achica con la distancia y no tapa la pantalla
+		gui.Size = UDim2.fromScale(4.6, 1.85)
+		gui.StudsOffset = Vector3.new(0, 2.8, 0)
+		gui.MaxDistance = 90
 		gui.LightInfluence = 0
 		gui.ResetOnSpawn = false
 		local function label(name, y, h)

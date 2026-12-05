@@ -23,7 +23,7 @@ local lastGoSell = {}
 local rng = Random.new()
 
 local R = Config.IslandRadius
-local D = (R / 85) ^ 2 -- cuánto más grande es la isla que el diseño original (más decoración)
+local D = math.min(2.6, (R / 85) ^ 2) -- cuánto más grande es la isla que el diseño original (más decoración)
 local zoneCenter = Config.ZoneCenter
 local padY = {} -- altura real del suelo bajo cada punto de venta
 local buildBridge, buildEgg -- (definidas más abajo)
@@ -66,11 +66,14 @@ local function deco(props)
 	return block(props)
 end
 
-local function billboard(parent, text, color, size, offset)
+-- Los tamaños se piden "en píxeles" por costumbre, pero se convierten a STUDS:
+-- así el cartel se achica con la distancia y no tapa la pantalla.
+local PX_PER_STUD = 40
+local function billboard(parent, text, color, size, offset, maxDistance)
 	local gui = make("BillboardGui", {
-		Size = UDim2.fromOffset(size and size.X or 260, size and size.Y or 80),
+		Size = UDim2.fromScale((size and size.X or 260) / PX_PER_STUD, (size and size.Y or 80) / PX_PER_STUD),
 		StudsOffset = offset or Vector3.new(0, 4, 0),
-		MaxDistance = 220,
+		MaxDistance = maxDistance or 140,
 		LightInfluence = 0,
 		Parent = parent,
 	})
@@ -78,7 +81,7 @@ local function billboard(parent, text, color, size, offset)
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,
 		Font = Enum.Font.FredokaOne, TextColor3 = color or Color3.new(1, 1, 1), Parent = gui,
 	})
-	make("UIStroke", { Thickness = 3, Parent = label })
+	make("UIStroke", { Thickness = 2, Transparency = 0.2, Parent = label })
 	return gui, label
 end
 
@@ -190,8 +193,8 @@ local function buildIsland(i)
 
 	if themeName == "Meadow" then
 		-- plaza central de piedra
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 26, M.Pavement)
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 22, M.Cobblestone)
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 32, M.Pavement)
+		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 28, M.Cobblestone)
 		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 9, M.Pavement)
 		-- caminos de tierra: a cada puente, a la venta, al huevo y al tablero
 		local function path(target, width)
@@ -208,14 +211,14 @@ local function buildIsland(i)
 		end
 		path(Config.SellPadPos(i), 9)
 		path(Config.EggPos(i, 0), 9)
-		path(c + Vector3.new(-38, 0, -36), 7)
+		path(c + Vector3.new(-55, 0, -55), 7)
 		-- laguna con orilla de arena
-		local pond = c + Vector3.new(48, 0, 42)
+		local pond = c + Vector3.new(60, 0, 60)
 		reserve(pond, 20)
 		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 17, M.Sand)
 		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 13, M.Water)
 		-- pocas manchas de pasto alto (el pasto 3D cuesta rendimiento)
-		for _ = 1, 5 do
+		for _ = 1, 8 do
 			local a = rng:NextNumber(0, math.pi * 2)
 			if not nearBridge(a, 0.5) then
 				local spot = c + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(35, R - 18)
@@ -227,7 +230,7 @@ local function buildIsland(i)
 	-- colinas en el borde de la isla principal (nunca donde llegan los puentes)
 	local placed = 0
 	for _ = 1, 40 do
-		if placed >= 10 then
+		if placed >= math.floor(R / 9) then
 			break
 		end
 		local a = rng:NextNumber(0, math.pi * 2)
@@ -337,9 +340,9 @@ end
 
 local function crystal(pos, color, size)
 	size = size or rng:NextNumber(3, 7)
-	local part = deco({ Size = Vector3.new(size * 0.35, size, size * 0.35), Color = color, Material = M.Neon, Transparency = 0.15,
+	local part = deco({ Size = Vector3.new(size * 0.35, size, size * 0.35), Color = color, Material = M.Glass, Transparency = 0.25,
 		CFrame = CFrame.new(pos + Vector3.new(0, size * 0.4, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)) })
-	make("PointLight", { Color = color, Range = 10, Brightness = 1.5, Parent = part })
+	make("PointLight", { Color = color, Range = 9, Brightness = 0.8, Parent = part })
 end
 
 local function flowers(pos)
@@ -353,7 +356,7 @@ end
 
 local function lavaPool(pos)
 	local size = rng:NextNumber(8, 14)
-	local pool = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, size, size), Color = Color3.fromRGB(255, 100, 20),
+	local pool = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, size, size), Color = Color3.fromRGB(220, 80, 20),
 		Material = M.Neon, CanCollide = false, CFrame = CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2) })
 	make("PointLight", { Color = Color3.fromRGB(255, 120, 40), Range = 16, Brightness = 2, Parent = pool })
 	make("Fire", { Size = 4, Heat = 6, Color = Color3.fromRGB(255, 120, 30), SecondaryColor = Color3.fromRGB(255, 220, 80), Parent = pool })
@@ -386,7 +389,7 @@ local LOOK = {
 		Bush = Color3.fromRGB(220, 240, 250), BushMat = M.Snow },
 	Volcano = { Wall = Color3.fromRGB(70, 60, 60), WallMat = M.Basalt, Roof = Color3.fromRGB(150, 40, 30), RoofMat = M.Slate,
 		Bush = Color3.fromRGB(60, 45, 40), BushMat = M.Rock },
-	Cosmos = { Wall = Color3.fromRGB(70, 55, 120), WallMat = M.Slate, Roof = Color3.fromRGB(150, 90, 255), RoofMat = M.Neon,
+	Cosmos = { Wall = Color3.fromRGB(70, 55, 120), WallMat = M.Slate, Roof = Color3.fromRGB(130, 80, 220), RoofMat = M.SmoothPlastic,
 		Bush = Color3.fromRGB(160, 110, 255), BushMat = M.Glass },
 }
 
@@ -404,7 +407,7 @@ end
 -- Casita con puerta abierta (puedes entrar a esconderte), ventanas, techo a dos aguas y chimenea
 local function house(pos, look)
 	local cf = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z)) -- la puerta mira al centro de la isla
-	local W, Dp, H, T = 12, 10, 8, 0.6
+	local W, Dp, H, T = 13, 11, 8.5, 0.6
 	local function piece(size, offset, color, mat)
 		return deco({ Size = size, CFrame = cf * offset, Color = color, Material = mat })
 	end
@@ -423,6 +426,25 @@ local function house(pos, look)
 			CFrame = cf * CFrame.new(0, H + 1.75, side * (Dp / 4 + 0.4)) * CFrame.Angles(0, side == 1 and math.pi or 0, 0) })
 	end
 	piece(Vector3.new(1.4, 4, 1.4), CFrame.new(W / 4, H + 2.5, Dp / 4), Color3.fromRGB(120, 110, 105), M.Brick)
+	-- marco de la puerta, escalón y faroles a los lados de la entrada
+	local trim = st.Wall:Lerp(Color3.new(0, 0, 0), 0.35)
+	for _, side in ipairs({ -1, 1 }) do
+		piece(Vector3.new(0.5, H - 2, 0.9), CFrame.new(side * 2.2, (H - 2) / 2, -Dp / 2 - 0.1), trim, M.Wood)
+		-- jardinera bajo cada ventana lateral
+		piece(Vector3.new(0.8, 0.6, 3.4), CFrame.new(side * (W / 2 + 0.6), H * 0.55 - 1.6, 0), Color3.fromRGB(120, 80, 50), M.WoodPlanks)
+		for n = -1, 1 do
+			deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = cf * CFrame.new(side * (W / 2 + 0.6), H * 0.55 - 1.1, n * 1.1),
+				Color = ({ Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(255, 255, 255) })[n + 2],
+				Material = M.SmoothPlastic, CanCollide = false })
+		end
+		-- marco de la ventana
+		piece(Vector3.new(0.3, 0.3, 3.6), CFrame.new(side * (W / 2 + 0.3), H * 0.55 + 1.35, 0), trim, M.Wood)
+	end
+	piece(Vector3.new(5, 0.5, 0.9), CFrame.new(0, H - 2.1, -Dp / 2 - 0.1), trim, M.Wood)
+	piece(Vector3.new(5, 0.4, 2), CFrame.new(0, 0.2, -Dp / 2 - 1), Color3.fromRGB(150, 145, 140), M.Cobblestone)
+	local doorLamp = piece(Vector3.new(0.6, 0.8, 0.6), CFrame.new(3, H - 2.6, -Dp / 2 - 0.5), Color3.fromRGB(255, 220, 150), M.Neon)
+	doorLamp.CanCollide = false
+	make("PointLight", { Color = Color3.fromRGB(255, 215, 150), Range = 10, Brightness = 0.8, Parent = doorLamp })
 	-- mesita adentro
 	piece(Vector3.new(2.5, 0.3, 2.5), CFrame.new(-2.5, 2.2, 2), Color3.fromRGB(140, 95, 60), M.Wood)
 	piece(Vector3.new(0.4, 1.9, 0.4), CFrame.new(-2.5, 1.2, 2), Color3.fromRGB(110, 75, 45), M.Wood)
@@ -497,12 +519,29 @@ local function lighthouse(pos, zoneColor)
 	deco({ Shape = Enum.PartType.Ball, Size = Vector3.new(6, 6, 6), Position = pos + Vector3.new(0, 25, 0), Color = zoneColor, Material = M.SmoothPlastic })
 end
 
--- Farolito decorativo
-local function lamp(pos)
-	cylinderUp(pos, 7, 0.4, { Color = Color3.fromRGB(50, 50, 60), Material = M.Metal })
-	local bulb = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, Position = pos + Vector3.new(0, 7.4, 0),
-		Color = Color3.fromRGB(255, 225, 150), Material = M.Neon, CanCollide = false, CastShadow = false })
-	make("PointLight", { Color = Color3.fromRGB(255, 220, 150), Range = 12, Brightness = 1.2, Parent = bulb })
+-- Farolito decorativo (con estilo de la isla: farol, antorcha o cristal)
+local LAMP_STYLE = {
+	Meadow = { Pole = Color3.fromRGB(50, 50, 60), Light = Color3.fromRGB(255, 220, 150) },
+	Desert = { Torch = true, Light = Color3.fromRGB(255, 170, 80) },
+	Ice = { Pole = Color3.fromRGB(70, 90, 115), Light = Color3.fromRGB(180, 225, 255) },
+	Volcano = { Torch = true, Light = Color3.fromRGB(255, 130, 60) },
+	Cosmos = { Pole = Color3.fromRGB(60, 45, 100), Light = Color3.fromRGB(205, 160, 255) },
+}
+local function lamp(pos, theme)
+	local st = LAMP_STYLE[theme or "Meadow"] or LAMP_STYLE.Meadow
+	if st.Torch then
+		cylinderUp(pos, 5, 0.6, { Color = Color3.fromRGB(90, 60, 40), Material = M.Wood })
+		local bowl = deco({ Size = Vector3.new(1.4, 0.6, 1.4), Position = pos + Vector3.new(0, 5.2, 0),
+			Color = Color3.fromRGB(60, 55, 55), Material = M.Metal, CastShadow = false })
+		make("Fire", { Size = 2.2, Heat = 5, Color = st.Light, SecondaryColor = Color3.fromRGB(255, 220, 120), Parent = bowl })
+		make("PointLight", { Color = st.Light, Range = 14, Brightness = 1, Parent = bowl })
+		return
+	end
+	cylinderUp(pos, 7, 0.4, { Color = st.Pole, Material = M.Metal })
+	deco({ Size = Vector3.new(1.6, 0.25, 1.6), Position = pos + Vector3.new(0, 8.35, 0), Color = st.Pole, Material = M.Metal })
+	local bulb = deco({ Size = Vector3.new(1, 1.2, 1), Position = pos + Vector3.new(0, 7.6, 0),
+		Color = st.Light, Material = M.Neon, Transparency = 0.25, CanCollide = false, CastShadow = false })
+	make("PointLight", { Color = st.Light, Range = 14, Brightness = 1, Parent = bulb })
 end
 
 -- Árbol/planta según el tema (para los islotes)
@@ -520,23 +559,306 @@ local function themePlant(theme, pos)
 	end
 end
 
-local ambienceCount = { Houses = 0, Bushes = 0, Chests = 0 }
+-- Árboles frutales (manzanas, naranjas, dátiles, bayas, frutas de fuego o estelares)
+local FRUIT = {
+	Meadow = { Trunk = Color3.fromRGB(110, 75, 45), Leaf = { Color3.fromRGB(70, 170, 60), Color3.fromRGB(95, 190, 75) }, LeafMat = M.Grass,
+		Fruits = { Color3.fromRGB(225, 45, 45), Color3.fromRGB(255, 150, 30), Color3.fromRGB(255, 215, 60) } },
+	Desert = { Trunk = Color3.fromRGB(150, 110, 65), Leaf = { Color3.fromRGB(120, 170, 70), Color3.fromRGB(140, 160, 70) }, LeafMat = M.Grass,
+		Fruits = { Color3.fromRGB(150, 85, 40), Color3.fromRGB(255, 200, 60) } },
+	Ice = { Trunk = Color3.fromRGB(90, 60, 40), Leaf = { Color3.fromRGB(230, 245, 255), Color3.fromRGB(200, 230, 245) }, LeafMat = M.Snow,
+		Fruits = { Color3.fromRGB(200, 30, 60), Color3.fromRGB(90, 120, 255) } },
+	Volcano = { Trunk = Color3.fromRGB(45, 35, 35), TrunkMat = M.Basalt, Leaf = { Color3.fromRGB(100, 45, 30), Color3.fromRGB(130, 55, 35) },
+		LeafMat = M.Rock, Fruits = { Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 190, 60) }, Glow = true },
+	Cosmos = { Trunk = Color3.fromRGB(60, 45, 100), TrunkMat = M.Slate, Leaf = { Color3.fromRGB(160, 110, 255), Color3.fromRGB(110, 190, 255) },
+		LeafMat = M.Glass, LeafTransparency = 0.2, Fruits = { Color3.fromRGB(255, 230, 120), Color3.fromRGB(120, 255, 230) }, Glow = true },
+}
+local function fruitTree(pos, theme)
+	local st = FRUIT[theme] or FRUIT.Meadow
+	local s = rng:NextNumber(0.9, 1.25)
+	local h = 8 * s
+	cylinderUp(pos, h, 1.5 * s, { Color = st.Trunk, Material = st.TrunkMat or M.Wood })
+	local top = pos + Vector3.new(0, h, 0)
+	local leaf = st.Leaf[rng:NextInteger(1, #st.Leaf)]
+	local main = ball(top, 8.5 * s, leaf, st.LeafMat)
+	main.Transparency = st.LeafTransparency or 0
+	ball(top + Vector3.new(2.6 * s, -1.4 * s, 1 * s), 6 * s, leaf, st.LeafMat).Transparency = st.LeafTransparency or 0
+	ball(top + Vector3.new(-2.2 * s, -1 * s, -1.4 * s), 6 * s, leaf, st.LeafMat).Transparency = st.LeafTransparency or 0
+	local fruitColor = st.Fruits[rng:NextInteger(1, #st.Fruits)]
+	for _ = 1, 8 do
+		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 0.7), rng:NextNumber(-1, 1)).Unit
+		ball(top + dir * 4.1 * s, 0.95 * s, fruitColor, st.Glow and M.Neon or M.SmoothPlastic)
+	end
+	-- frutas caídas al pie del árbol
+	for _ = 1, 2 do
+		ball(pos + Vector3.new(rng:NextNumber(-3, 3), 0.45, rng:NextNumber(-3, 3)), 0.9 * s, fruitColor, st.Glow and M.Neon or M.SmoothPlastic)
+	end
+end
+
+-- Arbusto de bayas (bajito, decorativo)
+local function berryBush(pos, theme)
+	local st = FRUIT[theme] or FRUIT.Meadow
+	local leaf = st.Leaf[1]
+	local size = rng:NextNumber(3.2, 4.4)
+	local b = ball(pos + Vector3.new(0, size * 0.35, 0), size, leaf:Lerp(Color3.new(0, 0, 0), 0.12), st.LeafMat)
+	b.Transparency = st.LeafTransparency or 0
+	local berry = st.Fruits[1]
+	for _ = 1, 7 do
+		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0, 1), rng:NextNumber(-1, 1)).Unit
+		ball(b.Position + dir * size * 0.48, 0.45, berry, st.Glow and M.Neon or M.SmoothPlastic)
+	end
+end
+
+-- Hongo con sombrero de puntitos
+local MUSHROOM = {
+	Meadow = Color3.fromRGB(220, 50, 50), Desert = Color3.fromRGB(200, 130, 60), Ice = Color3.fromRGB(90, 150, 230),
+	Volcano = Color3.fromRGB(255, 110, 30), Cosmos = Color3.fromRGB(190, 90, 255),
+}
+local function mushroom(pos, theme)
+	local s = rng:NextNumber(0.6, 1.4)
+	cylinderUp(pos, 1.6 * s, 0.8 * s, { Color = Color3.fromRGB(245, 235, 215), Material = M.SmoothPlastic, CanCollide = false })
+	local cap = deco({ Size = Vector3.new(2.6, 1.3, 2.6) * s, Position = pos + Vector3.new(0, 1.8 * s, 0),
+		Color = MUSHROOM[theme] or MUSHROOM.Meadow, Material = theme == "Cosmos" and M.Neon or M.SmoothPlastic, CanCollide = false })
+	make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = cap })
+	for k = 1, 4 do
+		local a = k / 4 * math.pi * 2 + rng:NextNumber(0, 1)
+		ball(pos + Vector3.new(math.cos(a) * 0.75 * s, 2.15 * s, math.sin(a) * 0.75 * s), 0.35 * s, Color3.new(1, 1, 1), M.SmoothPlastic)
+	end
+end
+
+-- Jardinera de flores con borde de madera
+local function flowerBed(pos, lookAt)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local wood = Color3.fromRGB(130, 90, 55)
+	deco({ Size = Vector3.new(6, 0.6, 3), CFrame = cf * CFrame.new(0, 0.3, 0), Color = Color3.fromRGB(95, 65, 45), Material = M.Ground })
+	for _, side in ipairs({ -1, 1 }) do
+		deco({ Size = Vector3.new(6.4, 0.9, 0.3), CFrame = cf * CFrame.new(0, 0.45, side * 1.55), Color = wood, Material = M.WoodPlanks })
+		deco({ Size = Vector3.new(0.3, 0.9, 3), CFrame = cf * CFrame.new(side * 3.05, 0.45, 0), Color = wood, Material = M.WoodPlanks })
+	end
+	local colors = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 80), Color3.fromRGB(180, 130, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 120, 60) }
+	for x = -2.2, 2.2, 1.1 do
+		for _, z in ipairs({ -0.6, 0.6 }) do
+			local p = (cf * CFrame.new(x, 0, z)).Position
+			deco({ Size = Vector3.new(0.12, 1, 0.12), Position = p + Vector3.new(0, 1.1, 0), Color = Color3.fromRGB(70, 150, 60), Material = M.Grass, CanCollide = false })
+			ball(p + Vector3.new(0, 1.7, 0), 0.7, colors[rng:NextInteger(1, #colors)], M.SmoothPlastic)
+		end
+	end
+end
+
+-- Banca de madera mirando a un punto
+local function bench(pos, lookAt)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local wood = Color3.fromRGB(150, 100, 60)
+	deco({ Size = Vector3.new(5, 0.35, 1.6), CFrame = cf * CFrame.new(0, 1.3, 0), Color = wood, Material = M.WoodPlanks })
+	deco({ Size = Vector3.new(5, 1.3, 0.3), CFrame = cf * CFrame.new(0, 2.25, 0.75), Color = wood, Material = M.WoodPlanks })
+	for _, x in ipairs({ -2.1, 2.1 }) do
+		deco({ Size = Vector3.new(0.35, 1.3, 1.4), CFrame = cf * CFrame.new(x, 0.65, 0), Color = Color3.fromRGB(60, 60, 65), Material = M.Metal })
+	end
+end
+
+-- Pozo de piedra con techito
+local function well(pos)
+	local stone = Color3.fromRGB(150, 145, 140)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		deco({ Size = Vector3.new(1.5, 2.4, 1.2), CFrame = CFrame.new(pos) * CFrame.Angles(0, a, 0) * CFrame.new(0, 1.2, -2.7),
+			Color = stone:Lerp(Color3.new(0, 0, 0), (k % 2) * 0.12), Material = M.Cobblestone })
+	end
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4.8, 4.8), CFrame = CFrame.new(pos + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(40, 120, 190), Material = M.Glass, Transparency = 0.3, CanCollide = false })
+	for _, side in ipairs({ -1, 1 }) do
+		deco({ Size = Vector3.new(0.5, 5.5, 0.5), Position = pos + Vector3.new(side * 2.7, 4.9, 0), Color = Color3.fromRGB(110, 75, 45), Material = M.Wood })
+		wedge({ Size = Vector3.new(7, 1.6, 2.4), Color = Color3.fromRGB(190, 70, 60), Material = M.WoodPlanks,
+			CFrame = CFrame.new(pos + Vector3.new(0, 8.4, side * 1.2)) * CFrame.Angles(0, side == 1 and math.pi or 0, 0) })
+	end
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(5.4, 0.45, 0.45), CFrame = CFrame.new(pos + Vector3.new(0, 6.2, 0)),
+		Color = Color3.fromRGB(110, 75, 45), Material = M.Wood })
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(pos + Vector3.new(0, 4.2, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(120, 85, 55), Material = M.WoodPlanks, CanCollide = false })
+end
+
+-- Puesto de mercado con toldo a rayas y frutas en el mesón
+local function stall(pos, lookAt, awning, theme)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local wood = Color3.fromRGB(140, 95, 60)
+	deco({ Size = Vector3.new(7, 2.6, 2.4), CFrame = cf * CFrame.new(0, 1.3, 0), Color = wood, Material = M.WoodPlanks })
+	for _, x in ipairs({ -3.3, 3.3 }) do
+		deco({ Size = Vector3.new(0.4, 5.6, 0.4), CFrame = cf * CFrame.new(x, 2.8, -1.1), Color = wood, Material = M.Wood })
+		deco({ Size = Vector3.new(0.4, 6.6, 0.4), CFrame = cf * CFrame.new(x, 3.3, 1.6), Color = wood, Material = M.Wood })
+	end
+	for n = 0, 3 do
+		deco({ Size = Vector3.new(1.9, 0.25, 3.6), CFrame = cf * CFrame.new(-2.85 + n * 1.9, 6.1, 0.25) * CFrame.Angles(-0.28, 0, 0),
+			Color = n % 2 == 0 and awning or Color3.fromRGB(250, 245, 235), Material = M.Fabric, CanCollide = false })
+	end
+	local st = FRUIT[theme] or FRUIT.Meadow
+	for n = 0, 8 do
+		local col = st.Fruits[(n % #st.Fruits) + 1]
+		ball((cf * CFrame.new(-2.8 + n * 0.7, 2.95, -0.2 + (n % 2) * 0.5)).Position, 0.75, col, st.Glow and M.Neon or M.SmoothPlastic)
+	end
+end
+
+-- Ruinas antiguas: columnas rotas y una caída
+local function ruins(pos, color, material)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	deco({ Size = Vector3.new(14, 0.8, 10), CFrame = cf * CFrame.new(0, 0.4, 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.15), Material = material })
+	for _, p in ipairs({ { -5.5, -3.5 }, { 5.5, -3.5 }, { -5.5, 3.5 }, { 5.5, 3.5 } }) do
+		local h = rng:NextNumber(3, 10)
+		deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 2, 2), CFrame = cf * CFrame.new(p[1], 0.8 + h / 2, p[2]) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = color, Material = material })
+		deco({ Size = Vector3.new(2.6, 0.6, 2.6), CFrame = cf * CFrame.new(p[1], 0.8 + h + 0.3, p[2]) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0),
+			Color = color, Material = material })
+	end
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(8, 2, 2), CFrame = cf * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0.4, 0),
+		Color = color, Material = material })
+end
+
+-- Pilar de cristal (Cosmos): base de piedra y un anillo flotante
+local function pylon(pos, color)
+	deco({ Size = Vector3.new(4, 1.2, 4), Position = pos + Vector3.new(0, 0.6, 0), Color = Color3.fromRGB(60, 45, 100), Material = M.Slate })
+	local c = deco({ Size = Vector3.new(1.6, 7, 1.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.7, 0)) * CFrame.Angles(0, math.rad(45), 0),
+		Color = color, Material = M.Glass, Transparency = 0.2 })
+	deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4.5, 4.5), CFrame = CFrame.new(pos + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = color, Material = M.Neon, Transparency = 0.6, CanCollide = false, CastShadow = false })
+	make("PointLight", { Color = color, Range = 14, Brightness = 1, Parent = c })
+end
+
+local ambienceCount = { Houses = 0, Bushes = 0, Chests = 0, Lamps = 0, Fruit = 0 }
+
+-- Coloca algo en el suelo si el espacio está libre (devuelve la posición o nil)
+-- force = true: no revisa si está libre (para el jardín pegado a su propia casa)
+local function claim(pos, radius, force)
+	local y = groundAt(pos.X, pos.Z)
+	if not y or (not force and not isFree(pos, radius)) then
+		return nil
+	end
+	local p = Vector3.new(pos.X, y, pos.Z)
+	reserve(p, radius)
+	return p
+end
+
+local function flat(a)
+	return Vector3.new(math.cos(a), 0, math.sin(a))
+end
+
+local STALL_COLORS = { Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 130, 220), Color3.fromRGB(240, 180, 40), Color3.fromRGB(80, 180, 90) }
+
+-- Una casita con su jardín (jardinera al lado y frutal atrás)
+local function homestead(pos, faceTo, st, theme)
+	house(pos, { Style = st, X = faceTo.X, Z = faceTo.Z })
+	ambienceCount.Houses += 1
+	local out = ((pos - faceTo) * Vector3.new(1, 0, 1)).Unit
+	local perp = Vector3.new(-out.Z, 0, out.X)
+	local fb = claim(pos + perp * 11.5 - out * 2, 3.5, true)
+	if fb then
+		flowerBed(fb, faceTo)
+	end
+	local ft = claim(pos + out * 12 - perp * 6, 5, true)
+	if ft then
+		fruitTree(ft, theme)
+		ambienceCount.Fruit += 1
+	end
+	local lp = claim(pos - out * 8 + perp * 7.5, 1.5, true)
+	if lp then
+		lamp(lp, theme)
+		ambienceCount.Lamps += 1
+	end
+end
+
+-- Isla principal: aldea alrededor de la plaza (casas en anillo), farolas en los
+-- caminos, bancas, pozo y puestos de mercado.
+local HOUSE_ANGLES = { 0.38, 1.12, 2.02, 2.72, -0.38, -1.12, -2.02, -2.72 }
+
+local function mainVillage(i, st, theme)
+	local c = zoneCenter(i)
+	local ringR = R * 0.72
+	for _, a in ipairs(HOUSE_ANGLES) do
+		for _, dr in ipairs({ 0, -12, 12 }) do
+			local hp = claim(c + flat(a) * (ringR + dr), 11)
+			if hp then
+				homestead(hp, c, st, theme)
+				break
+			end
+		end
+	end
+	-- farolas a ambos lados de cada camino hacia los puentes
+	for _, a in ipairs(BRIDGE_ANGLES) do
+		local dir = flat(a)
+		local perp = Vector3.new(-dir.Z, 0, dir.X)
+		for _, r in ipairs({ R * 0.3, R * 0.55, R * 0.8 }) do
+			for _, side in ipairs({ -1, 1 }) do
+				local lp = claim(c + dir * r + perp * side * 8.5, 1.5)
+				if lp then
+					lamp(lp, theme)
+					ambienceCount.Lamps += 1
+				end
+			end
+		end
+	end
+	-- bancas alrededor de la plaza
+	for _, a in ipairs({ 0.4, 1.2, 1.95, 2.75, -0.4, -1.2, -1.95, -2.75 }) do
+		local bp = claim(c + flat(a) * 36, 3)
+		if bp then
+			bench(bp, c)
+		end
+	end
+	-- pozo y dos puestos de mercado
+	local wp = claim(c + flat(-1.2) * 52, 5)
+	if wp then
+		well(wp)
+	end
+	for n, a in ipairs({ 1.2, 2.0 }) do
+		local sp = claim(c + flat(a) * 54, 5)
+		if sp then
+			stall(sp, c, STALL_COLORS[(i + n) % #STALL_COLORS + 1], theme)
+		end
+	end
+end
 
 local function ambience(i)
 	local theme = Config.Zones[i].Theme
 	local st = LOOK[theme]
 	local c = zoneCenter(i)
-	-- isla principal: una casita y arbustos para esconderse
-	local p = randomSpot(i, 40, R - 22, 12)
-	if p then
-		house(p, { Style = st, X = c.X, Z = c.Z })
-		ambienceCount.Houses += 1
-	end
-	for _ = 1, 3 do
-		local b = randomSpot(i, 30, R - 12, 7)
+
+	mainVillage(i, st, theme)
+	for _ = 1, 6 do
+		local b = randomSpot(i, 40, R - 14, 7)
 		if b then
 			hideBush(b, st)
 			ambienceCount.Bushes += 1
+		end
+	end
+	-- frutales, arbustos de bayas y hongos repartidos por la isla
+	for _ = 1, 8 do
+		local p = randomSpot(i, 45, R - 10, 6)
+		if p then
+			fruitTree(p, theme)
+			ambienceCount.Fruit += 1
+		end
+	end
+	for _ = 1, 10 do
+		local p = randomSpot(i, 30, R - 6, 3)
+		if p then
+			berryBush(p, theme)
+		end
+	end
+	for _ = 1, 8 do
+		local p = randomSpot(i, 30, R - 6, 3)
+		if p then
+			mushroom(p, theme)
+		end
+	end
+	-- ruinas antiguas (desierto, volcán y cosmos) y pilares de cristal (cosmos)
+	if theme == "Desert" then
+		local p = randomSpot(i, 60, R - 25, 12)
+		if p then ruins(p, Color3.fromRGB(220, 180, 120), M.Sandstone) end
+	elseif theme == "Volcano" then
+		local p = randomSpot(i, 60, R - 25, 12)
+		if p then ruins(p, Color3.fromRGB(70, 60, 60), M.Basalt) end
+	elseif theme == "Cosmos" then
+		local p = randomSpot(i, 60, R - 25, 12)
+		if p then ruins(p, Color3.fromRGB(110, 90, 170), M.Slate) end
+		for _ = 1, 6 do
+			local q = randomSpot(i, 40, R - 10, 4)
+			if q then pylon(q, ({ Color3.fromRGB(180, 90, 255), Color3.fromRGB(90, 200, 255) })[rng:NextInteger(1, 2)]) end
 		end
 	end
 
@@ -546,65 +868,117 @@ local function ambience(i)
 			local center = shape.Pos
 			local gy = groundAt(center.X, center.Z) or 0
 			local ground = Vector3.new(center.X, gy, center.Z)
-			local fromMain = (c - center) * Vector3.new(1, 0, 1)
+			local fromMain = ((c - center) * Vector3.new(1, 0, 1)).Unit
+			local entry = math.atan2(fromMain.Z, fromMain.X) -- por aquí llega el puente
+			local function spot(r, a, radius)
+				return claim(center + flat(entry + a) * r, radius)
+			end
 			if islet.Role == "Village" then
-				-- aldea: 2 casitas mirando a la plaza, farolitos y arbustos
-				reserve(ground, 9)
-				for _, side in ipairs({ -1, 1 }) do
-					local perp = Vector3.new(-fromMain.Unit.Z, 0, fromMain.Unit.X)
-					local hp = ground + perp * side * 15 - fromMain.Unit * 6
-					local hy = groundAt(hp.X, hp.Z)
-					if hy then
-						reserve(hp, 10)
-						house(Vector3.new(hp.X, hy, hp.Z), { Style = st, X = center.X, Z = center.Z })
-						ambienceCount.Houses += 1
+				-- aldea: pozo al centro, 5 casitas en anillo, farolas y mercado
+				reserve(ground, 7)
+				well(ground)
+				for _, a in ipairs({ 0.95, 1.95, math.pi, -1.95, -0.95 }) do
+					local hp = spot(shape.R * 0.58, a, 11)
+					if hp then
+						homestead(hp, center, st, theme)
 					end
 				end
-				local perp2 = Vector3.new(-fromMain.Unit.Z, 0, fromMain.Unit.X)
-				lamp(ground + fromMain.Unit * 10 + perp2 * 8)
-				lamp(ground + fromMain.Unit * 10 - perp2 * 8)
-				for _ = 1, 2 do
-					local b = spotAt(center, 18, shape.R - 8, 7)
+				for k = 0, 5 do
+					local lp = spot(14, k / 6 * math.pi * 2 + 0.5, 1.5)
+					if lp then
+						lamp(lp, theme)
+						ambienceCount.Lamps += 1
+					end
+				end
+				local sp = spot(22, 0.45, 5)
+				if sp then
+					stall(sp, center, STALL_COLORS[i % #STALL_COLORS + 1], theme)
+				end
+				for _ = 1, 3 do
+					local b = spotAt(center, 20, shape.R - 8, 7)
 					if b then
 						hideBush(b, st)
 						ambienceCount.Bushes += 1
 					end
 				end
-				for _ = 1, 4 do
-					local t = spotAt(center, 20, shape.R - 5, 5)
+				for _ = 1, 5 do
+					local t = spotAt(center, 24, shape.R - 5, 5)
 					if t then
-						themePlant(theme, t)
+						if rng:NextNumber() < 0.6 then
+							fruitTree(t, theme)
+							ambienceCount.Fruit += 1
+						else
+							themePlant(theme, t)
+						end
 					end
 				end
 			elseif islet.Role == "Secret" then
 				-- gruta secreta: la entrada mira al mar (hay que rodearla)
-				local gp = ground - fromMain.Unit * 12
+				local gp = ground - fromMain * 16
 				local gy2 = groundAt(gp.X, gp.Z)
 				if gy2 then
 					gp = Vector3.new(gp.X, gy2, gp.Z)
 					reserve(gp, 12)
-					secretGrotto(i, gp, gp - fromMain.Unit * 10)
+					secretGrotto(i, gp, gp - fromMain * 10)
 					ambienceCount.Chests += 1
 				end
-				for _ = 1, 5 do
+				local rp = spot(shape.R * 0.45, 1.3, 9)
+				if rp then
+					ruins(rp, Color3.fromRGB(160, 155, 145), M.Cobblestone)
+				end
+				for _ = 1, 6 do
 					local t = spotAt(center, 10, shape.R - 5, 5)
 					if t then
 						themePlant(theme, t)
 					end
 				end
-				local b = spotAt(center, 10, shape.R - 8, 7)
-				if b then
-					hideBush(b, st)
-					ambienceCount.Bushes += 1
+				for _ = 1, 6 do
+					local t = spotAt(center, 8, shape.R - 5, 2.5)
+					if t then
+						mushroom(t, theme)
+					end
+				end
+				for _ = 1, 2 do
+					local b = spotAt(center, 10, shape.R - 8, 7)
+					if b then
+						hideBush(b, st)
+						ambienceCount.Bushes += 1
+					end
+				end
+				for k = -1, 1, 2 do
+					local lp = spot(shape.R * 0.55, k * 0.6, 1.5)
+					if lp then
+						lamp(lp, theme)
+						ambienceCount.Lamps += 1
+					end
 				end
 			elseif islet.Role == "Gateway" then
 				reserve(ground, 6)
 				lighthouse(ground + Vector3.new(0, 0, 10), Config.Zones[i].Color)
 				local nextZone = Config.Zones[i + 1]
-				local sign = block({ Size = Vector3.one, Position = ground + Vector3.new(0, 30, 10), Transparency = 1,
+				local sign = block({ Size = Vector3.one, Position = ground + Vector3.new(0, 32, 10), Transparency = 1,
 					CanCollide = false, CanQuery = false, CanTouch = false, Parent = Map })
 				billboard(sign, nextZone and ("➡️ " .. nextZone.Name) or "🌌 Fin del mapa… por ahora",
-					nextZone and nextZone.Color or Color3.new(1, 1, 1), Vector2.new(320, 70))
+					nextZone and nextZone.Color or Color3.new(1, 1, 1), Vector2.new(360, 80), nil, 220)
+				for _, a in ipairs({ 0.5, -0.5, math.pi - 0.5, math.pi + 0.5 }) do
+					local lp = spot(18, a, 1.5)
+					if lp then
+						lamp(lp, theme)
+						ambienceCount.Lamps += 1
+					end
+				end
+				for _, a in ipairs({ 1.4, -1.4 }) do
+					local bp = spot(16, a, 3)
+					if bp then
+						bench(bp, center)
+					end
+				end
+				for _ = 1, 3 do
+					local t = spotAt(center, 20, shape.R - 5, 5)
+					if t then
+						themePlant(theme, t)
+					end
+				end
 			end
 		end
 	end
@@ -622,11 +996,11 @@ local function decorate(i)
 	end
 	if theme == "Meadow" then
 		for _ = 1, math.floor(16 * D) do local p = randomSpot(i, 32, R - 6, 6) if p then tree(p) end end
-		for _ = 1, 10 do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
+		for _ = 1, 22 do local p = randomSpot(i, 30, R - 4, 3) if p then flowers(p) end end
 		for _ = 1, math.floor(6 * D) do local p = randomSpot(i, 30, R - 4, 4) if p then rock(p, Color3.fromRGB(130, 130, 125)) end end
 		-- palmeras en la playa
-		for k = 1, 16 do
-			local a = k / 16 * math.pi * 2 + 0.3
+		for k = 1, 26 do
+			local a = k / 26 * math.pi * 2 + 0.3
 			if not nearBridge(a, 0.35) then
 				local x, z = c.X + math.cos(a) * (R + 6), c.Z + math.sin(a) * (R + 6)
 				local y = groundAt(x, z)
@@ -653,10 +1027,10 @@ local function decorate(i)
 			rock(pos, Color3.fromRGB(60, 45, 100), M.Slate, rng:NextNumber(4, 10))
 		end
 		-- planeta gigante en el cielo
-		local planet = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 160, Color = Color3.fromRGB(150, 90, 255), Material = M.Neon,
-			Transparency = 0.1, Position = c + Vector3.new(250, 220, -520), CanCollide = false, CastShadow = false })
-		deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 300, 300), Color = Color3.fromRGB(255, 200, 255), Material = M.Neon,
-			Transparency = 0.5, CFrame = planet.CFrame * CFrame.Angles(0.4, 0, math.pi / 2 + 0.3), CanCollide = false, CastShadow = false })
+		local planet = deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 160, Color = Color3.fromRGB(120, 80, 200), Material = M.SmoothPlastic,
+			Transparency = 0.15, Position = c + Vector3.new(250, 220, -520), CanCollide = false, CastShadow = false })
+		deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 300, 300), Color = Color3.fromRGB(230, 190, 255), Material = M.Glass,
+			Transparency = 0.6, CFrame = planet.CFrame * CFrame.Angles(0.4, 0, math.pi / 2 + 0.3), CanCollide = false, CastShadow = false })
 	end
 end
 
@@ -716,7 +1090,7 @@ buildEgg = function(egg, pos, parent)
 	noShadow({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 11.8, 11.8), CFrame = CFrame.new(base + Vector3.new(0, 1.9, 0)) * rotZ,
 		Color = Color3.fromRGB(235, 190, 70), Material = M.Metal })
 	noShadow({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.5, 8.5), CFrame = CFrame.new(base + Vector3.new(0, 2.15, 0)) * rotZ,
-		Color = egg.Color, Material = M.Neon, Transparency = 0.25, CanCollide = false })
+		Color = egg.Color, Material = M.Neon, Transparency = 0.55, CanCollide = false })
 
 	local center = base + Vector3.new(0, 6.4, 0)
 	local shell = noShadow({ Name = egg.Id, Size = Vector3.new(5, 7, 5), Position = center, Color = egg.Color,
@@ -762,7 +1136,7 @@ buildEgg = function(egg, pos, parent)
 		CFrame = CFrame.new(center + Vector3.new(0, 3.6, 0)) })
 	make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = shell })
 	make("Sparkles", { SparkleColor = egg.Color, Parent = top })
-	billboard(shell, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(260, 90), Vector3.new(0, 6, 0))
+	billboard(shell, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(220, 76), Vector3.new(0, 6, 0), 90)
 	local prompt = make("ProximityPrompt", {
 		ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
 		MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = shell,
@@ -801,7 +1175,7 @@ function World.Build()
 	OrbFolder = make("Folder", { Name = "Orbs", Parent = workspace })
 
 	buildSea()
-	reserve(zoneCenter(1) + Vector3.new(-38, 0, -42), 14) -- tablero
+	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
 		buildIsland(i)
 	end
@@ -815,7 +1189,7 @@ function World.Build()
 		-- cartel de zona
 		local sign = block({ Size = Vector3.one, Position = c + Vector3.new(0, 32, -R + 20),
 			Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = Map })
-		billboard(sign, zone.Name .. "\n✨ Orbes x" .. Util.Format(zone.Mult), zone.Color, Vector2.new(440, 150))
+		billboard(sign, zone.Name .. "\n✨ Orbes x" .. Util.Format(zone.Mult), zone.Color, Vector2.new(520, 170), nil, 260)
 
 		-- punto de venta (zona segura)
 		local padPos = Config.SellPadPos(i)
@@ -823,11 +1197,11 @@ function World.Build()
 		padPos += Vector3.new(0, padY[i], 0)
 		local pad = block({ Name = "SellPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14),
 			CFrame = CFrame.new(padPos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			Color = Color3.fromRGB(60, 230, 100), Material = M.Neon, Parent = Map })
+			Color = Color3.fromRGB(70, 190, 100), Material = M.SmoothPlastic, Parent = Map })
 		local coin = block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5, 5), CFrame = CFrame.new(padPos + Vector3.new(0, 7, 0)),
-			Color = Color3.fromRGB(255, 210, 50), Material = M.Neon, CanCollide = false, CanQuery = false, Parent = Map })
-		make("PointLight", { Color = Color3.fromRGB(255, 220, 80), Range = 14, Brightness = 2, Parent = coin })
-		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(220, 70), Vector3.new(0, 10, 0))
+			Color = Color3.fromRGB(240, 190, 50), Material = M.Metal, Reflectance = 0.15, CanCollide = false, CanQuery = false, Parent = Map })
+		make("PointLight", { Color = Color3.fromRGB(255, 220, 80), Range = 12, Brightness = 1, Parent = coin })
+		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(200, 60), Vector3.new(0, 9, 0), 110)
 		safeZoneMarker(padPos, Config.PvP.SellSafeRadius)
 		-- (la venta se revisa por distancia en el servidor: ver checkSellPads)
 		task.spawn(function() -- moneda girando
@@ -895,10 +1269,10 @@ function World.Build()
 			for _, side in ipairs({ -1, 1 }) do
 				local pillarPos = gatePos + Vector3.new(-dir.Z, 0, dir.X) * side * 8.5
 				deco({ Size = Vector3.new(2.5, 22, 2.5), Position = pillarPos + Vector3.new(0, 10.5, 0), Color = Color3.fromRGB(150, 145, 140), Material = M.Cobblestone })
-				deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Position = pillarPos + Vector3.new(0, 22.5, 0), Color = zone.Color, Material = M.Neon, CastShadow = false })
+				deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Position = pillarPos + Vector3.new(0, 22.5, 0), Color = zone.Color, Material = M.SmoothPlastic, CastShadow = false })
 			end
 			deco({ Size = Vector3.new(2.5, 2.5, 19.5), CFrame = gate.CFrame * CFrame.new(0, 10.5, 0), Color = Color3.fromRGB(150, 145, 140), Material = M.Cobblestone })
-			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(320, 110), Vector3.new(0, 15, 0))
+			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(300, 100), Vector3.new(0, 15, 0), 160)
 			local at = make("Attachment", { Parent = gate })
 			at.WorldPosition = gatePos - dir * 3 + Vector3.new(0, 2.5, 0)
 			local prompt = make("ProximityPrompt", {
@@ -918,30 +1292,31 @@ function World.Build()
 	World.Spawn = make("SpawnLocation", {
 		Anchored = true, Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14),
 		CFrame = CFrame.new(Config.SpawnPos() + Vector3.new(0, spawnY + 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-		Neutral = true, Duration = 0, Color = Color3.fromRGB(255, 255, 255), Material = M.Neon, Transparency = 0.2, Parent = Map,
+		Neutral = true, Duration = 0, Color = Color3.fromRGB(215, 225, 235), Material = M.SmoothPlastic, Transparency = 0, Parent = Map,
 	})
 	local safe = safeZoneMarker(Config.SpawnPos() + Vector3.new(0, spawnY, 0), Config.PvP.SpawnSafeRadius)
-	billboard(safe, "🛡️ ZONA SEGURA", Color3.fromRGB(120, 255, 160), Vector2.new(260, 60), Vector3.new(0, 12, 0))
+	billboard(safe, "🛡️ ZONA SEGURA", Color3.fromRGB(120, 255, 160), Vector2.new(200, 46), Vector3.new(0, 9, 0), 80)
 
 	-- tablero global (lo rellena LeaderboardService)
 	World.Board = block({ Name = "Leaderboard", Size = Vector3.new(22, 26, 1),
-		Position = zoneCenter(1) + Vector3.new(-38, 13, -42), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
+		Position = zoneCenter(1) + Vector3.new(-55, 13, -55), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
 	World.Board.CFrame = CFrame.lookAt(World.Board.Position, zoneCenter(1) + Vector3.new(0, 13, 0)) * CFrame.Angles(0, math.pi, 0)
 
-	print(string.format("[World] Mapa listo: %d casas, %d arbustos para esconderse, %d cofres secretos",
-		ambienceCount.Houses, ambienceCount.Bushes, ambienceCount.Chests))
+	print(string.format("[World] Mapa listo: %d casas, %d farolas, %d frutales, %d arbustos para esconderse, %d cofres secretos",
+		ambienceCount.Houses, ambienceCount.Lamps, ambienceCount.Fruit, ambienceCount.Bushes, ambienceCount.Chests))
 
 	-- ambiente: día soleado tropical
 	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.4
+	Lighting.Brightness = 2
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
 	make("Atmosphere", { Density = 0.33, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
-		Glare = 0.4, Haze = 1.6, Parent = Lighting })
-	make("BloomEffect", { Intensity = 0.7, Size = 28, Threshold = 1.5, Parent = Lighting })
-	make("SunRaysEffect", { Intensity = 0.06, Spread = 0.8, Parent = Lighting })
-	make("ColorCorrectionEffect", { Saturation = 0.22, Contrast = 0.08, Brightness = 0.02, Parent = Lighting })
+		Glare = 0.1, Haze = 1.2, Parent = Lighting })
+	-- brillo moderado: antes el "bloom" hacía que lo neón encandilara
+	make("BloomEffect", { Intensity = 0.3, Size = 18, Threshold = 2.2, Parent = Lighting })
+	make("SunRaysEffect", { Intensity = 0.03, Spread = 0.6, Parent = Lighting })
+	make("ColorCorrectionEffect", { Saturation = 0.12, Contrast = 0.05, Brightness = -0.02, Parent = Lighting })
 end
 
 ---------------------------------------------------------------------------
@@ -976,7 +1351,7 @@ local function createOrb(pos, def, info)
 	orb.CastShadow = false
 	orb.Position = pos
 	if (def.Value or 0) >= 25 or info.Golden or info.Fixed then
-		make("PointLight", { Color = def.Color, Range = 10, Brightness = 2, Parent = orb })
+		make("PointLight", { Color = def.Color, Range = 10, Brightness = 1.2, Parent = orb })
 	end
 	if info.Golden or info.Fixed then
 		make("Sparkles", { SparkleColor = def.Color, Parent = orb })

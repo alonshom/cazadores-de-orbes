@@ -68,7 +68,8 @@ end
 
 -- Construye el modelo. Todas las piezas van soldadas a "root" (anclado):
 -- mover root mueve toda la mascota. Las alas usan Weld para poder aletear.
-local function makePet(petId, golden)
+-- preview = true: versión para íconos (ViewportFrame), sin luces, partículas ni rastro
+local function makePet(petId, golden, parent, preview)
 	local def = Config.Pets[petId]
 	if not def then
 		return nil
@@ -136,7 +137,9 @@ local function makePet(petId, golden)
 	end
 
 	-- aura suave alrededor (espíritu)
-	ball(2.0 * s, CFrame.new(), lighten(color, 0.4), M.ForceField, 0.45)
+	if not preview then
+		ball(2.0 * s, CFrame.new(), lighten(color, 0.4), M.ForceField, 0.45)
+	end
 
 	-- pancita más clara
 	piece({ Size = Vector3.new(1.1, 1.0, 0.5) * s, Ellipsoid = true, Color = lighten(color, 0.45),
@@ -238,7 +241,7 @@ local function makePet(petId, golden)
 		elseif feature == "Ring" then
 			piece({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, 3 * s, 3 * s), Color = accent, Material = M.Neon,
 				Transparency = 0.45, Offset = CFrame.Angles(0.35, 0, math.rad(90)) })
-		elseif feature == "Flame" then
+		elseif feature == "Flame" and not preview then
 			local att = Instance.new("Attachment")
 			att.Position = Vector3.new(0, 0.8 * s, 0)
 			att.Parent = root
@@ -279,6 +282,11 @@ local function makePet(petId, golden)
 				table.insert(wings, { weld = weld, base = offset, side = side })
 			end
 		end
+	end
+
+	if preview then
+		model.Parent = parent
+		return { model = model, root = root, wings = wings, s = s }
 	end
 
 	-- brillo y rastro mágico (más intenso cuanto más rara)
@@ -326,8 +334,8 @@ local function makePet(petId, golden)
 		sparkle.Parent = root
 	end
 
-	model.Parent = folder
-	return { model = model, root = root, wings = wings, phase = math.random() * 10 }
+	model.Parent = parent or folder
+	return { model = model, root = root, wings = wings, phase = math.random() * 10, s = s }
 end
 
 local function rebuild(player)
@@ -350,6 +358,34 @@ local function track(player)
 	player:GetAttributeChangedSignal("Pets"):Connect(function()
 		rebuild(player)
 	end)
+end
+
+-- Ícono 3D de una mascota: un ViewportFrame que llena "parent".
+-- Se usa en las tarjetas de Mascotas, el Índice y al abrir huevos.
+function PetVisuals.Preview(parent, petId, golden, props)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "PetPreview"
+	vp.BackgroundTransparency = 1
+	vp.Size = UDim2.fromScale(1, 1)
+	vp.Ambient = Color3.fromRGB(175, 175, 185)
+	vp.LightColor = Color3.new(1, 1, 1)
+	vp.LightDirection = Vector3.new(-0.5, -1, 0.7)
+	for k, v in pairs(props or {}) do
+		vp[k] = v
+	end
+	local pet = makePet(petId, golden, vp, true)
+	if not pet then
+		vp:Destroy()
+		return nil
+	end
+	local d = 4.4 * pet.s
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	cam.CFrame = CFrame.lookAt(Vector3.new(-math.sin(0.5) * d, 0.3 * d, -math.cos(0.5) * d), Vector3.new(0, 0.1 * pet.s, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	vp.Parent = parent
+	return vp
 end
 
 function PetVisuals.Init()
