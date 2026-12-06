@@ -26,7 +26,7 @@ src/client/init.client.lua   ← cliente: estado, puertas, chat VIP
 src/client/UI.lua            ← HUD y paneles (Tienda, Mascotas, Huevo, Renacer, Regalos, Pases)
 src/client/Effects.lua       ← "jugo": combos, monedas volando, confeti y animación de huevo
 src/client/PetVisuals.lua    ← mascotas que siguen a cada jugador
-docs/DISEÑO_Y_NEGOCIO.md     ← investigación, diseño, monetización y plan de lanzamiento
+docs/DISENO_Y_NEGOCIO.md     ← investigación, diseño, monetización y plan de lanzamiento
 ```
 
 ## 🚀 Cómo ponerlo en marcha
