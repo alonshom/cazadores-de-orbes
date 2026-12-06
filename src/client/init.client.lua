@@ -14,6 +14,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Effects = require(script.Effects)
 local PetVisuals = require(script.PetVisuals)
 local UI = require(script.UI)
+local Ambience = require(script.Ambience)
 
 local Client = { State = nil, StateTime = os.clock() }
 
@@ -58,6 +59,7 @@ function Client.SetState(state)
 end
 
 Effects.Init()
+Ambience.Init() -- partículas y tinte según la isla
 UI.Init(Client, Effects)
 PetVisuals.Init()
 
