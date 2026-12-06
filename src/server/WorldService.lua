@@ -1309,6 +1309,7 @@ local function ambience(i)
 				end
 			elseif islet.Role == "Gateway" then
 				reserve(ground, 6)
+				reserve(ground + Vector3.new(0, 0, 10), 6) -- base del faro: sin orbes adentro
 				lighthouse(ground + Vector3.new(0, 0, 10), Config.Zones[i].Color)
 				local nextZone = Config.Zones[i + 1]
 				local sign = block({ Size = Vector3.one, Position = ground + Vector3.new(0, 32, 10), Transparency = 1,
