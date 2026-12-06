@@ -333,8 +333,24 @@ local ASSET_SIZE = {
 }
 local FIXED_SIZE = { Casas = true, Farolas = true, Bancas = true, Puestos = true, Pozos = true } -- sin variación de tamaño
 local currentTheme = "Meadow"
+-- Qué categorías de la carpeta "Todos" puede usar cada isla. Así no salen
+-- árboles verdes en la nieve, la lava o el espacio: esas islas usan su propia
+-- carpeta o, si está vacía, la decoración por código con sus colores.
+local COMMON = { Rocas = true, Casas = true, Farolas = true, Bancas = true, Puestos = true, Pozos = true, Ruinas = true }
+local TODOS_OK = {
+	Meadow = "*",
+	Desert = { Palmeras = true, Cactus = true },
+	Ice = { Pinos = true, Cristales = true },
+	Volcano = { Cristales = true },
+	Cosmos = { Cristales = true },
+}
+local function todosAllowed(category)
+	local ok = TODOS_OK[currentTheme]
+	return ok == "*" or COMMON[category] or (ok and ok[category]) or false
+end
 local assetCache = {}
 local assetsUsed = 0
+local placedAssets = {} -- { model, sink } para reajustar al suelo cuando el terreno ya existe
 
 local function assetList(category)
 	local key = currentTheme .. "/" .. category
@@ -353,7 +369,7 @@ local function assetList(category)
 		if root then
 			local themeFolder = root:FindFirstChild(THEME_FOLDER[currentTheme] or "")
 			collect(themeFolder and themeFolder:FindFirstChild(category))
-			if #list == 0 then
+			if #list == 0 and todosAllowed(category) then
 				local all = root:FindFirstChild("Todos")
 				collect(all and all:FindFirstChild(category))
 			end
@@ -449,11 +465,38 @@ local function useAsset(category, pos, opts)
 		m:ScaleTo(m:GetScale() * k)
 	end)
 	-- apoyarlo en el suelo (un poquito enterrado para que no flote)
-	minY = worldBounds(m)
+	local _, _, finalWidth
+	minY, _, finalWidth = worldBounds(m)
 	m:PivotTo(m:GetPivot() + Vector3.new(0, pos.Y - minY - (opts.Sink or 0.15), 0))
 	m.Parent = Decor
 	assetsUsed += 1
+	table.insert(placedAssets, { m, opts.Sink or 0.15 })
+	-- que no aparezcan orbes dentro del modelo
+	reserve(pos, math.clamp(finalWidth * 0.35, 1, 7))
 	return m
+end
+
+-- Cuando el terreno ya está listo, apoya cada modelo exactamente en el suelo
+-- real (al crearlos, el rayo aún no veía el terreno y quedaban ~2 studs hundidos).
+local function regroundAssets()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local fixed = 0
+	for _, entry in ipairs(placedAssets) do
+		local m, sink = entry[1], entry[2]
+		if m.Parent then
+			local minY = worldBounds(m)
+			local p = m:GetPivot().Position
+			local hit = minY and workspace:Raycast(Vector3.new(p.X, minY + 30, p.Z), Vector3.new(0, -60, 0), params)
+			-- solo los que están en el suelo (las rocas flotantes del Cosmos se quedan arriba)
+			if hit and hit.Material ~= M.Water and math.abs(hit.Position.Y - (minY + sink)) < 5 then
+				m:PivotTo(m:GetPivot() + Vector3.new(0, hit.Position.Y - sink - minY, 0))
+				fixed += 1
+			end
+		end
+	end
+	print("[World] Modelos reajustados al suelo: " .. fixed)
 end
 
 -- Cilindro de "a" a "b" (tronco, rama)
@@ -1287,6 +1330,9 @@ local function ambience(i)
 				end
 				for _ = 1, 2 do
 					local t = spotAt(center, 20, shape.R - 6, 8)
+					if t and math.abs(t.Z - center.Z) < 16 then
+						t = nil -- no poner nada encima del camino de los puentes
+					end
 					if t then
 						themePlant(theme, t)
 					end
@@ -1623,6 +1669,9 @@ function World.Build()
 	end
 	print(string.format("[World] Mapa listo: %d casas, %d farolas, %d frutales, %d arbustos para esconderse, %d cofres secretos",
 		ambienceCount.Houses, ambienceCount.Lamps, ambienceCount.Fruit, ambienceCount.Bushes, ambienceCount.Chests))
+	if #placedAssets > 0 then
+		task.delay(1.5, regroundAssets) -- esperar a que el terreno sea detectable
+	end
 
 	-- ambiente: día soleado tropical
 	-- tarde soleada: el sol algo más bajo da sombras más largas y con más volumen
