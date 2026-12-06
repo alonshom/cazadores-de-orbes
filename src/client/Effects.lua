@@ -235,7 +235,12 @@ function Effects.Hatch(results, egg, onDone)
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
 		ZIndex = 50, Parent = gui,
 	})
-	tween(overlay, 0.25, { BackgroundTransparency = 0.35 })
+	tween(overlay, 0.25, { BackgroundTransparency = 0.45 })
+	-- el mundo se ve borroso detrás de la revelación
+	local blur = Instance.new("BlurEffect")
+	blur.Size = 0
+	blur.Parent = workspace.CurrentCamera
+	tween(blur, 0.3, { Size = 14 })
 
 	local n = #results
 	local cards = {}
@@ -255,21 +260,54 @@ function Effects.Hatch(results, egg, onDone)
 				NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.7), NumberSequenceKeypoint.new(1, 1),
 			}) }),
 		})
+		-- rayos de sol que giran detrás de la mascota
+		local burst = new("Frame", {
+			Size = UDim2.fromOffset(420, 420), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
+			BackgroundTransparency = 1, ZIndex = 51, Visible = false, Parent = holder,
+		})
+		for k = 0, 11 do
+			new("Frame", {
+				Size = UDim2.new(0, 34, 0.5, 0), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5),
+				Rotation = k * 30, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 51, Parent = burst,
+			}, { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 0.85),
+			}) }) })
+		end
+		local function bold(props, th)
+			props.BackgroundTransparency = 1
+			props.TextScaled = true
+			props.Font = Enum.Font.FredokaOne
+			props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+			props.ZIndex = props.ZIndex or 53
+			props.Parent = holder
+			return new("TextLabel", props, { new("UIStroke", { Thickness = th or 3, Color = Color3.fromRGB(22, 22, 32), LineJoinMode = Enum.LineJoinMode.Round }) })
+		end
 		local icon = new("TextLabel", {
 			Size = UDim2.fromOffset(170, 170), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
 			BackgroundTransparency = 1, Text = "🥚", TextScaled = true, ZIndex = 53, Parent = holder,
 		})
-		local title = new("TextLabel", {
-			Size = UDim2.new(1.2, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.78),
-			BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
-			TextColor3 = Color3.new(1, 1, 1), ZIndex = 53, Parent = holder,
-		}, { new("UIStroke", { Thickness = 3 }) })
-		local sub = new("TextLabel", {
-			Size = UDim2.new(1.2, 0, 0, 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.93),
-			BackgroundTransparency = 1, Text = "", TextScaled = true, Font = Enum.Font.FredokaOne,
-			TextColor3 = Color3.new(1, 1, 1), ZIndex = 53, Parent = holder,
-		}, { new("UIStroke", { Thickness = 2 }) })
-		cards[i] = { holder = holder, rays = rays, icon = icon, title = title, sub = sub }
+		-- "1 en 250" arriba, y "¡SÚPER AFORTUNADO!" si es muy rara
+		local odds = bold({ Size = UDim2.new(1.4, 0, 0, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.06), Text = "" }, 4)
+		local lucky = bold({ Size = UDim2.new(1.6, 0, 0, 32), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.06, -54), Text = "",
+			Rotation = -3, TextColor3 = Color3.fromRGB(255, 90, 160) }, 3)
+		local rarityLabel = bold({ Size = UDim2.new(1.2, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.74), Text = "" }, 2.5)
+		local title = bold({ Size = UDim2.new(1.4, 0, 0, 48), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.83), Text = "" }, 4)
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)), Parent = title })
+		local sub = bold({ Size = UDim2.new(1.2, 0, 0, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.02), Text = "",
+			TextColor3 = Color3.fromRGB(120, 255, 120) }, 3)
+		local newBadge = new("Frame", {
+			Size = UDim2.fromOffset(118, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1.02, 0.86), Rotation = -12,
+			BackgroundColor3 = Color3.fromRGB(255, 160, 30), Visible = false, ZIndex = 55, Parent = holder,
+		}, {
+			new("UICorner", { CornerRadius = UDim.new(0, 10) }),
+			new("UIStroke", { Thickness = 3, Color = Color3.fromRGB(22, 22, 32) }),
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)) }),
+		})
+		new("TextLabel", { Size = UDim2.new(1, -10, 0.8, 0), Position = UDim2.new(0, 5, 0.1, 0), BackgroundTransparency = 1, Text = "¡NUEVO!",
+			TextScaled = true, Font = Enum.Font.FredokaOne, TextColor3 = Color3.new(1, 1, 1), ZIndex = 56, Parent = newBadge },
+			{ new("UIStroke", { Thickness = 2.5, Color = Color3.fromRGB(22, 22, 32) }) })
+		cards[i] = { holder = holder, rays = rays, burst = burst, icon = icon, title = title, sub = sub, odds = odds, lucky = lucky,
+			rarityLabel = rarityLabel, newBadge = newBadge }
 	end
 
 	-- 1) suspenso: el huevo tiembla cada vez más
@@ -303,13 +341,30 @@ function Effects.Hatch(results, egg, onDone)
 			c.icon.Text = ""
 			c.vp = vp
 		end
-		c.title.Text = pet.Name
-		c.title.TextColor3 = rarity.Color
-		c.sub.Text = rarity.Name .. "  •  +" .. Util.Format(pet.Boost * 100) .. "% orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
-		if result.New then
-			c.title.Text = "✨ ¡NUEVA! " .. pet.Name
+		c.title.Text = string.upper(pet.Name)
+		c.title.TextColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.15)
+		c.rarityLabel.Text = string.upper(rarity.Name)
+		c.rarityLabel.TextColor3 = rarity.Color
+		c.sub.Text = "+" .. Util.Format(pet.Boost * 100) .. "% orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
+		c.newBadge.Visible = result.New == true
+		-- probabilidad "1 en N" (la del huevo, sin contar pases de suerte)
+		local chance
+		for _, entry in ipairs(egg and egg.Pets or {}) do
+			if entry.Pet == result.Id then
+				chance = entry.Chance
+			end
 		end
-		c.sub.TextColor3 = rarity.Color
+		if chance and chance > 0 then
+			local oneIn = math.max(1, math.floor(100 / chance + 0.5))
+			c.odds.Text = "1 en " .. Util.Format(oneIn)
+			if oneIn >= 50 then
+				c.lucky.Text = oneIn >= 1000 and "¡¡SUERTE LEGENDARIA!!" or "¡SÚPER AFORTUNADO!"
+			end
+		end
+		c.burst.Visible = rarity.Order >= 2
+		for _, ray in ipairs(c.burst:GetChildren()) do
+			ray.BackgroundColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.35)
+		end
 		c.rays.BackgroundColor3 = rarity.Color
 		c.rays.BackgroundTransparency = rarity.Order >= 3 and 0 or 0.5
 		local scale = c.holder:FindFirstChildOfClass("UIScale")
@@ -320,6 +375,7 @@ function Effects.Hatch(results, egg, onDone)
 		while spinning do
 			for _, c in ipairs(cards) do
 				c.rays.Rotation += 2
+				c.burst.Rotation += 0.6
 				if c.vp and c.vp.CurrentCamera then
 					c.vp.CurrentCamera.CFrame = CFrame.Angles(0, 0.025, 0) * c.vp.CurrentCamera.CFrame
 				end
@@ -353,8 +409,10 @@ function Effects.Hatch(results, egg, onDone)
 		for _, c in ipairs(cards) do
 			tween(c.holder:FindFirstChildOfClass("UIScale"), 0.2, { Scale = 0 })
 		end
+		tween(blur, 0.25, { Size = 0 })
 		task.wait(0.25)
 		overlay:Destroy()
+		blur:Destroy()
 		Effects.Hatching = false
 		if onDone then
 			onDone()

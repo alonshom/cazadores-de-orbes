@@ -16,6 +16,7 @@ local Util = require(ReplicatedStorage.Shared.Util)
 local World = {}
 local Deps
 local Map, Decor, OrbFolder
+local Ground -- suelo de bloques con studs (se puede detectar con rayos al instante)
 local orbs = {} -- [part] = { Zone, Value, Color, Golden, Fixed }
 local zoneCount = {}
 local lastFullWarn = {}
@@ -100,7 +101,7 @@ local ponds = {} -- { pos, radius }
 -- en el mismo instante. Por eso, si el rayo no encuentra nada, se calcula con la
 -- forma conocida de las islas (planas a la altura 0) + las colinas.
 local function groundAt(x, z)
-	raycastParams.FilterDescendantsInstances = { workspace.Terrain }
+	raycastParams.FilterDescendantsInstances = { workspace.Terrain, Ground }
 	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), raycastParams)
 	if hit then
 		if hit.Material == M.Water then
@@ -204,15 +205,116 @@ local function nearBridge(a, tolerance)
 end
 
 -- Un trozo de tierra redondo: playa suave + meseta plana a la altura 0
+-- (el terreno queda escondido BAJO el suelo de bloques; solo da forma a la orilla)
 local function landmass(center, radius, theme)
 	local T = workspace.Terrain
-	T:FillCylinder(CFrame.new(center + Vector3.new(0, -16.5, 0)), 27, radius + 12, theme.Shore)
-	local bumps = math.max(5, math.floor(radius / 10))
-	for k = 1, bumps do
-		local a = k / bumps * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
-		T:FillBall(center + Vector3.new(math.cos(a) * (radius + 6), -12, math.sin(a) * (radius + 6)), rng:NextNumber(9, 12), theme.Shore)
+	T:FillCylinder(CFrame.new(center + Vector3.new(0, -20.5, 0)), 27, radius + 12, theme.Shore)
+	T:FillCylinder(CFrame.new(center + Vector3.new(0, -16, 0)), 24, radius, theme.Top)
+end
+
+---------------------------------------------------------------------------
+-- SUELO DE BLOQUES (estilo "juguete": cuadros de dos tonos con studs)
+---------------------------------------------------------------------------
+local TILE = 12 -- tamaño de cada baldosa
+local FLOOR_Y = 0.2 -- altura de la superficie
+local TILE_STYLE = {
+	Meadow = { A = Color3.fromRGB(110, 205, 70), B = Color3.fromRGB(88, 185, 58), PathA = Color3.fromRGB(240, 205, 135), PathB = Color3.fromRGB(225, 188, 118),
+		BeachA = Color3.fromRGB(250, 220, 145), BeachB = Color3.fromRGB(238, 204, 125), Dirt = Color3.fromRGB(150, 100, 60), Cap = Color3.fromRGB(105, 205, 65) },
+	Desert = { A = Color3.fromRGB(250, 205, 105), B = Color3.fromRGB(238, 186, 85), PathA = Color3.fromRGB(225, 165, 100), PathB = Color3.fromRGB(210, 150, 88),
+		BeachA = Color3.fromRGB(252, 228, 160), BeachB = Color3.fromRGB(242, 212, 140), Dirt = Color3.fromRGB(205, 135, 75), Cap = Color3.fromRGB(240, 185, 95) },
+	Ice = { A = Color3.fromRGB(242, 250, 255), B = Color3.fromRGB(215, 235, 252), PathA = Color3.fromRGB(170, 215, 245), PathB = Color3.fromRGB(150, 200, 238),
+		BeachA = Color3.fromRGB(165, 220, 248), BeachB = Color3.fromRGB(145, 205, 240), Dirt = Color3.fromRGB(120, 180, 230), Cap = Color3.fromRGB(250, 252, 255) },
+	Volcano = { A = Color3.fromRGB(78, 60, 58), B = Color3.fromRGB(60, 46, 45), PathA = Color3.fromRGB(125, 75, 50), PathB = Color3.fromRGB(108, 64, 44),
+		BeachA = Color3.fromRGB(95, 78, 72), BeachB = Color3.fromRGB(80, 65, 60), Dirt = Color3.fromRGB(55, 42, 40), Cap = Color3.fromRGB(255, 105, 35) },
+	Cosmos = { A = Color3.fromRGB(95, 70, 165), B = Color3.fromRGB(76, 55, 142), PathA = Color3.fromRGB(150, 125, 225), PathB = Color3.fromRGB(132, 108, 210),
+		BeachA = Color3.fromRGB(55, 44, 100), BeachB = Color3.fromRGB(46, 36, 86), Dirt = Color3.fromRGB(60, 45, 115), Cap = Color3.fromRGB(170, 120, 255) },
+}
+
+local function studs(part, allSides)
+	part.Material = M.Plastic
+	part.TopSurface = Enum.SurfaceType.Studs
+	part.BottomSurface = Enum.SurfaceType.Inlet
+	if allSides then
+		part.FrontSurface = Enum.SurfaceType.Studs
+		part.BackSurface = Enum.SurfaceType.Studs
+		part.LeftSurface = Enum.SurfaceType.Studs
+		part.RightSurface = Enum.SurfaceType.Studs
 	end
-	T:FillCylinder(CFrame.new(center + Vector3.new(0, -12, 0)), 24, radius, theme.Top)
+	return part
+end
+
+local function floorBlock(size, pos, color, castShadow)
+	local part = make("Part", { Anchored = true, Size = size, Position = pos, Color = color,
+		CastShadow = castShadow == true, CanTouch = false, Parent = Ground })
+	return studs(part, castShadow == true)
+end
+
+-- pathZones: { {kind="circle", pos, r} | {kind="seg", a, b, w} } (caminos y plazas de otro color)
+local function onPath(p, pathZones)
+	for _, z in ipairs(pathZones) do
+		if z.kind == "circle" then
+			if Vector2.new(p.X - z.pos.X, p.Z - z.pos.Z).Magnitude <= z.r then
+				return true
+			end
+		else
+			local a, b = Vector2.new(z.a.X, z.a.Z), Vector2.new(z.b.X, z.b.Z)
+			local q = Vector2.new(p.X, p.Z)
+			local ab = b - a
+			local t = math.clamp((q - a):Dot(ab) / math.max(ab:Dot(ab), 0.01), 0, 1)
+			if (q - (a + ab * t)).Magnitude <= z.w / 2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function buildFloor(i, st, pathZones, holes)
+	local shapes = Config.ZoneShapes(i)
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, sh in ipairs(shapes) do
+		minX, maxX = math.min(minX, sh.Pos.X - sh.R - 12), math.max(maxX, sh.Pos.X + sh.R + 12)
+		minZ, maxZ = math.min(minZ, sh.Pos.Z - sh.R - 12), math.max(maxZ, sh.Pos.Z + sh.R + 12)
+	end
+	for ix = math.floor(minX / TILE), math.ceil(maxX / TILE) do
+		for iz = math.floor(minZ / TILE), math.ceil(maxZ / TILE) do
+			local p = Vector3.new(ix * TILE, 0, iz * TILE)
+			local best = math.huge -- distancia al borde (negativo = dentro)
+			for _, sh in ipairs(shapes) do
+				best = math.min(best, Vector2.new(p.X - sh.Pos.X, p.Z - sh.Pos.Z).Magnitude - sh.R)
+			end
+			local inHole = false
+			for _, h in ipairs(holes) do
+				if Vector2.new(p.X - h[1].X, p.Z - h[1].Z).Magnitude < h[2] then
+					inHole = true
+				end
+			end
+			local checker = (ix + iz) % 2 == 0
+			if inHole then
+				continue
+			elseif best <= -1 then
+				local path = onPath(p, pathZones)
+				local col = path and (checker and st.PathA or st.PathB) or (checker and st.A or st.B)
+				floorBlock(Vector3.new(TILE, 4, TILE), Vector3.new(p.X, FLOOR_Y - 2, p.Z), col)
+			elseif best <= 10 then
+				-- playa: un escalón más abajo
+				floorBlock(Vector3.new(TILE, 3, TILE), Vector3.new(p.X, FLOOR_Y - 2.9, p.Z), checker and st.BeachA or st.BeachB)
+			end
+		end
+	end
+end
+
+-- Colina escalonada de bloques (tierra con "pasto" encima de cada escalón)
+local function blockHill(pos, radius, st)
+	local base = Vector3.new(math.floor(pos.X / 4 + 0.5) * 4, FLOOR_Y, math.floor(pos.Z / 4 + 0.5) * 4)
+	local layers = rng:NextInteger(2, 3)
+	for k = 1, layers do
+		local w = math.floor(radius * 2 * (1 - (k - 1) * 0.3) / 4 + 0.5) * 4
+		local d = math.floor(w * rng:NextNumber(0.75, 1) / 4 + 0.5) * 4
+		local y0 = base.Y + (k - 1) * 4
+		floorBlock(Vector3.new(w, 3.2, d), Vector3.new(base.X, y0 + 1.6, base.Z), st.Dirt, true)
+		floorBlock(Vector3.new(w + 0.8, 0.8, d + 0.8), Vector3.new(base.X, y0 + 3.6, base.Z), st.Cap, true)
+	end
 end
 
 local function buildIsland(i)
@@ -224,43 +326,34 @@ local function buildIsland(i)
 	for _, shape in ipairs(Config.ZoneShapes(i)) do
 		landmass(shape.Pos, shape.R, theme)
 	end
+	local st = TILE_STYLE[themeName] or TILE_STYLE.Meadow
+	local pathZones, holes = {}, {}
+
+	-- plaza central y caminos (baldosas de otro color) en todas las islas
+	table.insert(pathZones, { kind = "circle", pos = c, r = 30 })
+	local function path(target, width)
+		table.insert(pathZones, { kind = "seg", a = c, b = target, w = width + 2 })
+	end
+	path(c + Vector3.new(R + 2, 0, 0), 11)
+	path(c + Vector3.new(-R - 2, 0, 0), 11)
+	path(Config.SellPadPos(i), 9)
 
 	if themeName == "Meadow" then
-		-- plaza central de piedra
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 32, M.Pavement)
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 28, M.Cobblestone)
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, -2, 0)), 4, 9, M.Pavement)
-		-- caminos de tierra: a cada puente, a la venta, al huevo y al tablero
-		local function path(target, width)
-			local a = c + (target - c).Unit * 24
-			local len = (target - a).Magnitude
-			if len > 1 then
-				T:FillBlock(CFrame.lookAt((a + target) / 2 + Vector3.new(0, -2, 0), target + Vector3.new(0, -2, 0)),
-					Vector3.new(width, 4, len), M.Sand)
-			end
-		end
-		path(c + Vector3.new(R + 2, 0, 0), 11)
 		for _, islet in ipairs(Config.Islets) do
 			path(c + islet.Offset.Unit * (R + 2), 9)
 		end
-		path(Config.SellPadPos(i), 9)
 		path(Config.EggPos(i, 0), 9)
 		path(c + Vector3.new(-55, 0, -55), 7)
 		-- laguna con orilla de arena
 		local pond = c + Vector3.new(60, 0, 60)
 		reserve(pond, 20)
 		table.insert(ponds, { pond, 17 })
-		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -2, 0)), 4, 17, M.Sand)
-		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -4, 0)), 8, 13, M.Water)
-		-- pocas manchas de pasto alto (el pasto 3D cuesta rendimiento)
-		for _ = 1, 8 do
-			local a = rng:NextNumber(0, math.pi * 2)
-			if not nearBridge(a, 0.5) then
-				local spot = c + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(35, R - 18)
-				T:FillCylinder(CFrame.new(spot + Vector3.new(0, -2, 0)), 4, rng:NextNumber(6, 9), M.Grass)
-			end
-		end
+		table.insert(holes, { pond, 15 })
+		table.insert(pathZones, { kind = "circle", pos = pond, r = 22 }) -- orilla de arena
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -5, 0)), 6, 18, M.Sand)
+		T:FillCylinder(CFrame.new(pond + Vector3.new(0, -6, 0)), 8, 15, M.Water)
 	end
+	buildFloor(i, st, pathZones, holes)
 
 	-- colinas en el borde de la isla principal (nunca donde llegan los puentes)
 	local placed = 0
@@ -272,9 +365,8 @@ local function buildIsland(i)
 		if not nearBridge(a, 0.45) then
 			placed += 1
 			local r = rng:NextNumber(R - 8, R + 2)
-			local hp, hr = c + Vector3.new(math.cos(a) * r, -4, math.sin(a) * r), rng:NextNumber(10, 15)
-			T:FillBall(hp, hr, theme.Hill)
-			table.insert(hills, { hp, hr })
+			local hp, hr = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), rng:NextNumber(10, 15)
+			blockHill(hp, hr, st)
 		end
 	end
 end
@@ -468,6 +560,7 @@ local function useAsset(category, pos, opts)
 	local _, _, finalWidth
 	minY, _, finalWidth = worldBounds(m)
 	m:PivotTo(m:GetPivot() + Vector3.new(0, pos.Y - minY - (opts.Sink or 0.15), 0))
+	m:SetAttribute("FromStore", true) -- el estilo de bloques no toca estos modelos
 	m.Parent = Decor
 	assetsUsed += 1
 	table.insert(placedAssets, { m, opts.Sink or 0.15 })
@@ -481,7 +574,7 @@ end
 local function regroundAssets()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.FilterDescendantsInstances = { workspace.Terrain, Ground }
 	local fixed = 0
 	for _, entry in ipairs(placedAssets) do
 		local m, sink = entry[1], entry[2]
@@ -713,13 +806,18 @@ local function lavaPool(pos)
 end
 
 local function volcano(i)
-	local T = workspace.Terrain
 	local c = zoneCenter(i) + Vector3.new(-40, 0, -48)
 	reserve(c, 30)
+	-- volcán escalonado de bloques (oscuro con bordes de lava)
 	for k = 0, 6 do
-		T:FillCylinder(CFrame.new(c + Vector3.new(0, k * 6 + 3, 0)), 6, 26 - k * 3.2, M.Basalt)
+		local w = math.floor((52 - k * 6.4) / 4 + 0.5) * 4
+		floorBlock(Vector3.new(w, 6, w), c + Vector3.new(0, FLOOR_Y + k * 6 + 3, 0), k % 2 == 0 and Color3.fromRGB(62, 48, 46) or Color3.fromRGB(50, 38, 37), true)
+		if k % 2 == 1 then
+			local rim = floorBlock(Vector3.new(w + 1, 0.6, w + 1), c + Vector3.new(0, FLOOR_Y + k * 6 + 6.1, 0), Color3.fromRGB(255, 100, 30), false)
+			rim.Material = M.Neon
+		end
 	end
-	local crater = c + Vector3.new(0, 45, 0)
+	local crater = c + Vector3.new(0, FLOOR_Y + 42.6, 0)
 	local lava = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 9, 9), Color = Color3.fromRGB(255, 90, 20), Material = M.Neon,
 		CFrame = CFrame.new(crater) * CFrame.Angles(0, 0, math.pi / 2), CanCollide = false })
 	make("PointLight", { Color = Color3.fromRGB(255, 110, 30), Range = 40, Brightness = 4, Parent = lava })
@@ -1533,9 +1631,56 @@ function World.HomeCFrame(zone)
 	return CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z))
 end
 
+---------------------------------------------------------------------------
+-- ESTILO BLOQUES: convierte la decoración hecha por código en bloques de
+-- plástico con studs, colores más vivos y sin esferas (todo cuadrado).
+-- No toca: modelos del Creator Store, huevos, puertas, orbes, luces neón,
+-- vidrio ni piezas invisibles.
+---------------------------------------------------------------------------
+local KEEP_MATERIAL = { [M.Neon] = true, [M.Glass] = true, [M.ForceField] = true, [M.Ice] = true, [M.Foil] = true }
+local function vivid(color)
+	local h, sat, v = color:ToHSV()
+	if sat < 0.08 then
+		return Color3.fromHSV(h, sat, math.min(1, v * 1.05))
+	end
+	return Color3.fromHSV(h, math.min(1, sat * 1.2 + 0.05), math.min(1, v * 1.08 + 0.03))
+end
+local function voxelize(root, skip)
+	local count = 0
+	for _, part in ipairs(root:GetDescendants()) do
+		if part:IsA("Part") and not part:IsA("SpawnLocation") and part.Transparency < 0.9 and not KEEP_MATERIAL[part.Material]
+			and not part:GetAttribute("SpinCoin") and part.Name ~= "SafeZone" then
+			local skipIt = skip[part] == true
+			local anc = part.Parent
+			while anc and anc ~= root do
+				if skip[anc] or anc:GetAttribute("FromStore") then
+					skipIt = true
+					break
+				end
+				anc = anc.Parent
+			end
+			if not skipIt then
+				if part.Shape ~= Enum.PartType.Block then
+					part.Shape = Enum.PartType.Block
+				end
+				part.Color = vivid(part.Color)
+				-- los bloques chiquitos sin studs (se ven más limpios)
+				if math.min(part.Size.X, part.Size.Y, part.Size.Z) >= 0.8 then
+					studs(part, true)
+				else
+					part.Material = M.SmoothPlastic
+				end
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
 function World.Build()
 	Map = make("Folder", { Name = "Map", Parent = workspace })
 	Decor = make("Folder", { Name = "Decor", Parent = Map })
+	Ground = make("Folder", { Name = "Suelo", Parent = Map })
 	local gates = make("Folder", { Name = "Gates", Parent = Map })
 	local eggs = make("Folder", { Name = "Eggs", Parent = Map })
 	OrbFolder = make("Folder", { Name = "Orbs", Parent = workspace })
@@ -1673,15 +1818,23 @@ function World.Build()
 	if #placedAssets > 0 then
 		task.delay(1.5, regroundAssets) -- esperar a que el terreno sea detectable
 	end
+	local skip = { [Ground] = true }
+	for _, name in ipairs({ "Gates", "Eggs", "Leaderboard" }) do
+		local f = Map:FindFirstChild(name)
+		if f then
+			skip[f] = true
+		end
+	end
+	print("[World] Piezas convertidas a estilo bloques: " .. voxelize(Map, skip))
 
 	-- ambiente: día soleado tropical
 	-- tarde soleada: el sol algo más bajo da sombras más largas y con más volumen
 	Lighting.ClockTime = 15.2
 	Lighting.GeographicLatitude = 35
-	Lighting.Brightness = 2.2
+	Lighting.Brightness = 2.6
 	Lighting.GlobalShadows = true
 	pcall(function()
-		Lighting.ShadowSoftness = 0.25
+		Lighting.ShadowSoftness = 0.6 -- sombras suaves (estilo caricatura)
 	end)
 	-- Studio nuevo: "LightingStyle = Realistic" (antes "Technology = Future"). Si Roblox
 	-- no deja cambiarlo por código, hazlo a mano en Lighting > Propiedades.
@@ -1690,14 +1843,14 @@ function World.Build()
 	end)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.8
-	Lighting.Ambient = Color3.fromRGB(70, 70, 80)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 125, 140)
-	make("Atmosphere", { Density = 0.33, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
+	Lighting.Ambient = Color3.fromRGB(110, 110, 125)
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 170)
+	make("Atmosphere", { Density = 0.25, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
 		Glare = 0.1, Haze = 1.2, Parent = Lighting })
 	-- brillo moderado: antes el "bloom" hacía que lo neón encandilara
 	make("BloomEffect", { Intensity = 0.3, Size = 18, Threshold = 2.2, Parent = Lighting })
 	make("SunRaysEffect", { Intensity = 0.03, Spread = 0.6, Parent = Lighting })
-	make("ColorCorrectionEffect", { Saturation = 0.12, Contrast = 0.05, Brightness = -0.02, Parent = Lighting })
+	make("ColorCorrectionEffect", { Saturation = 0.28, Contrast = 0.08, Brightness = 0.03, Parent = Lighting })
 end
 
 ---------------------------------------------------------------------------

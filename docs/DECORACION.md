@@ -62,3 +62,6 @@ El personaje mide unos 5 studs.
 - **Lag.** Prefiere modelos de pocas piezas. Un árbol "realista" de 2000 piezas repetido 40 veces da lag en celulares.
 - **Casas.** Busca casas que tengan la puerta en el frente. El código las gira para que miren al centro del pueblo, pero no puede saber dónde está la puerta.
 - En **Output** verás `[World] Modelos del Creator Store usados: N`.
+
+## Estilo de bloques (v12)
+Desde la v12 el mapa usa bloques de plástico con studs: suelo en cuadros de dos tonos, colinas escalonadas y la decoración hecha por código convertida a bloques. Los modelos low poly ya no combinan tanto. Busca modelos **voxel** o **blocky** (por ejemplo `voxel tree`, `blocky house`, `lego tree`) o deja las carpetas vacías para usar la decoración de bloques por código.

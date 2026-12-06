@@ -30,7 +30,11 @@ local GREEN = Color3.fromRGB(70, 200, 90)
 local GRAY = Color3.fromRGB(120, 120, 135)
 local BLUE = Color3.fromRGB(70, 130, 255)
 local GOLD = Color3.fromRGB(255, 190, 40)
-local DARK = Color3.fromRGB(30, 32, 48)
+local DARK = Color3.fromRGB(34, 38, 54)
+local INK = Color3.fromRGB(22, 22, 32) -- color de los bordes gruesos
+local ROBUX = utf8.char(0xE002) -- ícono de Robux de Roblox
+local ORANGE = Color3.fromRGB(255, 160, 40)
+local RED = Color3.fromRGB(235, 60, 60)
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -40,15 +44,35 @@ local function corner(r)
 end
 
 local function stroke(th)
-	return new("UIStroke", { Thickness = th or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(0, 0, 0), Transparency = 0.3 })
+	return new("UIStroke", { Thickness = th or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Transparency = 0,
+		LineJoinMode = Enum.LineJoinMode.Round })
 end
 
+-- degradado vertical: claro arriba, más oscuro abajo (look de botón de juguete)
+local function shade(darkness)
+	return new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Color3.new(0, 0, 0), darkness or 0.28)) })
+end
+
+-- brillo blanco en la mitad de arriba
+local function shine(parent, radius)
+	return new("Frame", { Size = UDim2.new(1, -8, 0.42, 0), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = parent.ZIndex, Parent = parent }, { corner((radius or 12) - 3) })
+end
+
+-- texto grueso con borde negro (opcional: Gradient = ColorSequence para letras con degradado)
 local function text(props)
 	props.BackgroundTransparency = props.BackgroundTransparency or 1
 	props.Font = FONT
 	props.TextScaled = true
 	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	local label = new("TextLabel", props, { new("UIStroke", { Thickness = 1.5 }) })
+	local gradient = props.Gradient
+	props.Gradient = nil
+	local th = props.StrokeThickness or 2.2
+	props.StrokeThickness = nil
+	local label = new("TextLabel", props, { new("UIStroke", { Thickness = th, Color = INK, LineJoinMode = Enum.LineJoinMode.Round }) })
+	if gradient then
+		new("UIGradient", { Rotation = 90, Color = gradient, Parent = label })
+	end
 	return label
 end
 
@@ -56,9 +80,11 @@ local function button(props, onClick)
 	local b = new("TextButton", {
 		Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, LayoutOrder = props.LayoutOrder,
 		BackgroundColor3 = props.Color or GREEN, Text = props.Text or "", Font = FONT, TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, Parent = props.Parent,
-	}, { corner(props.Radius or 10), stroke(2), new("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }),
-		new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }) })
+		TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Parent = props.Parent,
+	}, { corner(props.Radius or 12), stroke(3), shade(),
+		new("UIStroke", { Thickness = 2, Color = INK, LineJoinMode = Enum.LineJoinMode.Round, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+	shine(b, props.Radius or 12)
 	local scale = new("UIScale", { Parent = b })
 	b.MouseButton1Down:Connect(function()
 		tween(scale, 0.08, { Scale = 0.92 })
@@ -130,15 +156,13 @@ end
 ---------------------------------------------------------------------------
 local function pill(order, icon, color)
 	local frame = new("Frame", {
-		Size = UDim2.fromOffset(222, 40), BackgroundColor3 = DARK, BackgroundTransparency = 0.15,
+		Size = UDim2.fromOffset(222, 40), BackgroundColor3 = DARK, BackgroundTransparency = 1,
 		LayoutOrder = order, Parent = hud.stats,
-	}, { corner(20), stroke(2) })
-	new("UIScale", { Parent = frame })
-	new("Frame", { Size = UDim2.fromOffset(40, 40), BackgroundColor3 = color, Parent = frame }, {
-		corner(20),
-		text({ Size = UDim2.fromScale(1, 1), Text = icon }),
 	})
-	local label = text({ Size = UDim2.new(1, -56, 0.8, 0), Position = UDim2.new(0, 48, 0.1, 0), Text = "0",
+	new("UIScale", { Parent = frame })
+	text({ Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(0, -1), Text = icon, StrokeThickness = 0, Parent = frame })
+	local label = text({ Size = UDim2.new(1, -52, 0.92, 0), Position = UDim2.new(0, 48, 0.04, 0), Text = "0", StrokeThickness = 3,
+		TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35), Gradient = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)),
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
 	return frame, label
 end
@@ -158,6 +182,9 @@ local function buildHud()
 	hud.rebirthPill, hud.rebirth = pill(4, "♻️", Color3.fromRGB(255, 120, 80))
 	-- barra de vida
 	hud.hpPill, hud.hp = pill(0, "❤️", Color3.fromRGB(230, 60, 70))
+	hud.hpPill.BackgroundTransparency = 0.25
+	corner(20).Parent = hud.hpPill
+	stroke(3).Parent = hud.hpPill
 	hud.hpFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 44, 0, 4), ZIndex = 0,
 		BackgroundColor3 = Color3.fromRGB(220, 50, 60), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hud.hpPill }, { corner(14) })
 	hud.hp.ZIndex = 2
@@ -182,11 +209,13 @@ local function buildHud()
 		{ "Passes", "🎟️", "Pases", Color3.fromRGB(70, 170, 255) },
 	}
 	for i, d in ipairs(defs) do
-		local b = button({ Size = UDim2.fromOffset(70, 70), Color = d[4], LayoutOrder = i, Radius = 14, Parent = side }, function()
+		local b = button({ Size = UDim2.fromOffset(70, 70), Color = d[4], LayoutOrder = i, Radius = 16, Parent = side }, function()
 			UI.Open(d[1])
 		end)
-		text({ Size = UDim2.new(1, 0, 0.62, 0), Text = d[2], Parent = b })
-		text({ Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.68), Text = d[3], Parent = b })
+		text({ Size = UDim2.new(1, -4, 0.66, 0), Position = UDim2.fromOffset(2, -2), Text = d[2], StrokeThickness = 0, Parent = b })
+		-- nombre grueso que sobresale por abajo (como en los simuladores populares)
+		text({ Size = UDim2.new(1.25, 0, 0.36, 0), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.7, 0), Text = d[3],
+			StrokeThickness = 2.6, ZIndex = 3, Gradient = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 235, 170)), Parent = b })
 		if d[1] == "Gifts" or d[1] == "Quests" or d[1] == "Team" then
 			local badge = new("Frame", { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -16, 0, -8),
 				BackgroundColor3 = Color3.fromRGB(255, 50, 50), Visible = false, Parent = b }, { corner(13), stroke(2) })
@@ -231,15 +260,25 @@ end
 local function buildPanel()
 	panel = new("Frame", { Size = UDim2.fromOffset(600, 420), AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52), BackgroundColor3 = DARK, Visible = false, Parent = gui },
-		{ corner(18), stroke(3) })
+		{ corner(18), stroke(4) })
 	new("UIScale", { Parent = panel })
-	panelTitle = text({ Size = UDim2.new(1, -80, 0, 44), Position = UDim2.fromOffset(16, 8),
-		TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = panel })
-	button({ Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -54, 0, 8), Color = Color3.fromRGB(230, 70, 70),
-		Text = "X", Parent = panel }, function()
+	-- cabecera naranja con degradado
+	local header = new("Frame", { Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = ORANGE, BorderSizePixel = 0, Parent = panel },
+		{ corner(18), new("UIGradient", { Rotation = 0, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 30)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 190, 50)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 140, 40)) }) }) })
+	new("Frame", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -18), BackgroundColor3 = ORANGE, BorderSizePixel = 0, Parent = header },
+		{ new("UIGradient", { Rotation = 0, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 30)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 190, 50)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 140, 40)) }) }) })
+	new("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 1, 0), BackgroundColor3 = INK, BorderSizePixel = 0, Parent = header })
+	panelTitle = text({ Size = UDim2.new(1, -90, 0, 44), Position = UDim2.fromOffset(18, 8), StrokeThickness = 3,
+		TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 2, Parent = panel })
+	button({ Size = UDim2.fromOffset(50, 50), Position = UDim2.new(1, -58, 0, 5), Color = RED, Radius = 12,
+		Text = "✖", Parent = panel }, function()
 		UI.Close()
 	end)
-	panelContent = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -70), Position = UDim2.fromOffset(12, 60),
+	panelContent = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -80), Position = UDim2.fromOffset(12, 72),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = panel })
 end
@@ -256,13 +295,17 @@ local function listLayout(padding)
 end
 
 local function row(order, height, color)
-	return new("Frame", { Size = UDim2.new(1, -10, 0, height or 64), BackgroundColor3 = color or Color3.fromRGB(45, 48, 70),
-		LayoutOrder = order, Parent = panelContent }, { corner(12) })
+	return new("Frame", { Size = UDim2.new(1, -10, 0, height or 64), BackgroundColor3 = color or Color3.fromRGB(58, 64, 92),
+		LayoutOrder = order, Parent = panelContent }, { corner(14), stroke(2.5), shade(0.35) })
 end
 
 local function section(order, title)
-	text({ Size = UDim2.new(1, -10, 0, 30), Text = title, LayoutOrder = order, TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Left, Parent = panelContent })
+	local holder = new("Frame", { Size = UDim2.new(1, -10, 0, 40), BackgroundTransparency = 1, LayoutOrder = order, Parent = panelContent })
+	new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromRGB(80, 86, 115), BorderSizePixel = 0, Parent = holder })
+	local pillF = new("Frame", { Size = UDim2.new(0.62, 0, 1, -4), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(44, 48, 70), Parent = holder }, { corner(18), stroke(2.5) })
+	text({ Size = UDim2.new(1, -16, 0.8, 0), Position = UDim2.new(0, 8, 0.1, 0), Text = title, Parent = pillF })
 end
 
 ---------------------------------------------------------------------------
@@ -311,20 +354,46 @@ Panels.Shop = {
 			end
 		end
 		if not s.RandomRestricted then
-			section(10, "Paquetes de monedas (escalan con tu progreso)")
-			for i, product in ipairs(Config.DevProducts) do
+			section(10, "💰 Paquetes de monedas")
+			-- tarjetas en cuadrícula con etiqueta de valor (como las tiendas de los simuladores)
+			local grid = new("Frame", { Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+				LayoutOrder = 11, Parent = panelContent }, {
+				new("UIGridLayout", { CellSize = UDim2.new(0.25, -9, 0, 176), CellPadding = UDim2.fromOffset(10, 14),
+					HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+				new("UIPadding", { PaddingTop = UDim.new(0, 10) }),
+			})
+			local TAGS = { nil, { "Buen valor", Color3.fromRGB(60, 150, 255) }, { "Gran valor", ORANGE }, { "Mayor valor", Color3.fromRGB(235, 60, 150) } }
+			local n = 0
+			for _, product in ipairs(Config.DevProducts) do
 				if product.Slots then
 					continue -- las casillas se compran en el panel de Mascotas
 				end
-				local r = row(10 + i, 60)
-				local desc = product.Coins and ("🪙 " .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
+				n += 1
+				local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(70, 200, 90), LayoutOrder = n, Parent = grid },
+					{ corner(16), stroke(3), shade(0.35) })
+				-- rayos de fondo
+				new("Frame", { Size = UDim2.fromScale(0.9, 0.62), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04),
+					BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, Parent = card }, {
+					new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+					new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }) }),
+				})
+				text({ Size = UDim2.fromScale(0.62, 0.42), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12),
+					Text = product.Icon, StrokeThickness = 0, Parent = card })
+				local amount = product.Coins and ("+" .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
 					or product.Name
-				text({ Size = UDim2.new(1, -200, 0.8, 0), Position = UDim2.new(0, 12, 0.1, 0), Text = product.Icon .. " " .. desc,
-					TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
-				button({ Size = UDim2.fromOffset(170, 46), Position = UDim2.new(1, -180, 0, 7), Color = Color3.fromRGB(0, 170, 120),
-					Text = "R$ " .. product.Robux, Parent = r }, function()
+				local tagPill = new("Frame", { Size = UDim2.new(0.9, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56),
+					BackgroundColor3 = Color3.fromRGB(30, 80, 40), BackgroundTransparency = 0.25, Parent = card }, { corner(13) })
+				text({ Size = UDim2.new(1, -10, 0.86, 0), Position = UDim2.new(0, 5, 0.07, 0), Text = "🪙 " .. amount, Parent = tagPill })
+				button({ Size = UDim2.new(0.9, 0, 0, 38), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
+					Color = Color3.fromRGB(90, 220, 60), Text = ROBUX .. " " .. product.Robux, Parent = card }, function()
 					promptProduct(product)
 				end)
+				local tag = TAGS[n]
+				if tag then
+					local badge = new("Frame", { Size = UDim2.new(0.92, 0, 0, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0),
+						BackgroundColor3 = tag[2], ZIndex = 3, Parent = card }, { corner(14), stroke(2.5), shade(0.25) })
+					text({ Size = UDim2.new(1, -8, 0.8, 0), Position = UDim2.new(0, 4, 0.1, 0), Text = tag[1], ZIndex = 4, Parent = badge })
+				end
 			end
 		end
 	end,
@@ -549,7 +618,7 @@ Panels.Pets = {
 			end
 			for k, product in ipairs(slotProducts) do
 				button({ Size = UDim2.new(0.28, -6, 0, 42), Position = UDim2.new(0.42 + (k - 1) * 0.29, 0, 0, 6),
-					Color = Color3.fromRGB(0, 170, 120), Text = "➕" .. product.Slots .. " casilla" .. (product.Slots > 1 and "s" or "") .. "  R$ " .. product.Robux,
+					Color = Color3.fromRGB(0, 170, 120), Text = "➕" .. product.Slots .. " casilla" .. (product.Slots > 1 and "s" or "") .. "  " .. ROBUX .. " " .. product.Robux,
 					Parent = slotRow }, function()
 					promptProduct(product)
 				end)
@@ -1035,7 +1104,7 @@ Panels.Passes = {
 				TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = Color3.fromRGB(220, 220, 230), Parent = r })
 			local has = owns(s, key)
 			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 13), Color = has and GRAY or Color3.fromRGB(0, 170, 120),
-				Text = has and "✅ Tuyo" or ("R$ " .. pass.Robux), Parent = r }, function()
+				Text = has and "✅ Tuyo" or (ROBUX .. " " .. pass.Robux), Parent = r }, function()
 				if not has then
 					promptPass(key)
 				end
