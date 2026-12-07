@@ -1779,20 +1779,21 @@ local function ambience(i)
 						piece(Vector3.new(0.6, 0.6, 9), side * 4, y, 0, dark, M.Wood)
 					end
 				end
-				piece(Vector3.new(12, 1, 12), 0, H + 0.5, 0, wood, M.WoodPlanks)
-				-- barandas (la del frente tiene un hueco donde llega la escalera)
+				-- piso con una trampilla: la escalera sube POR DENTRO de la torre y sale por el hueco del piso.
+				-- Así las cuatro barandas quedan completas y nadie se cae caminando arriba.
+				piece(Vector3.new(4.5, 1, 12), -3.75, H + 0.5, 0, wood, M.WoodPlanks)
+				piece(Vector3.new(4.5, 1, 12), 3.75, H + 0.5, 0, wood, M.WoodPlanks)
+				piece(Vector3.new(3, 1, 2.5), 0, H + 0.5, -4.75, wood, M.WoodPlanks)
+				piece(Vector3.new(3, 1, 6.5), 0, H + 0.5, 2.75, wood, M.WoodPlanks)
 				piece(Vector3.new(12, 2.6, 0.5), 0, H + 2.3, 5.8, dark, M.Wood)
+				piece(Vector3.new(12, 2.6, 0.5), 0, H + 2.3, -5.8, dark, M.Wood)
 				piece(Vector3.new(0.5, 2.6, 12), -5.8, H + 2.3, 0, dark, M.Wood)
 				piece(Vector3.new(0.5, 2.6, 12), 5.8, H + 2.3, 0, dark, M.Wood)
-				piece(Vector3.new(4, 2.6, 0.5), -4, H + 2.3, -5.8, dark, M.Wood)
-				piece(Vector3.new(4, 2.6, 0.5), 4, H + 2.3, -5.8, dark, M.Wood)
-				piece(Vector3.new(4.2, 1.6, 0.5), 0, H + 1.8, -5.8, dark, M.Wood)
-				-- paredes invisibles altas sobre las barandas (no te caes al caminar arriba)
+				-- paredes invisibles altas sobre las barandas
 				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, 5.8, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
 				piece(Vector3.new(0.5, 9, 12), -5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
 				piece(Vector3.new(0.5, 9, 12), 5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
-				piece(Vector3.new(4, 9, 0.5), -4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
-				piece(Vector3.new(4, 9, 0.5), 4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
 				-- techo con bandera del color de la isla
 				for _, x in ipairs({ -5.6, 5.6 }) do
 					for _, z in ipairs({ -5.6, 5.6 }) do
@@ -1803,8 +1804,8 @@ local function ambience(i)
 				piece(Vector3.new(8, 1.5, 8), 0, H + 9.7, 0, Config.Zones[i].Color, M.SmoothPlastic)
 				piece(Vector3.new(0.3, 6, 0.3), 0, H + 13, 0, dark, M.Wood)
 				piece(Vector3.new(3, 1.8, 0.15), 1.6, H + 15, 0, Color3.fromRGB(255, 255, 255), M.Fabric, { CanCollide = false })
-				-- escalera de mano (TrussPart: se puede trepar) en el hueco del frente
-				make("TrussPart", { Anchored = true, Size = Vector3.new(2, H + 4, 2), CFrame = tcf * CFrame.new(0, (H + 4) / 2, -7),
+				-- escalera de mano (TrussPart: se puede trepar) dentro de la torre, hasta la trampilla
+				make("TrussPart", { Anchored = true, Size = Vector3.new(2, H + 2, 2), CFrame = tcf * CFrame.new(0, (H + 2) / 2, -2),
 					Color = wood, Material = M.Wood, Parent = Decor })
 				-- catalejo mirando al mar
 				piece(Vector3.new(0.4, 2.4, 0.4), 0, H + 2.2, 3.5, dark, M.Metal)
