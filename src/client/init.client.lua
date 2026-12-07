@@ -188,3 +188,53 @@ for _, name in ipairs({ "Ambience" }) do
 		loop:Play()
 	end
 end
+
+-- Marcador de la ARENA (arriba al centro) mientras peleas: tu equipo y el tiempo que queda
+task.spawn(function()
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "ArenaHUD"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 64)
+	frame.Size = UDim2.fromOffset(300, 54)
+	frame.BackgroundColor3 = Color3.fromRGB(30, 25, 45)
+	frame.BackgroundTransparency = 0.15
+	frame.Visible = false
+	frame.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 14)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Parent = frame
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Parent = frame
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.Parent = text
+	while true do
+		task.wait(0.2)
+		local side = player:GetAttribute("ArenaSide")
+		local ends = player:GetAttribute("ArenaEnd")
+		if side and ends then
+			local left = math.max(0, ends - os.time())
+			stroke.Color = Config.Arena.TeamColors[side] or Color3.new(1, 1, 1)
+			text.Text = string.format("⚔️ ARENA · Equipo %s · ⏱️ %d:%02d", Config.Arena.TeamNames[side] or "?", left // 60, left % 60)
+			frame.Visible = true
+		else
+			frame.Visible = false
+		end
+	end
+end)

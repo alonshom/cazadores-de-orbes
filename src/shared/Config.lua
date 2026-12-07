@@ -27,7 +27,16 @@ Config.Islets = {
 	{ Id = "North", Offset = Vector3.new(15, 0, -240), Radius = 62, Role = "Village" },
 	{ Id = "South", Offset = Vector3.new(-20, 0, 238), Radius = 56, Role = "Secret" },
 	{ Id = "Gate", Offset = Vector3.new(215, 0, 0), Radius = 40, Role = "Gateway" },
+	-- v16: más ramificaciones
+	{ Id = "Arena", Offset = Vector3.new(165, 0, -190), Radius = 48, Role = "Arena" }, -- arenas de pelea 1v1 / 2v2
+	{ Id = "Garden", Offset = Vector3.new(175, 0, 180), Radius = 42, Role = "Garden" }, -- jardín con estanque
+	{ Id = "Treasure", Offset = Vector3.new(265, 0, 270), Radius = 26, Role = "Treasure", From = "Garden" }, -- islote escondido DETRÁS del jardín
+	{ Id = "Lookout", Offset = Vector3.new(-140, 0, -215), Radius = 40, Role = "Lookout" }, -- mirador con torre
 }
+Config.IsletById = {}
+for _, islet in ipairs(Config.Islets) do
+	Config.IsletById[islet.Id] = islet
+end
 Config.GrassLength = 0.35 -- largo del pasto (0.1 a 1; Roblox usa 0.7 por defecto)
 Config.OrbsPerZone = 140
 Config.OrbSpawnInterval = 0.35 -- segundos entre reapariciones
@@ -41,14 +50,20 @@ Config.OrbTypes = {
 }
 Config.GoldenOrb = { Id = "Golden", Name = "Dorado", Value = 400, Color = Color3.fromRGB(255, 215, 0), Size = 3.4 }
 
--- PRECIOS: calculados con lo que se gana en cada isla (~6 monedas/s x multiplicador
--- de la isla x mascotas). Isla nueva ≈ 10 min en la anterior; huevo ≈ 30 s en su isla.
+-- PRECIOS (v16): calculados con una simulación de lo que gana un jugador normal
+-- (~6 monedas/s x multiplicador de la isla x mascotas, gastando ~40% en huevos).
+-- Tiempo aproximado en cada isla antes de poder comprar la siguiente:
+--   Pradera 2 min · Desierto 3 · Glaciar 5 · Volcán 8 · Cosmos 12 · Bosque 18 · Dulce 28 · Celestial 45+
+-- Fácil al inicio, cada vez más difícil al final.
 Config.Zones = {
 	{ Name = "Pradera Brillante", Price = 0, Mult = 1, Color = Color3.fromRGB(96, 200, 86), Theme = "Meadow" },
-	{ Name = "Desierto Dorado", Price = 2500, Mult = 4, Color = Color3.fromRGB(240, 200, 110), Theme = "Desert" },
-	{ Name = "Glaciar Cristal", Price = 20000, Mult = 18, Color = Color3.fromRGB(170, 225, 255), Theme = "Ice" },
-	{ Name = "Volcán Rugiente", Price = 150000, Mult = 80, Color = Color3.fromRGB(255, 90, 40), Theme = "Volcano" },
-	{ Name = "Cosmos Infinito", Price = 1500000, Mult = 400, Color = Color3.fromRGB(170, 110, 255), Theme = "Cosmos" },
+	{ Name = "Desierto Dorado", Price = 500, Mult = 4, Color = Color3.fromRGB(240, 200, 110), Theme = "Desert" },
+	{ Name = "Glaciar Cristal", Price = 5000, Mult = 15, Color = Color3.fromRGB(170, 225, 255), Theme = "Ice" },
+	{ Name = "Volcán Rugiente", Price = 100000, Mult = 60, Color = Color3.fromRGB(255, 90, 40), Theme = "Volcano" },
+	{ Name = "Cosmos Infinito", Price = 6000000, Mult = 250, Color = Color3.fromRGB(170, 110, 255), Theme = "Cosmos" },
+	{ Name = "Bosque Encantado", Price = 200000000, Mult = 1200, Color = Color3.fromRGB(90, 210, 120), Theme = "Forest" },
+	{ Name = "Reino Dulce", Price = 2000000000, Mult = 6000, Color = Color3.fromRGB(255, 140, 200), Theme = "Candy" },
+	{ Name = "Palacio Celestial", Price = 25000000000, Mult = 30000, Color = Color3.fromRGB(255, 225, 120), Theme = "Sky" },
 }
 
 -- Geometría compartida (servidor y cliente la usan igual)
@@ -161,13 +176,13 @@ Config.PvP = {
 Config.Weapons = {
 	{ Id = "Stick", Name = "Palo de Madera", Icon = "🪵", Price = 0, Damage = 0, Cooldown = 0.7, Range = 7, Knockback = 70,
 		Color = Color3.fromRGB(140, 95, 55), Style = "Stick", PushOnly = true, BossDamage = 3 }, -- solo empuja (no hace daño a jugadores)
-	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 1500, Damage = 15, Cooldown = 0.55, Range = 8,
+	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 800, Damage = 15, Cooldown = 0.55, Range = 8,
 		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
-	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 25000, Damage = 32, Cooldown = 1.1, Range = 8.5,
+	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
 		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
-	{ Id = "Katana", Name = "Katana Láser", Icon = "⚔️", Price = 300000, Damage = 28, Cooldown = 0.4, Range = 9,
+	{ Id = "Katana", Name = "Katana Láser", Icon = "⚔️", Price = 2500000, Damage = 28, Cooldown = 0.4, Range = 9,
 		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Katana" },
-	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 5000000, Damage = 55, Cooldown = 0.7, Range = 11,
+	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 150000000, Damage = 55, Cooldown = 0.7, Range = 11,
 		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
 }
 Config.WeaponById = {}
@@ -198,7 +213,8 @@ function Config.TitleFor(rebirths)
 end
 
 Config.Rebirth = {
-	Cost = function(r) return math.floor(5000000 * 3 ^ r) end,
+	-- v16: renacer pide llegar lejos (Bosque Encantado) y cada vez cuesta x3
+	Cost = function(r) return math.floor(500000000 * 3 ^ r) end,
 	Mult = function(r) return 1 + r end, -- x2, x3, x4...
 }
 
@@ -235,7 +251,7 @@ Config.Rarities = {
 -- BALANCE: Boost = Base del huevo x Factor de rareza, para que cada mascota
 -- valga según lo difícil que es conseguirla:
 --   Factor: Común 1 · Poco común 2.5 · Raro 6 · Épico 15 · Legendario 35 · Mítico 100 · Secreto 300
---   Base:   Pradera 0.1 · Arena 0.25 · Glaciar 0.6 · Magma 1.5 · Estelar 4
+--   Base:   Pradera 0.1 · Arena 0.25 · Glaciar 0.6 · Magma 1.5 · Estelar 4 · Encantado 10 · Dulce 25 · Celestial 60
 -- (cada huevo nuevo da ~2.5x más que el anterior; las Doradas x2.5)
 Config.Pets = {
 	Bunny = { Name = "Conejito", Icon = "🐰", Rarity = "Common", Boost = 0.10, Color = Color3.fromRGB(240, 240, 240) },
@@ -268,6 +284,30 @@ Config.Pets = {
 	BlackHole = { Name = "Agujero Negro", Icon = "🌀", Rarity = "Mythic", Boost = 400, Color = Color3.fromRGB(20, 10, 30) },
 	CosmicGod = { Name = "Dios Cósmico", Icon = "🌟", Rarity = "Secret", Boost = 1200, Color = Color3.fromRGB(255, 255, 255) },
 	StarDragon = { Name = "Dragón Estelar", Icon = "🐉", Rarity = "Secret", Boost = 1600, Color = Color3.fromRGB(80, 60, 200) },
+
+	-- Bosque Encantado (base 10)
+	Mushling = { Name = "Hongito", Icon = "🍄", Rarity = "Common", Boost = 10, Color = Color3.fromRGB(230, 60, 70) },
+	Deer = { Name = "Cervatillo", Icon = "🦌", Rarity = "Uncommon", Boost = 25, Color = Color3.fromRGB(190, 120, 70) },
+	Fairy = { Name = "Hada Luciérnaga", Icon = "🧚", Rarity = "Rare", Boost = 60, Color = Color3.fromRGB(150, 255, 170) },
+	Treant = { Name = "Árbol Guardián", Icon = "🌳", Rarity = "Epic", Boost = 150, Color = Color3.fromRGB(120, 85, 55) },
+	ForestSpirit = { Name = "Espíritu del Bosque", Icon = "🦉", Rarity = "Legendary", Boost = 350, Color = Color3.fromRGB(120, 255, 200) },
+	Kitsune = { Name = "Zorro de 9 Colas", Icon = "🦊", Rarity = "Mythic", Boost = 1000, Color = Color3.fromRGB(250, 250, 255) },
+
+	-- Reino Dulce (base 25)
+	GummyBear = { Name = "Osito de Gomita", Icon = "🐻", Rarity = "Common", Boost = 25, Color = Color3.fromRGB(255, 80, 90) },
+	Cupcake = { Name = "Cupcakito", Icon = "🧁", Rarity = "Uncommon", Boost = 62, Color = Color3.fromRGB(255, 160, 210) },
+	CottonSheep = { Name = "Oveja de Algodón", Icon = "🐑", Rarity = "Rare", Boost = 150, Color = Color3.fromRGB(255, 190, 230) },
+	Gingerbread = { Name = "Galletín", Icon = "🍪", Rarity = "Epic", Boost = 375, Color = Color3.fromRGB(200, 125, 65) },
+	JellyKing = { Name = "Rey Gelatina", Icon = "👑", Rarity = "Legendary", Boost = 875, Color = Color3.fromRGB(120, 220, 255) },
+	CandyDragon = { Name = "Dragón de Caramelo", Icon = "🍭", Rarity = "Mythic", Boost = 2500, Color = Color3.fromRGB(255, 110, 180) },
+
+	-- Palacio Celestial (base 60)
+	CloudPuff = { Name = "Nubecita", Icon = "☁️", Rarity = "Common", Boost = 60, Color = Color3.fromRGB(245, 248, 255) },
+	Pegasus = { Name = "Pegaso", Icon = "🐴", Rarity = "Uncommon", Boost = 150, Color = Color3.fromRGB(235, 240, 255) },
+	SkyWhale = { Name = "Ballena Celeste", Icon = "🐋", Rarity = "Rare", Boost = 360, Color = Color3.fromRGB(110, 170, 255) },
+	Griffin = { Name = "Grifo", Icon = "🦅", Rarity = "Epic", Boost = 900, Color = Color3.fromRGB(230, 180, 90) },
+	Thunderbird = { Name = "Ave del Trueno", Icon = "⚡", Rarity = "Legendary", Boost = 2100, Color = Color3.fromRGB(70, 90, 200) },
+	CelestialDragon = { Name = "Dragón Celestial", Icon = "🌈", Rarity = "Secret", Boost = 18000, Color = Color3.fromRGB(255, 250, 240) },
 }
 
 -- FUSIÓN: junta 5 iguales (normales) y obtén 1 DORADA con x2.5 de bonus
@@ -286,7 +326,7 @@ end
 -- Los huevos se compran SOLO con monedas del juego. Las probabilidades se
 -- muestran SIEMPRE antes de abrir (política de Roblox de ítems aleatorios).
 Config.Eggs = {
-	{ Id = "Meadow", Name = "Huevo Pradera", Zone = 1, Price = 150, Color = Color3.fromRGB(150, 230, 120), Pets = {
+	{ Id = "Meadow", Name = "Huevo Pradera", Zone = 1, Price = 100, Color = Color3.fromRGB(150, 230, 120), Pets = {
 		{ Pet = "Bunny", Chance = 50 }, { Pet = "Chick", Chance = 30 }, { Pet = "Fox", Chance = 15 },
 		{ Pet = "Owl", Chance = 4.4 }, { Pet = "Unicorn", Chance = 0.5 }, { Pet = "BabyDragon", Chance = 0.1 },
 	} },
@@ -298,13 +338,25 @@ Config.Eggs = {
 		{ Pet = "Penguin", Chance = 55 }, { Pet = "Walrus", Chance = 33 }, { Pet = "Yeti", Chance = 11 },
 		{ Pet = "IceDragon", Chance = 0.99 }, { Pet = "Crystal", Chance = 0.01 },
 	} },
-	{ Id = "Magma", Name = "Huevo Magma", Zone = 4, Price = 80000, Color = Color3.fromRGB(255, 100, 40), Pets = {
+	{ Id = "Magma", Name = "Huevo Magma", Zone = 4, Price = 200000, Color = Color3.fromRGB(255, 100, 40), Pets = {
 		{ Pet = "Salamander", Chance = 60 }, { Pet = "Golem", Chance = 32 },
 		{ Pet = "MagmaDragon", Chance = 7.8 }, { Pet = "Titan", Chance = 0.2 },
 	} },
-	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 2000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
+	{ Id = "Star", Name = "Huevo Estelar", Zone = 5, Price = 8000000, Color = Color3.fromRGB(150, 100, 255), Pets = {
 		{ Pet = "Comet", Chance = 70 }, { Pet = "Nebula", Chance = 27 },
 		{ Pet = "BlackHole", Chance = 2.96 }, { Pet = "CosmicGod", Chance = 0.03 }, { Pet = "StarDragon", Chance = 0.01 },
+	} },
+	{ Id = "Forest", Name = "Huevo Encantado", Zone = 6, Price = 120000000, Color = Color3.fromRGB(110, 220, 130), Pets = {
+		{ Pet = "Mushling", Chance = 50 }, { Pet = "Deer", Chance = 30 }, { Pet = "Fairy", Chance = 14 },
+		{ Pet = "Treant", Chance = 5 }, { Pet = "ForestSpirit", Chance = 0.9 }, { Pet = "Kitsune", Chance = 0.1 },
+	} },
+	{ Id = "Candy", Name = "Huevo Dulce", Zone = 7, Price = 1000000000, Color = Color3.fromRGB(255, 150, 210), Pets = {
+		{ Pet = "GummyBear", Chance = 52 }, { Pet = "Cupcake", Chance = 30 }, { Pet = "CottonSheep", Chance = 13 },
+		{ Pet = "Gingerbread", Chance = 4.4 }, { Pet = "JellyKing", Chance = 0.55 }, { Pet = "CandyDragon", Chance = 0.05 },
+	} },
+	{ Id = "Sky", Name = "Huevo Celestial", Zone = 8, Price = 6000000000, Color = Color3.fromRGB(255, 235, 160), Pets = {
+		{ Pet = "CloudPuff", Chance = 55 }, { Pet = "Pegasus", Chance = 28 }, { Pet = "SkyWhale", Chance = 12 },
+		{ Pet = "Griffin", Chance = 4.4 }, { Pet = "Thunderbird", Chance = 0.59 }, { Pet = "CelestialDragon", Chance = 0.01 },
 	} },
 }
 Config.EggById = {}
@@ -403,6 +455,7 @@ Config.QuestPool = {
 	{ Id = "Sell", Text = "Vende %d veces", Goals = { 5, 10, 15 }, Reward = 300 },
 	{ Id = "Hatch", Text = "Abre %d huevos", Goals = { 3, 6, 10 }, Reward = 500 },
 	{ Id = "Kill", Text = "Derrota a %d jugadores", Goals = { 1, 3, 5 }, Reward = 700 },
+	{ Id = "Arena", Text = "Gana %d pelea(s) en la arena", Goals = { 1, 2, 3 }, Reward = 900 },
 	{ Id = "Boss", Text = "Golpea al jefe %d veces", Goals = { 10, 25, 40 }, Reward = 800 },
 	{ Id = "Golden", Text = "Recoge %d orbes dorados o de botín", Goals = { 3, 6, 10 }, Reward = 600 },
 	{ Id = "Chest", Text = "Encuentra %d cofres secretos", Goals = { 1, 2, 3 }, Reward = 500 },
@@ -426,6 +479,44 @@ Config.Boss = {
 	Reward = 2000, -- monedas base para quienes participen (x isla x renacer)
 	LootOrbs = 600, -- valor base del botín que suelta (x multiplicador de la isla)
 }
+
+---------------------------------------------------------------------------
+-- ARENAS DE PELEA: en el islote "Arena" de cada isla. Párate en el círculo
+-- 1 vs 1 o 2 vs 2; cuando se llena empieza la pelea. Cada uno apuesta una
+-- parte de los orbes de su mochila; el equipo ganador se lleva el bote + premio.
+-- En la arena NO se pierde nada más (ni botín en el suelo).
+---------------------------------------------------------------------------
+Config.Arena = {
+	RingRadius = 22, -- radio del ring
+	PadRadius = 5, -- radio de los círculos de espera
+	Countdown = 5, -- segundos parados en el círculo antes de entrar
+	Duration = 90, -- duración máxima de la pelea
+	StakePercent = 0.3, -- % de los orbes de la mochila que apuesta cada jugador
+	BonusCoins = 300, -- premio extra en monedas para cada ganador (x isla x renacer)
+	StickDamage = 10, -- en la arena el palo también hace daño
+	Modes = {
+		{ Id = "1v1", Name = "1 vs 1", Size = 1, Color = Color3.fromRGB(255, 170, 60) },
+		{ Id = "2v2", Name = "2 vs 2", Size = 2, Color = Color3.fromRGB(90, 170, 255) },
+	},
+	TeamColors = { Color3.fromRGB(255, 80, 80), Color3.fromRGB(70, 140, 255) },
+	TeamNames = { "🔴 Rojo", "🔵 Azul" },
+}
+-- Dónde va el ring y los círculos de espera en el islote "Arena" de la isla i
+function Config.ArenaLayout(i)
+	local c = Config.ZoneCenter(i)
+	local center = c + Config.IsletById.Arena.Offset
+	local toMain = ((c - center) * Vector3.new(1, 0, 1)).Unit
+	local perp = Vector3.new(-toMain.Z, 0, toMain.X)
+	local d = Config.Arena.RingRadius + 10
+	return {
+		Center = center,
+		ToMain = toMain,
+		Pads = {
+			{ Mode = Config.Arena.Modes[1], Pos = center + toMain * d + perp * 11 },
+			{ Mode = Config.Arena.Modes[2], Pos = center + toMain * d - perp * 11 },
+		},
+	}
+end
 
 ---------------------------------------------------------------------------
 -- EQUIPOS: hasta 4 jugadores; no se dañan entre sí y ganan bonus de orbes
@@ -474,6 +565,10 @@ Config.Music = {
 	Ice = "rbxassetid://129823035515662", -- audio/MusicGlaciar.ogg
 	Volcano = "rbxassetid://106393303789343", -- audio/MusicVolcan.ogg
 	Cosmos = "rbxassetid://91059910314950", -- audio/MusicCosmos.ogg
+	-- v16: islas nuevas. Sube estos 3 archivos y pega aquí su ID (mientras estén vacíos, suena la de otra isla)
+	Forest = "", -- audio/MusicBosque.ogg
+	Candy = "", -- audio/MusicDulce.ogg
+	Sky = "", -- audio/MusicCelestial.ogg
 }
 Config.MusicVolume = 0.28
 Config.SoundVolumes = {

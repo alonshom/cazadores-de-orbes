@@ -302,7 +302,8 @@ local function attack(player, tool, def)
 	swingVisual(tool, def)
 	playSound(tool:FindFirstChild("Handle"), "Swing", 0.9 + math.random() * 0.25)
 
-	if Config.IsSafe(root.Position) then
+	local attackerInArena = Deps.Arena.InMatch(player)
+	if Config.IsSafe(root.Position) and not attackerInArena then
 		return
 	end
 	-- atacar quita el escudo de aparición
@@ -316,15 +317,22 @@ local function attack(player, tool, def)
 		local oc = other ~= player and other.Character
 		local oRoot = oc and oc:FindFirstChild("HumanoidRootPart")
 		local oHum = oc and oc:FindFirstChildOfClass("Humanoid")
-		if oRoot and oHum and oHum.Health > 0 and not Config.IsSafe(oRoot.Position)
-			and not Deps.Teams.SameTeam(player, other) then -- sin daño entre compañeros
+		-- reglas de la arena: solo rivales de la MISMA pelea; nadie de afuera
+		local arenaRule = oRoot and Deps.Arena.CanHit(player, other)
+		local allowed
+		if arenaRule ~= nil then
+			allowed = arenaRule
+		else
+			allowed = not Config.IsSafe(oRoot and oRoot.Position or Vector3.zero) and not Deps.Teams.SameTeam(player, other) -- sin daño entre compañeros
+		end
+		if oRoot and oHum and oHum.Health > 0 and allowed then
 			local offset = oRoot.Position - root.Position
 			local dist = offset.Magnitude
 			-- margen extra por la latencia de red
 			if dist <= def.Range + 2.5 then
 				local facing = dist < 4 or root.CFrame.LookVector:Dot(offset.Unit) > 0.15
 				if facing then
-					table.insert(targets, { player = other, root = oRoot, hum = oHum, dist = dist })
+					table.insert(targets, { player = other, root = oRoot, hum = oHum, dist = dist, arena = arenaRule == true })
 				end
 			end
 		end
@@ -345,7 +353,7 @@ local function attack(player, tool, def)
 	end
 
 	for _, t in ipairs(targets) do
-		if def.PushOnly then
+		if def.PushOnly and not t.arena then
 			-- el palo NO hace daño: solo empuja (sirve para alejar o tirar al agua)
 			if not t.root.Parent:FindFirstChildOfClass("ForceField") then
 				local dir = (t.root.Position - root.Position) * Vector3.new(1, 0, 1)
@@ -358,7 +366,14 @@ local function attack(player, tool, def)
 			continue
 		end
 		local before = t.hum.Health
-		t.hum:TakeDamage(def.Damage) -- respeta el ForceField (escudo)
+		local damage = (def.PushOnly and t.arena) and Config.Arena.StickDamage or def.Damage
+		if t.arena and before - damage <= 0 then
+			-- en la arena nadie muere: queda fuera del ring
+			playSound(t.root, "KO", 1)
+			Deps.Arena.Eliminate(t.player, player)
+			continue
+		end
+		t.hum:TakeDamage(damage) -- respeta el ForceField (escudo)
 		local dealt = before - t.hum.Health
 		if dealt > 0 then
 			lastCombat[player] = now
@@ -378,6 +393,12 @@ end
 -- Muerte y botín
 ---------------------------------------------------------------------------
 local function onDied(victim, position)
+	if Deps.Arena.InMatch(victim) then
+		-- se cayó o murió dentro de la arena: queda fuera, sin botín ni baja
+		lastAttacker[victim] = nil
+		Deps.Arena.Eliminate(victim, nil)
+		return
+	end
 	local data = Deps.DataService.Get(victim)
 	local info = lastAttacker[victim]
 	lastAttacker[victim] = nil

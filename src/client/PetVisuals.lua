@@ -191,6 +191,16 @@ local function newKit(model, root, s, golden)
 		weld.Parent = p
 		table.insert(kit.orbiters, { weld = weld, r = radius * s, h = height * s, speed = speed, phase = phase, part = p })
 	end
+	-- aureola REDONDA: un círculo de cubitos (en vez de un cuadrado)
+	function kit.Halo(cy, cz, radius, n, cols, mat)
+		if typeof(cols) == "Color3" then
+			cols = { cols }
+		end
+		for i = 0, n - 1 do
+			local a = i / n * math.pi * 2
+			kit.B(0.17, 0.1, 0.2, math.cos(a) * radius, cy, cz + math.sin(a) * radius, cols[i % #cols + 1], mat or M.Neon, CFrame.Angles(0, -a, 0))
+		end
+	end
 	-- fuego de verdad (solo en el mundo, no en los íconos)
 	function kit.Fire(px, py, pz, size, col, col2)
 		local att = Instance.new("Attachment")
@@ -729,9 +739,8 @@ DESIGNS.CosmicGod = function(k, col)
 	k.Face(1.1, -0.5, 0.22, { eye = 0.24, eyeCol = C(90, 160, 255), eyeGlow = true })
 	k.B(0.4, 0.4, 0.06, 0, 0.15, -0.47, C(255, 230, 90), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
 	k.B(0.4, 0.4, 0.06, 0, 0.15, -0.48, C(255, 250, 200), M.Neon)
+	k.Halo(2.05, -0.05, 0.5, 14, C(255, 230, 120))
 	for _, x in ipairs({ -1, 1 }) do
-		k.B(1.0, 0.1, 0.14, 0, 2.05, -0.05 + x * 0.45, C(255, 230, 120), M.Neon)
-		k.B(0.14, 0.1, 1.0, x * 0.45, 2.05, -0.05, C(255, 230, 120), M.Neon)
 		k.Wing(x, 0.55, 0.4, 0.2, { { 1.35, 0.8, WHITE }, { 1.1, 0.65, C(255, 240, 180) }, { 0.8, 0.5, GOLD } }, M.Neon)
 	end
 	k.B(0.8, 0.6, 0.12, 0, -0.75, 0.2, C(255, 240, 180), M.Neon, nil, 0.3) -- estela de luz abajo
@@ -744,16 +753,384 @@ DESIGNS.StarDragon = function(k, col)
 	for _, p in ipairs({ { 0.4, 0.3, -0.67 }, { -0.35, -0.1, -0.67 }, { 0.6, 1.3, -0.5 }, { -0.5, 0.2, 0.66 }, { 0.3, -0.2, 0.66 } }) do
 		k.B(0.1, 0.1, 0.06, p[1], p[2], p[3], C(255, 245, 160), M.Neon)
 	end
-	for _, x in ipairs({ -1, 1 }) do -- aureola
-		k.B(1.0, 0.1, 0.14, 0, 2.35, -0.3 + x * 0.45, C(255, 230, 120), M.Neon)
-		k.B(0.14, 0.1, 1.0, x * 0.45, 2.35, -0.3, C(255, 230, 120), M.Neon)
-	end
+	k.Halo(2.35, -0.3, 0.5, 14, C(255, 230, 120)) -- aureola redonda
 	k.Fire(0, 1.6, -0.3, 1.4, C(150, 110, 255), C(255, 240, 160))
+end
+
+
+---------------------------------------------------------------------------
+-- v16: BOSQUE ENCANTADO
+---------------------------------------------------------------------------
+DESIGNS.Mushling = function(k, col)
+	-- hongo con patitas: tallo crema con carita y sombrero escalonado con puntitos
+	local stem = C(250, 240, 220)
+	k.B(0.95, 0.9, 0.9, 0, 0, 0, stem)
+	k.Face(0.05, -0.46, 0.22, { eye = 0.24 })
+	k.B(1.7, 0.4, 1.7, 0, 0.62, 0, col)
+	k.B(1.3, 0.32, 1.3, 0, 0.98, 0, col)
+	k.B(0.8, 0.25, 0.8, 0, 1.26, 0, col)
+	for _, p in ipairs({ { 0.7, -0.7 }, { -0.72, 0.2 }, { 0.15, 0.74 }, { -0.4, -0.74 }, { 0.74, 0.45 } }) do
+		k.B(0.24, 0.06, 0.24, p[1], 0.84, p[2], WHITE)
+	end
+	for _, p in ipairs({ { 0.45, -0.5 }, { -0.45, 0.4 } }) do
+		k.B(0.22, 0.06, 0.22, p[1], 1.16, p[2], WHITE)
+	end
+	k.B(0.3, 0.2, 0.05, 0.42, 0.62, -0.86, WHITE)
+	k.B(0.24, 0.18, 0.05, -0.45, 0.66, -0.86, WHITE)
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.32, 0.25, 0.42, x * 0.25, -0.55, -0.05, darken(stem, 0.15))
+	end
+end
+
+DESIGNS.Deer = function(k, col)
+	-- cervatillo con manchitas blancas, patas largas y astas
+	local antler = C(235, 215, 170)
+	k.B(0.95, 0.8, 1.45, 0, 0, 0, col)
+	for _, p in ipairs({ { 0.3, 0.2 }, { -0.25, -0.3 }, { 0.1, 0.5 }, { -0.33, 0.42 }, { 0.32, -0.45 } }) do
+		k.B(0.16, 0.04, 0.16, p[1], 0.41, p[2], C(255, 245, 225))
+	end
+	legs4(k, 0.95, 1.45, -0.4, 0.24, 0.7, darken(col, 0.1), C(60, 40, 30))
+	k.B(0.45, 0.7, 0.45, 0, 0.6, -0.55, col, nil, CFrame.Angles(-0.25, 0, 0))
+	k.B(0.8, 0.75, 0.85, 0, 1.1, -0.8, col)
+	k.B(0.5, 0.35, 0.4, 0, 0.92, -1.35, lighten(col, 0.35))
+	k.B(0.18, 0.13, 0.06, 0, 1.02, -1.56, INKC)
+	k.Face(1.25, -1.23, 0.24, { mouth = false, eye = 0.22 })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.36, 0.18, 0.12, x * 0.52, 1.3, -0.7, col, nil, CFrame.Angles(0, 0, x * 0.3))
+		k.B(0.1, 0.45, 0.1, x * 0.22, 1.68, -0.75, antler)
+		k.B(0.25, 0.1, 0.1, x * 0.33, 1.86, -0.75, antler)
+		k.B(0.1, 0.28, 0.1, x * 0.44, 2.0, -0.75, antler)
+		k.B(0.1, 0.2, 0.1, x * 0.24, 2.0, -0.75, antler)
+	end
+	k.B(0.3, 0.3, 0.2, 0, 0.25, 0.8, WHITE)
+end
+
+DESIGNS.Fairy = function(k, col)
+	-- hadita con vestido de hojas, alas de luz, antenas y su lucecita de luciérnaga
+	local skin = C(255, 225, 200)
+	local hair = C(255, 220, 100)
+	k.B(0.7, 0.8, 0.6, 0, -0.15, 0, C(120, 220, 140))
+	k.B(0.95, 0.22, 0.85, 0, -0.55, 0, C(90, 200, 120))
+	k.B(0.95, 0.9, 0.85, 0, 0.65, 0, skin)
+	k.Face(0.6, -0.43, 0.2, { eye = 0.22 })
+	k.B(1.05, 0.35, 0.95, 0, 1.15, 0.05, hair)
+	k.B(1.05, 0.5, 0.2, 0, 0.85, 0.42, hair)
+	k.B(0.3, 0.55, 0.3, 0, 0.6, 0.62, hair)
+	for i = 0, 3 do -- flor en la cabeza
+		k.B(0.22, 0.08, 0.22, math.cos(i * math.pi / 2) * 0.16, 1.37, math.sin(i * math.pi / 2) * 0.16 - 0.1, C(255, 140, 200))
+	end
+	k.B(0.14, 0.1, 0.14, 0, 1.4, -0.1, C(255, 240, 120), M.Neon)
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, 0.3, 0.5, 0.35, { { 1.0, 0.75, lighten(col, 0.35) }, { 0.75, 0.55, col } }, M.Neon)
+		k.B(0.06, 0.5, 0.06, side * 0.2, 1.55, -0.05, INKC, nil, CFrame.Angles(0, 0, -side * 0.3))
+		k.B(0.14, 0.14, 0.14, side * 0.3, 1.8, -0.05, col, M.Neon)
+	end
+	k.B(0.3, 0.3, 0.3, 0, -0.3, 0.45, col, M.Neon)
+end
+
+DESIGNS.Treant = function(k, col)
+	-- arbolito que camina: tronco con cara tallada, ojos que brillan, copa con flores y brazos de rama
+	local leaf = C(70, 160, 70)
+	k.B(1.1, 1.5, 1.0, 0, 0.2, 0, col)
+	for _, x in ipairs({ -0.35, 0.38 }) do
+		k.B(0.08, 1.2, 0.05, x, 0.1, -0.52, darken(col, 0.3))
+	end
+	k.B(0.72, 0.52, 0.05, 0, 0.55, -0.51, darken(col, 0.45))
+	k.Face(0.55, -0.54, 0.2, { eye = 0.22, eyeCol = C(160, 255, 120), eyeGlow = true, blush = false, mouth = false })
+	k.B(0.3, 0.08, 0.05, 0, 0.2, -0.53, C(60, 35, 20))
+	k.B(1.9, 0.9, 1.7, 0, 1.35, 0, leaf)
+	k.B(1.4, 0.7, 1.3, 0, 1.95, 0.05, lighten(leaf, 0.12))
+	k.B(0.8, 0.5, 0.8, 0, 2.4, 0, lighten(leaf, 0.2))
+	for _, p in ipairs({ { 0.6, 1.55, -0.86, C(255, 120, 160) }, { -0.55, 1.3, -0.86, C(255, 240, 120) }, { 0.1, 2.0, -0.66, C(255, 120, 160) } }) do
+		k.B(0.22, 0.22, 0.06, p[1], p[2], p[3], p[4])
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		k.B(0.7, 0.22, 0.22, side * 0.85, 0.45, 0, col, nil, CFrame.Angles(0, 0, side * 0.5))
+		k.B(0.38, 0.38, 0.38, side * 1.18, 0.72, 0, leaf)
+		k.B(0.38, 0.45, 0.55, side * 0.3, -0.75, -0.08, darken(col, 0.15))
+	end
+end
+
+DESIGNS.ForestSpirit = function(k, col)
+	-- espíritu de luz: cuerpo brillante, astas de luz, alas de hoja y aureola redonda
+	local light = C(220, 255, 240)
+	k.B(1.1, 1.2, 1.0, 0, 0, 0, col, M.Neon, nil, 0.3)
+	k.B(0.8, 0.9, 0.7, 0, 0, 0, lighten(col, 0.5), M.Neon)
+	k.Face(0.2, -0.52, 0.24, { eye = 0.26, eyeCol = C(20, 60, 50), blush = false, mouth = false })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.1, 0.6, 0.1, x * 0.3, 0.85, 0, light, M.Neon, CFrame.Angles(0, 0, -x * 0.25))
+		k.B(0.35, 0.1, 0.1, x * 0.5, 1.05, 0, light, M.Neon)
+		k.B(0.1, 0.35, 0.1, x * 0.65, 1.2, 0, light, M.Neon)
+		k.B(0.1, 0.3, 0.1, x * 0.4, 1.3, 0, light, M.Neon)
+		k.Wing(x, 0.5, 0.1, 0.1, { { 0.9, 0.7, col }, { 0.65, 0.5, lighten(col, 0.4) } }, M.Neon)
+	end
+	for i = 1, 4 do
+		k.B(0.3 - i * 0.04, 0.06, 0.4 - i * 0.05, 0, -0.5 - i * 0.12, 0.3 + i * 0.25, C(120, 220, 110), nil, CFrame.Angles(0, i * 0.6, 0))
+	end
+	k.Halo(1.6, 0, 0.45, 12, C(220, 255, 200))
+end
+
+DESIGNS.Kitsune = function(k, col)
+	-- zorro blanco con marcas rojas, cascabel dorado y NUEVE colas con punta de fuego azul
+	local red = C(230, 60, 70)
+	k.B(1.0, 0.8, 1.3, 0, 0, 0, col)
+	k.B(1.25, 1.0, 1.0, 0, 0.8, -0.55, col)
+	k.Studs(0, 1.3, -0.55, 0.9, 0.6, col)
+	k.B(0.6, 0.38, 0.35, 0, 0.55, -1.2, col)
+	k.B(0.18, 0.14, 0.06, 0, 0.68, -1.4, INKC)
+	k.Face(0.95, -1.05, 0.3, { mouth = false, eyeCol = C(200, 40, 60) })
+	for _, x in ipairs({ -1, 1 }) do
+		local rot = CFrame.Angles(0, 0, math.rad(45))
+		k.B(0.45, 0.45, 0.2, x * 0.4, 1.32, -0.45, col, nil, rot)
+		k.B(0.22, 0.22, 0.04, x * 0.4, 1.3, -0.56, red, nil, rot)
+		k.B(0.26, 0.06, 0.04, x * 0.3, 1.15, -1.06, red)
+	end
+	k.B(0.1, 0.26, 0.04, 0, 1.12, -1.06, red)
+	k.B(1.05, 0.14, 0.15, 0, 0.33, -0.95, red)
+	k.B(0.24, 0.24, 0.08, 0, 0.18, -1.02, GOLD, M.Neon)
+	legs4(k, 1.0, 1.3, -0.4, 0.28, 0.4, col)
+	for n = 1, 9 do
+		local a = (n - 5) * 0.3
+		local v = Vector3.new(math.sin(a) * 0.9, 0.75, 0.6).Unit
+		local rot = CFrame.lookAt(Vector3.zero, v)
+		local base = Vector3.new(0, 0.15, 0.6)
+		local m, t = base + v * 0.55, base + v * 1.1
+		k.B(0.3, 0.3, 0.8, m.X, m.Y, m.Z, col, nil, rot)
+		k.B(0.34, 0.34, 0.3, t.X, t.Y, t.Z, C(110, 190, 255), M.Neon, rot)
+	end
+end
+
+---------------------------------------------------------------------------
+-- v16: REINO DULCE
+---------------------------------------------------------------------------
+DESIGNS.GummyBear = function(k, col)
+	-- osito de gomita (se ve un poquito transparente)
+	local function g(sx, sy, sz, px, py, pz, c)
+		return k.B(sx, sy, sz, px, py, pz, c or col, M.SmoothPlastic, nil, 0.15)
+	end
+	g(1.1, 1.1, 0.9, 0, 0, 0)
+	g(0.6, 0.6, 0.08, 0, -0.05, -0.47, lighten(col, 0.35))
+	g(1.2, 1.0, 0.95, 0, 1.0, -0.05)
+	g(0.55, 0.35, 0.3, 0, 0.78, -0.62, lighten(col, 0.2))
+	k.B(0.18, 0.12, 0.06, 0, 0.88, -0.78, darken(col, 0.5))
+	k.Face(1.15, -0.53, 0.3, { mouth = false, eye = 0.22 })
+	for _, x in ipairs({ -1, 1 }) do
+		g(0.35, 0.35, 0.25, x * 0.5, 1.6, -0.05)
+		g(0.3, 0.55, 0.3, x * 0.68, 0.15, -0.1)
+		g(0.38, 0.4, 0.42, x * 0.3, -0.72, -0.05)
+	end
+end
+
+DESIGNS.Cupcake = function(k, col)
+	-- cupcake: capacillo a rayas, crema en espiral, grageas y una cereza
+	local wrap = C(120, 200, 255)
+	k.B(1.1, 0.8, 1.1, 0, -0.2, 0, wrap)
+	for i = -2, 2 do
+		k.B(0.08, 0.8, 0.05, i * 0.22, -0.2, -0.56, lighten(wrap, 0.45))
+	end
+	k.B(1.3, 0.4, 1.3, 0, 0.35, 0, col)
+	k.B(1.0, 0.35, 1.0, 0, 0.72, 0, lighten(col, 0.15))
+	k.B(0.65, 0.3, 0.65, 0, 1.03, 0, lighten(col, 0.3))
+	k.B(0.35, 0.35, 0.35, 0, 1.35, 0, C(230, 30, 60))
+	k.B(0.05, 0.3, 0.05, 0.05, 1.65, 0, C(80, 140, 60), nil, CFrame.Angles(0, 0, -0.3))
+	k.Face(-0.12, -0.56, 0.26, { eye = 0.24 })
+	local sprinkles = { C(255, 230, 80), C(110, 220, 255), C(140, 230, 120), WHITE, C(255, 120, 80) }
+	for n, p in ipairs({ { 0.56, -0.58 }, { -0.58, -0.2 }, { 0.2, 0.58 }, { -0.4, 0.58 }, { 0.58, 0.3 }, { -0.1, -0.58 } }) do
+		k.B(0.2, 0.06, 0.08, p[1], 0.57, p[2], sprinkles[(n - 1) % #sprinkles + 1], nil, CFrame.Angles(0, n * 1.3, 0))
+	end
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.3, 0.22, 0.36, x * 0.3, -0.71, -0.05, darken(wrap, 0.1))
+	end
+end
+
+DESIGNS.CottonSheep = function(k, col)
+	-- oveja de algodón de azúcar: lana en bolitas de dos tonos, carita crema
+	local face = C(255, 232, 215)
+	local light = lighten(col, 0.35)
+	k.B(1.3, 1.0, 1.4, 0, 0, 0, col)
+	for n, p in ipairs({ { 0.45, 0.4, 0.3, 0.6 }, { -0.45, 0.4, -0.2, 0.6 }, { 0, 0.58, 0.45, 0.55 }, { 0.5, -0.05, -0.52, 0.5 },
+		{ -0.5, 0.05, 0.55, 0.55 }, { 0.1, 0.5, -0.4, 0.5 } }) do
+		k.B(p[4], p[4], p[4], p[1], p[2], p[3], n % 2 == 0 and col or light)
+	end
+	k.B(0.75, 0.7, 0.6, 0, 0.35, -0.85, face)
+	k.B(0.9, 0.35, 0.5, 0, 0.78, -0.8, light)
+	k.Face(0.35, -1.16, 0.18, { eye = 0.2 })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.4, 0.15, 0.25, x * 0.52, 0.5, -0.8, face, nil, CFrame.Angles(0, 0, x * 0.3))
+	end
+	k.B(0.35, 0.22, 0.12, 0.3, 0.98, -0.95, C(130, 210, 255)) -- moñito
+	legs4(k, 1.1, 1.2, -0.5, 0.25, 0.4, C(240, 200, 220))
+end
+
+DESIGNS.Gingerbread = function(k, col)
+	-- galleta de jengibre con glaseado blanco y botones de caramelo
+	k.B(1.0, 1.0, 0.55, 0, 0, 0, col)
+	k.B(1.15, 1.0, 0.6, 0, 1.0, 0, col)
+	k.Face(1.08, -0.31, 0.25, { eye = 0.22, mouth = false })
+	k.B(0.45, 0.07, 0.04, 0, 0.8, -0.32, WHITE)
+	k.B(0.07, 0.1, 0.04, -0.24, 0.85, -0.32, WHITE)
+	k.B(0.07, 0.1, 0.04, 0.24, 0.85, -0.32, WHITE)
+	for n, c in ipairs({ C(230, 40, 60), C(90, 200, 90), C(255, 215, 60) }) do
+		k.B(0.2, 0.2, 0.06, 0, 0.3 - (n - 1) * 0.3, -0.3, c)
+	end
+	for i = -2, 2 do -- glaseado en zigzag arriba de la cabeza
+		k.B(0.2, 0.06, 0.62, i * 0.22, 1.45 + (i % 2) * 0.05, 0, WHITE)
+	end
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.5, 0.35, 0.45, x * 0.72, 0.2, 0, col, nil, CFrame.Angles(0, 0, x * 0.3))
+		k.B(0.06, 0.38, 0.48, x * 0.94, 0.29, 0, WHITE, nil, CFrame.Angles(0, 0, x * 0.3))
+		k.B(0.4, 0.5, 0.5, x * 0.27, -0.72, 0, col)
+		k.B(0.42, 0.06, 0.52, x * 0.27, -0.86, 0, WHITE)
+	end
+end
+
+DESIGNS.JellyKing = function(k, col)
+	-- rey gelatina: cubo transparente con cereza adentro, corona y capa
+	k.B(1.4, 1.2, 1.3, 0, 0, 0, col, M.Glass, nil, 0.35)
+	k.B(1.2, 0.15, 1.1, 0, -0.62, 0, darken(col, 0.2), M.SmoothPlastic, nil, 0.2)
+	k.B(0.45, 0.45, 0.45, 0.25, -0.2, 0.1, C(230, 40, 70))
+	k.B(0.05, 0.35, 0.05, 0.3, 0.12, 0.1, C(80, 140, 60))
+	k.Face(0.15, -0.67, 0.3, { eye = 0.26 })
+	k.B(1.0, 0.25, 0.9, 0, 0.73, 0, GOLD)
+	for _, x in ipairs({ -0.38, 0, 0.38 }) do
+		k.B(0.2, 0.32, 0.2, x, 1.0, -0.3, GOLD)
+		k.B(0.2, 0.32, 0.2, x, 1.0, 0.3, GOLD)
+	end
+	k.B(0.16, 0.16, 0.05, 0, 0.73, -0.46, C(255, 60, 120), M.Neon)
+	k.B(1.3, 0.95, 0.1, 0, 0.0, 0.72, C(200, 40, 70))
+	k.B(1.32, 0.16, 0.14, 0, 0.45, 0.72, WHITE)
+end
+
+DESIGNS.CandyDragon = function(k, col)
+	dragon(k, { color = col, belly = WHITE, horn = C(255, 230, 90), spike = C(130, 230, 255), wing = C(150, 220, 255) })
+	-- grageas de colores sobre el lomo
+	for n, p in ipairs({ { 0.35, 0.51, 0.2 }, { -0.3, 0.51, -0.25 }, { 0.15, 0.51, 0.5 }, { -0.4, 0.51, 0.35 } }) do
+		k.B(0.2, 0.06, 0.08, p[1], p[2], p[3], ({ C(255, 230, 80), C(110, 220, 255), C(140, 230, 120), WHITE })[n], nil, CFrame.Angles(0, n * 1.2, 0))
+	end
+	-- paleta en la punta de la cola (círculo de cubitos)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		k.B(0.16, 0.16, 0.1, math.cos(a) * 0.28, 0.75 + math.sin(a) * 0.28, 2.05, i % 2 == 0 and C(255, 90, 150) or WHITE)
+	end
+	k.B(0.2, 0.2, 0.12, 0, 0.75, 2.05, C(255, 230, 80))
+end
+
+---------------------------------------------------------------------------
+-- v16: PALACIO CELESTIAL
+---------------------------------------------------------------------------
+DESIGNS.CloudPuff = function(k, col)
+	-- nubecita esponjosa que suelta gotitas de lluvia
+	k.B(1.4, 0.9, 1.0, 0, 0, 0, col)
+	for _, p in ipairs({ { -0.55, 0.35, 0.05, 0.7 }, { 0.5, 0.4, 0.05, 0.8 }, { 0, 0.6, 0.15, 0.7 }, { -0.85, -0.05, 0.05, 0.5 }, { 0.85, -0.05, 0.05, 0.55 } }) do
+		k.B(p[4], p[4], p[4] * 0.9, p[1], p[2], p[3], p[4] > 0.6 and col or C(225, 235, 255))
+	end
+	k.Face(0, -0.51, 0.26, { eye = 0.22 })
+	for i = -1, 1 do
+		k.B(0.1, 0.18, 0.1, i * 0.35, -0.62 - math.abs(i) * 0.12, 0, C(120, 190, 255), M.Neon)
+	end
+end
+
+DESIGNS.Pegasus = function(k, col)
+	-- caballo alado blanco con melena celeste, cascos dorados y grandes alas de plumas
+	local mane = C(140, 200, 255)
+	k.B(1.0, 0.85, 1.55, 0, 0, 0, col)
+	legs4(k, 1.0, 1.55, -0.42, 0.28, 0.7, col, GOLD)
+	k.B(0.5, 0.75, 0.5, 0, 0.6, -0.6, col, nil, CFrame.Angles(-0.25, 0, 0))
+	k.B(0.8, 0.8, 0.9, 0, 1.15, -0.85, col)
+	k.B(0.5, 0.36, 0.5, 0, 0.94, -1.45, lighten(col, 0.3))
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.08, 0.06, 0.04, x * 0.1, 1.0, -1.71, C(150, 140, 170))
+		local rot = CFrame.Angles(0, 0, math.rad(45))
+		k.B(0.22, 0.22, 0.12, x * 0.28, 1.6, -0.7, col, nil, rot)
+	end
+	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.2, eyeCol = C(40, 70, 140) })
+	for i = 1, 5 do
+		k.B(0.22, 0.24, 0.26, 0, 1.62 - i * 0.14, -0.45 + i * 0.06, i % 2 == 0 and mane or lighten(mane, 0.4))
+		k.B(0.26, 0.2, 0.26, 0, 0.3 - i * 0.12, 0.85 + i * 0.04, i % 2 == 0 and mane or lighten(mane, 0.4))
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, 0.5, 0.3, 0, { { 1.35, 0.8, WHITE }, { 1.05, 0.65, C(230, 240, 255) }, { 0.75, 0.5, lighten(mane, 0.5) } })
+	end
+end
+
+DESIGNS.SkyWhale = function(k, col)
+	-- ballena que nada entre las nubes, con panza blanca, aletas y chorrito de agua
+	k.B(1.3, 1.1, 1.9, 0, 0, 0, col)
+	k.B(1.0, 0.35, 1.6, 0, -0.55, -0.1, C(235, 245, 255))
+	for i = 0, 3 do
+		k.B(1.02, 0.05, 0.06, 0, -0.73, -0.65 + i * 0.35, lighten(col, 0.45))
+	end
+	k.Studs(0, 0.55, 0.1, 1.0, 1.2, col)
+	k.Face(0.1, -0.96, 0.4, { eye = 0.22 })
+	k.B(0.7, 0.6, 0.7, 0, 0.1, 1.25, col)
+	k.B(1.4, 0.18, 0.5, 0, 0.35, 1.62, darken(col, 0.1))
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, 0.65, -0.25, -0.2, { { 0.6, 0.45, darken(col, 0.1) } })
+	end
+	k.B(0.14, 0.5, 0.14, 0, 0.85, -0.4, C(170, 230, 255), M.Neon, nil, 0.3)
+	for _, x in ipairs({ -1, 0, 1 }) do
+		k.B(0.16, 0.16, 0.16, x * 0.22, 1.15 - math.abs(x) * 0.12, -0.4, C(190, 235, 255), M.Neon, nil, 0.2)
+	end
+end
+
+DESIGNS.Griffin = function(k, col)
+	-- grifo: cabeza de águila blanca, cuerpo de león dorado y alas de plumas
+	local feather = C(250, 245, 235)
+	k.B(1.05, 0.9, 1.5, 0, 0, 0, col)
+	legs4(k, 1.05, 1.5, -0.45, 0.3, 0.4, col)
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.34, 0.12, 0.42, x * 0.33, -0.86, -0.62, C(240, 200, 60))
+	end
+	k.B(1.15, 0.35, 0.5, 0, 0.4, -0.62, feather)
+	k.B(1.0, 1.0, 0.95, 0, 0.85, -0.75, feather)
+	k.B(0.5, 0.3, 0.45, 0, 0.75, -1.4, C(255, 200, 50))
+	k.B(0.3, 0.2, 0.2, 0, 0.58, -1.55, C(230, 170, 40))
+	k.Face(1.0, -1.23, 0.26, { mouth = false, eye = 0.22, eyeCol = C(60, 40, 20), blush = false })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.15, 0.35, 0.15, x * 0.35, 1.45, -0.55, feather, nil, CFrame.Angles(0.3, 0, -x * 0.3))
+		k.Wing(x, 0.5, 0.35, 0.1, { { 1.3, 0.8, C(150, 100, 60) }, { 1.05, 0.65, C(190, 140, 90) }, { 0.75, 0.5, feather } })
+	end
+	k.B(0.18, 0.18, 0.8, 0, 0.15, 1.1, col, nil, CFrame.Angles(0.5, 0, 0))
+	k.B(0.35, 0.35, 0.35, 0, 0.5, 1.48, darken(col, 0.4))
+end
+
+DESIGNS.Thunderbird = function(k, col)
+	-- ave del trueno: azul tormenta con rayos amarillos que brillan
+	local bolt = C(255, 230, 70)
+	bird(k, { color = col, w = 1.3, h = 1.35, d = 1.2, belly = C(120, 150, 240), beak = bolt, feet = bolt,
+		feathers = { { 1.25, 0.85, col }, { 1.0, 0.7, bolt }, { 0.75, 0.55, lighten(col, 0.35) } }, wingMat = M.SmoothPlastic })
+	-- rayo en el pecho (zigzag)
+	for n, p in ipairs({ { 0.1, 0.05 }, { -0.05, -0.12 }, { 0.08, -0.29 }, { -0.07, -0.46 } }) do
+		k.B(0.22, 0.17, 0.06, p[1], p[2], -0.64, bolt, M.Neon, CFrame.Angles(0, 0, n % 2 == 0 and 0.5 or -0.5))
+	end
+	-- cresta de rayos
+	for i = -1, 1 do
+		k.B(0.14, 0.5 - math.abs(i) * 0.12, 0.14, i * 0.18, 0.92, 0.05 + math.abs(i) * 0.1, bolt, M.Neon, CFrame.Angles(-0.3, 0, -i * 0.4))
+	end
+	-- cola larga
+	for i = 1, 3 do
+		k.B(0.5 - i * 0.08, 0.12, 0.45, 0, -0.1 - i * 0.05, 0.6 + i * 0.35, i % 2 == 1 and col or bolt)
+	end
+	k.Fire(0, 0.9, 0.05, 1.2, C(120, 170, 255), bolt)
+end
+
+DESIGNS.CelestialDragon = function(k, col)
+	-- dragón celestial: blanco perlado, cuernos dorados, alas de luz, aureola ARCOÍRIS redonda
+	dragon(k, { color = col, belly = C(255, 230, 150), fly = true, wing = C(255, 235, 170), wingMat = M.Neon, spike = C(140, 220, 255),
+		horn = GOLD, eyeCol = C(90, 170, 255), eyeGlow = true })
+	k.Halo(2.4, -0.3, 0.55, 18, RAINBOW)
+	-- nubecitas bajo las patas
+	for _, p in ipairs({ { -0.6, -0.85, -0.4 }, { 0.6, -0.85, -0.4 }, { 0, -0.95, 0.4 } }) do
+		k.B(0.6, 0.3, 0.5, p[1], p[2], p[3], WHITE, nil, nil, 0.1)
+	end
+	k.Fire(0, 1.6, -0.3, 1.4, C(255, 240, 180), C(170, 220, 255))
 end
 
 local FLOAT = {
 	SunPhoenix = true, GoldDragon = true, IceDragon = true, MagmaDragon = true, StarDragon = true,
 	Crystal = true, Comet = true, Nebula = true, BlackHole = true, CosmicGod = true,
+	Fairy = true, ForestSpirit = true, CloudPuff = true, Pegasus = true, SkyWhale = true, Griffin = true,
+	Thunderbird = true, CelestialDragon = true,
 }
 
 ---------------------------------------------------------------------------

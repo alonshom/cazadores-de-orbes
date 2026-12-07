@@ -6,7 +6,11 @@
 	  Glaciar  → nieve cayendo
 	  Volcán   → brasas que suben y ceniza que cae
 	  Cosmos   → estrellitas que titilan
-	Además, un tinte de color suave distinto en cada isla.
+	  Bosque   → luciérnagas y hojas que caen
+	  Dulce    → chispitas de colores (como grageas) y azúcar brillante
+	  Celestial→ destellos dorados y plumitas
+	Además, un tinte de color suave y un CIELO distinto en cada isla (hora del
+	día, color del aire, neblina y nubes), con cambio suave al cruzar de isla.
 	En celulares se emiten la mitad de partículas.
 ]]
 
@@ -102,7 +106,64 @@ local THEMES = {
 			Size = seq(3, 5), Transparency = fade(0.12), LightEmission = 1, RotSpeed = NumberRange.new(-15, 15),
 			Color = ColorSequence.new(Color3.fromRGB(150, 110, 255), Color3.fromRGB(90, 200, 255)) },
 	},
+	Forest = {
+		Tint = Color3.fromRGB(240, 255, 244),
+		{ Name = "Luciernagas", Anchor = "Around", Texture = TEX.Spark, Rate = 16, Lifetime = NumberRange.new(4, 7),
+			Speed = NumberRange.new(0.3, 1), Spread = 180, Accel = Vector3.new(0.2, 0.25, 0.1),
+			Size = twinkle(0.5), Transparency = fade(0.95), LightEmission = 1,
+			Color = ColorSequence.new(Color3.fromRGB(210, 255, 120), Color3.fromRGB(120, 255, 200)) },
+		{ Name = "Hojas", Anchor = "Top", Texture = TEX.Soft, Rate = 6, Lifetime = NumberRange.new(8, 11),
+			Speed = NumberRange.new(1, 2), Spread = 40, Accel = Vector3.new(1.5, -0.9, 0.8),
+			Size = seq(0.4), Transparency = fade(0.85), LightEmission = 0, RotSpeed = NumberRange.new(-120, 120),
+			Color = ColorSequence.new(Color3.fromRGB(90, 170, 70), Color3.fromRGB(200, 170, 60)) },
+	},
+	Candy = {
+		Tint = Color3.fromRGB(255, 244, 250),
+		{ Name = "Grageas", Anchor = "Top", Texture = TEX.Soft, Rate = 12, Lifetime = NumberRange.new(7, 10),
+			Speed = NumberRange.new(1.5, 3), Spread = 35, Accel = Vector3.new(0.5, -0.8, 0.4),
+			Size = seq(0.3), Transparency = fade(0.95), LightEmission = 0.3, RotSpeed = NumberRange.new(-180, 180),
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 150)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 220, 80)),
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(110, 210, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 230, 120)) }) },
+		{ Name = "Azucar", Anchor = "Around", Texture = TEX.Spark, Rate = 10, Lifetime = NumberRange.new(2, 4),
+			Speed = NumberRange.new(0.2, 0.6), Spread = 180, Accel = Vector3.zero,
+			Size = twinkle(0.35), Transparency = fade(0.85), LightEmission = 1,
+			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 190, 230)) },
+	},
+	Sky = {
+		Tint = Color3.fromRGB(255, 252, 240),
+		{ Name = "Destellos", Anchor = "Around", Texture = TEX.Spark, Rate = 18, Lifetime = NumberRange.new(2.5, 4.5),
+			Speed = NumberRange.new(0.3, 0.8), Spread = 180, Accel = Vector3.new(0, 0.3, 0),
+			Size = twinkle(0.45), Transparency = fade(0.9), LightEmission = 1,
+			Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), Color3.fromRGB(255, 255, 255)) },
+		{ Name = "Plumas", Anchor = "Top", Texture = TEX.Soft, Rate = 5, Lifetime = NumberRange.new(9, 12),
+			Speed = NumberRange.new(0.8, 1.6), Spread = 40, Accel = Vector3.new(1, -0.5, 0.6),
+			Size = seq(0.45), Transparency = fade(0.9), LightEmission = 0.2, RotSpeed = NumberRange.new(-90, 90),
+			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255)) },
+	},
 }
+
+-- CIELO de cada isla: hora del día, color del aire (Atmosphere), luz de ambiente y nubes.
+-- (solo cambia en TU pantalla: cada jugador ve el cielo de la isla donde está)
+local SKIES = {
+	Meadow = { Clock = 14.6, Ambient = Color3.fromRGB(150, 155, 170), Air = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
+		Density = 0.25, Haze = 1.2, Glare = 0.1, Cover = 0.55, CloudColor = Color3.fromRGB(255, 255, 255) },
+	Desert = { Clock = 16.2, Ambient = Color3.fromRGB(175, 155, 135), Air = Color3.fromRGB(255, 222, 175), Decay = Color3.fromRGB(225, 150, 90),
+		Density = 0.32, Haze = 2.2, Glare = 0.35, Cover = 0.3, CloudColor = Color3.fromRGB(255, 240, 215) },
+	Ice = { Clock = 10.5, Ambient = Color3.fromRGB(165, 180, 205), Air = Color3.fromRGB(220, 238, 255), Decay = Color3.fromRGB(150, 190, 235),
+		Density = 0.36, Haze = 1.8, Glare = 0.2, Cover = 0.75, CloudColor = Color3.fromRGB(235, 245, 255) },
+	Volcano = { Clock = 18.1, Ambient = Color3.fromRGB(170, 120, 105), Air = Color3.fromRGB(255, 150, 100), Decay = Color3.fromRGB(120, 50, 40),
+		Density = 0.42, Haze = 2.6, Glare = 0.4, Cover = 0.7, CloudColor = Color3.fromRGB(110, 90, 90) },
+	Cosmos = { Clock = 21.6, Ambient = Color3.fromRGB(165, 145, 215), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
+		Density = 0.3, Haze = 1, Glare = 0, Cover = 0, CloudColor = Color3.fromRGB(150, 120, 220) },
+	Forest = { Clock = 16.9, Ambient = Color3.fromRGB(135, 165, 140), Air = Color3.fromRGB(175, 230, 185), Decay = Color3.fromRGB(60, 110, 75),
+		Density = 0.4, Haze = 2.2, Glare = 0.15, Cover = 0.6, CloudColor = Color3.fromRGB(225, 245, 225) },
+	Candy = { Clock = 13.2, Ambient = Color3.fromRGB(185, 160, 180), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
+		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
+	Sky = { Clock = 12.2, Ambient = Color3.fromRGB(185, 185, 200), Air = Color3.fromRGB(232, 242, 255), Decay = Color3.fromRGB(255, 230, 170),
+		Density = 0.2, Haze = 0.6, Glare = 0.5, Cover = 0.8, CloudColor = Color3.fromRGB(255, 255, 255) },
+}
+-- mientras una isla no tenga su música subida, suena la de otra parecida
+local MUSIC_FALLBACK = { Forest = "Meadow", Candy = "Meadow", Sky = "Ice" }
 
 -- dónde va cada "caja" emisora respecto al jugador, y su tamaño
 local ANCHORS = {
@@ -180,6 +241,10 @@ local musicGroup
 local tracks = {} -- [theme] = Sound
 local function setMusic(theme)
 	local id = Config.Music and Config.Music[theme]
+	if (not id or id == "") and MUSIC_FALLBACK[theme] then
+		theme = MUSIC_FALLBACK[theme]
+		id = Config.Music and Config.Music[theme]
+	end
 	if not musicGroup then
 		musicGroup = Instance.new("SoundGroup")
 		musicGroup.Name = "Musica"
@@ -221,11 +286,42 @@ function Ambience.SetMusicOn(on)
 	end
 end
 
+local skyTweens = {}
+local function setSky(theme)
+	local def = SKIES[theme]
+	if not def then
+		return
+	end
+	for _, tw in ipairs(skyTweens) do
+		tw:Cancel()
+	end
+	skyTweens = {}
+	local info = TweenInfo.new(4, Enum.EasingStyle.Sine)
+	local function tween(obj, props)
+		if obj then
+			local tw = TweenService:Create(obj, info, props)
+			tw:Play()
+			table.insert(skyTweens, tw)
+		end
+	end
+	tween(Lighting, { ClockTime = def.Clock, OutdoorAmbient = def.Ambient })
+	tween(Lighting:FindFirstChildOfClass("Atmosphere"), { Color = def.Air, Decay = def.Decay, Density = def.Density, Haze = def.Haze, Glare = def.Glare })
+	tween(workspace.Terrain:FindFirstChildOfClass("Clouds"), { Cover = def.Cover, Color = def.CloudColor })
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	sky.StarCount = theme == "Cosmos" and 6000 or 3000
+	sky.MoonAngularSize = theme == "Cosmos" and 22 or 11
+end
+
 local function setTheme(theme)
 	if theme == currentTheme then
 		return
 	end
 	setMusic(theme)
+	setSky(theme)
 	if currentTheme and emitters[currentTheme] then
 		for _, e in ipairs(emitters[currentTheme]) do
 			e.Enabled = false -- las que ya están en el aire terminan solas (transición suave)

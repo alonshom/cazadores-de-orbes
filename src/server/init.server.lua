@@ -40,6 +40,7 @@ local Combat = require(script.CombatService)
 local Quests = require(script.QuestService)
 local Teams = require(script.TeamService)
 local Boss = require(script.BossService)
+local Arena = require(script.ArenaService)
 
 local dirty = {}
 local Deps = {
@@ -55,6 +56,7 @@ local Deps = {
 	Quests = Quests,
 	Teams = Teams,
 	Boss = Boss,
+	Arena = Arena,
 }
 function Deps.MarkDirty(player)
 	dirty[player] = true
@@ -84,6 +86,7 @@ Combat.Init(Deps)
 Quests.Init(Deps)
 Teams.Init(Deps)
 Boss.Init(Deps)
+Arena.Init(Deps)
 
 -- Acciones del cliente ---------------------------------------------------
 local handlers = {
