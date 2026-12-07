@@ -1258,7 +1258,7 @@ local function makePet(petId, golden, parent, preview)
 	end
 	-- Legendario+: aureola redonda flotando sobre la cabeza (gira y sube/baja)
 	local halo
-	if (order >= 5 or (golden and order >= 3)) and not k.hasHalo then
+	if (order >= 5 or (golden and order >= 3)) and (not k.hasHalo or order >= 7) then
 		local center = Instance.new("Part")
 		center.Name = "Aureola"
 		center.Size = Vector3.one * 0.1
@@ -1278,13 +1278,13 @@ local function makePet(petId, golden, parent, preview)
 		weld.C0 = base
 		weld.Parent = center
 		halo = { weld = weld, base = base, parts = {} }
-		local rings = order >= 6 and 2 or 1
+		local rings = k.hasHalo and 0 or (order >= 6 and 2 or 1) -- (si el diseño ya trae aureola, solo se pone la corona)
 		for ring = 1, rings do
 			local r = (ring == 1 and 0.55 or 0.75) * math.clamp(maxX / s, 0.8, 1.3)
 			local n = ring == 1 and 14 or 18
 			for i = 0, n - 1 do
 				local ang = i / n * math.pi * 2
-				local col = order >= 7 and not golden and RAINBOW[i % #RAINBOW + 1] or (ring == 1 and (order >= 6 and rcol or GOLD) or lighten(rcol, 0.4))
+				local col = order >= 7 and not golden and RAINBOW[i % #RAINBOW + 1] or (ring == 1 and GOLD or lighten(rcol, 0.25))
 				local part = k.B(0.16, 0.09, 0.2, math.cos(ang) * r, (ring - 1) * 0.12, math.sin(ang) * r, col, M.Neon, CFrame.Angles(0, -ang, 0), nil, center)
 				part:SetAttribute("NoFoot", true)
 				table.insert(halo.parts, part)

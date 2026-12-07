@@ -109,7 +109,7 @@ local THEMES = {
 			Color = ColorSequence.new(Color3.fromRGB(150, 110, 255), Color3.fromRGB(90, 200, 255)) },
 	},
 	Forest = {
-		Tint = Color3.fromRGB(240, 255, 244),
+		Tint = Color3.fromRGB(255, 232, 214), -- atardecer cálido
 		{ Name = "Luciernagas", Anchor = "Around", Texture = TEX.Spark, Rate = 16, Lifetime = NumberRange.new(4, 7),
 			Speed = NumberRange.new(0.3, 1), Spread = 180, Accel = Vector3.new(0.2, 0.25, 0.1),
 			Size = twinkle(0.5), Transparency = fade(0.95), LightEmission = 1,
@@ -157,8 +157,8 @@ local SKIES = {
 		Density = 0.42, Haze = 2.6, Glare = 0.4, Cover = 0.7, CloudColor = Color3.fromRGB(110, 90, 90) },
 	Cosmos = { Exposure = -0.15, Sat = -0.12, Clock = 21.6, Ambient = Color3.fromRGB(130, 120, 165), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
 		Density = 0.3, Haze = 1, Glare = 0, Cover = 0, CloudColor = Color3.fromRGB(150, 120, 220) },
-	Forest = { Exposure = 0.05, Sat = 0.05, Clock = 17.35, Ambient = Color3.fromRGB(150, 180, 160), Air = Color3.fromRGB(255, 200, 150), Decay = Color3.fromRGB(150, 90, 140),
-		Density = 0.3, Haze = 1.6, Glare = 0.3, Cover = 0.4, Rays = 0.08, CloudColor = Color3.fromRGB(225, 245, 225) },
+	Forest = { Exposure = 0.1, Sat = 0.08, Clock = 17.7, Ambient = Color3.fromRGB(150, 180, 160), Air = Color3.fromRGB(255, 200, 150), Decay = Color3.fromRGB(150, 90, 140),
+		Density = 0.32, Haze = 2.4, Glare = 0.7, Cover = 0.4, Rays = 0.1, CloudColor = Color3.fromRGB(225, 245, 225) },
 	Candy = { Exposure = -0.35, Sat = -0.15, Clock = 13.2, Ambient = Color3.fromRGB(155, 145, 155), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
 	Sky = { Exposure = -0.2, Sat = -0.05, Rays = 0.1, Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
