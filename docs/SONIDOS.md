@@ -54,3 +54,14 @@ En `Config.lua`:
 - `Config.MusicVolume` controla la música.
 
 En el juego, el botón 🎵 (bajo VENDER) silencia o activa la música.
+
+## v16: música de las 3 islas nuevas
+
+| Archivo | Isla | Clave en `Config.Music` |
+|---|---|---|
+| `audio/MusicBosque.ogg` | Bosque Encantado | `Forest` |
+| `audio/MusicDulce.ogg` | Reino Dulce | `Candy` |
+| `audio/MusicCelestial.ogg` | Palacio Celestial | `Sky` |
+
+Súbelos igual que los otros (Gestor de recursos → Importar) y pega sus IDs.
+Mientras estén vacíos, esas islas usan la música de otra isla parecida.
