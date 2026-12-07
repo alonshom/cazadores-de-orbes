@@ -2098,7 +2098,7 @@ end
 local FALL_STYLE = {
 	water = { Color = rgb(120, 200, 255), Mat = M.Glass, Transp = 0.3, Mist = rgb(230, 245, 255) },
 	lava = { Color = rgb(255, 110, 30), Mat = M.Neon, Transp = 0, Mist = rgb(255, 170, 60) },
-	chocolate = { Color = rgb(110, 60, 35), Mat = M.Glass, Transp = 0, Mist = rgb(255, 200, 230) },
+	chocolate = { Color = rgb(170, 105, 62), Mat = M.Glass, Transp = 0.12, Mist = rgb(255, 200, 230), Sprinkles = true },
 	light = { Color = rgb(255, 225, 140), Mat = M.Neon, Transp = 0.25, Mist = rgb(255, 245, 200) },
 	stars = { Color = rgb(170, 120, 255), Mat = M.Neon, Transp = 0.35, Mist = rgb(220, 200, 255) },
 }
@@ -2114,15 +2114,45 @@ local function waterfall(center, radius, angle, depth, kind)
 	-- arroyo sobre la playa que llega al borde
 	deco({ Size = Vector3.new(9, 0.4, 16), CFrame = cf * CFrame.new(0, FLOOR_Y - 1.2, 7.5), Color = fs.Color, Material = fs.Mat,
 		Transparency = fs.Transp, CanCollide = false, CastShadow = false, Parent = Roots })
-	local fall = deco({ Size = Vector3.new(9, len, 1.6), CFrame = cf * CFrame.new(0, FLOOR_Y - 1.2 - len / 2, 0.8), Color = fs.Color,
-		Material = fs.Mat, Transparency = fs.Transp, CanCollide = false, CastShadow = false, Parent = Roots })
-	local att = make("Attachment", { Position = Vector3.new(0, len / 2 - 1, 0), Parent = fall })
+	-- la caída se hace por tramos: cada vez más ancha y más transparente, hasta deshacerse en neblina
+	local segs = 7
+	local segLen = len / segs
+	local top = FLOOR_Y - 1.2
+	local fall
+	for n = 1, segs do
+		local f = (n - 1) / (segs - 1)
+		local part = deco({ Size = Vector3.new(9 + f * 6, segLen + 0.1, 1.6), CFrame = cf * CFrame.new(0, top - (n - 0.5) * segLen, 0.8 + f * 1.5),
+			Color = fs.Color:Lerp(fs.Mist, f * 0.5), Material = fs.Mat, Transparency = fs.Transp + (1 - fs.Transp) * (f ^ 1.6) * 0.85,
+			CanCollide = false, CastShadow = false, Parent = Roots })
+		if n == 1 then
+			fall = part
+		end
+		if n == segs then
+			-- neblina donde se deshace la cascada
+			make("ParticleEmitter", {
+				Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(fs.Mist),
+				Size = NumberSequence.new(10, 22), Transparency = NumberSequence.new(0.5, 1), Lifetime = NumberRange.new(3, 5),
+				Rate = 8, Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(60, 60), EmissionDirection = Enum.NormalId.Bottom,
+				LightEmission = kind == "water" and 0.2 or 0.8, Parent = part,
+			})
+		end
+	end
+	local att = make("Attachment", { Position = Vector3.new(0, segLen / 2 - 1, 0), Parent = fall })
 	make("ParticleEmitter", {
 		Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(fs.Mist),
 		Size = NumberSequence.new(3, 7), Transparency = NumberSequence.new(0.55, 1), Lifetime = NumberRange.new(3, 5),
 		Rate = 10, Speed = NumberRange.new(10, 16), EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(12, 12),
 		LightEmission = kind == "water" and 0.2 or 0.8, Parent = att,
 	})
+	if fs.Sprinkles then -- chispas de colores (grageas) cayendo con el chocolate
+		make("ParticleEmitter", {
+			Texture = "rbxasset://textures/particles/sparkles_main.dds",
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 90, 150)), ColorSequenceKeypoint.new(0.5, rgb(255, 220, 80)),
+				ColorSequenceKeypoint.new(1, rgb(110, 210, 255)) }),
+			Size = NumberSequence.new(1.2, 0.4), Lifetime = NumberRange.new(3, 4), Rate = 14, Speed = NumberRange.new(14, 20),
+			EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(15, 15), LightEmission = 0.6, Parent = att,
+		})
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -2329,9 +2359,11 @@ function World.Build()
 			local depth = floatingRoot(shape.Pos, shape.R, themeName, shape.Main)
 			if shape.Main then
 				local fallKind = (ROOT[themeName] or {}).Fall
-				for _ = 1, 20 do
-					local a = rng:NextNumber(0, math.pi * 2)
-					if not nearBridge(a, 0.5) then
+				-- primer lado sin puente (empezando en un ángulo al azar; siempre encuentra uno)
+				local start = rng:NextNumber(0, math.pi * 2)
+				for n = 0, 62 do
+					local a = start + n * 0.1
+					if not nearBridge(a, 0.4) then
 						waterfall(shape.Pos, shape.R, a, depth, fallKind)
 						break
 					end

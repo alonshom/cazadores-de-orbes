@@ -265,11 +265,11 @@ local function build()
 		e.Parent = seaPart
 		return e
 	end
-	seaEmitter = cloudLayer(70, 6, 0.25)
-	seaEmitter2 = cloudLayer(40, 5, 0.45)
+	seaEmitter = cloudLayer(120, 14, 0.15)
+	seaEmitter2 = cloudLayer(70, 10, 0.35)
 	-- que el mar de nubes ya esté lleno al entrar
-	seaEmitter:Emit(math.floor(120 * rateK))
-	seaEmitter2:Emit(math.floor(90 * rateK))
+	seaEmitter:Emit(math.floor(300 * rateK))
+	seaEmitter2:Emit(math.floor(200 * rateK))
 end
 
 local function zoneAt(x)
@@ -403,7 +403,7 @@ function Ambience.Init()
 			part.CFrame = CFrame.new(pos + ANCHORS[name].Offset)
 		end
 		if seaPart then
-			seaPart.CFrame = CFrame.new(pos.X, -190, pos.Z)
+			seaPart.CFrame = CFrame.new(pos.X, -175, pos.Z)
 		end
 		local now = os.clock()
 		if now - lastCheck > 0.5 then
