@@ -1779,21 +1779,31 @@ local function ambience(i)
 						piece(Vector3.new(0.6, 0.6, 9), side * 4, y, 0, dark, M.Wood)
 					end
 				end
-				-- piso con una trampilla: la escalera sube POR DENTRO de la torre y sale por el hueco del piso.
-				-- Así las cuatro barandas quedan completas y nadie se cae caminando arriba.
-				piece(Vector3.new(4.5, 1, 12), -3.75, H + 0.5, 0, wood, M.WoodPlanks)
-				piece(Vector3.new(4.5, 1, 12), 3.75, H + 0.5, 0, wood, M.WoodPlanks)
-				piece(Vector3.new(3, 1, 2.5), 0, H + 0.5, -4.75, wood, M.WoodPlanks)
-				piece(Vector3.new(3, 1, 6.5), 0, H + 0.5, 2.75, wood, M.WoodPlanks)
+				-- piso completo y barandas con una entrada al frente (ahí llega la escalera caracol)
+				piece(Vector3.new(12, 1, 12), 0, H + 0.5, 0, wood, M.WoodPlanks)
 				piece(Vector3.new(12, 2.6, 0.5), 0, H + 2.3, 5.8, dark, M.Wood)
-				piece(Vector3.new(12, 2.6, 0.5), 0, H + 2.3, -5.8, dark, M.Wood)
 				piece(Vector3.new(0.5, 2.6, 12), -5.8, H + 2.3, 0, dark, M.Wood)
 				piece(Vector3.new(0.5, 2.6, 12), 5.8, H + 2.3, 0, dark, M.Wood)
-				-- paredes invisibles altas sobre las barandas
+				piece(Vector3.new(4, 2.6, 0.5), -4, H + 2.3, -5.8, dark, M.Wood)
+				piece(Vector3.new(4, 2.6, 0.5), 4, H + 2.3, -5.8, dark, M.Wood)
+				-- paredes invisibles altas sobre las barandas (no te caes caminando arriba)
 				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, 5.8, dark, M.Wood, { Transparency = 1 })
-				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
 				piece(Vector3.new(0.5, 9, 12), -5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
 				piece(Vector3.new(0.5, 9, 12), 5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(4, 9, 0.5), -4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(4, 9, 0.5), 4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
+				-- descanso entre la entrada y la escalera
+				piece(Vector3.new(4, 1, 4.6), 0, H + 0.5, -8.1, wood, M.WoodPlanks)
+				-- ESCALERA CARACOL alrededor de la torre: escalones de 1 de alto que se suben caminando
+				-- (termina justo en el descanso de la entrada; si sales por la entrada, caes en la escalera)
+				local steps = H + 1
+				local dA = 2.5 / 10 -- cada escalón avanza 2.5 studs por el borde
+				for k = 1, steps do
+					local a = -math.pi / 2 - (steps - k) * dA - dA * 0.6
+					local y = k * (H + 1) / steps
+					deco({ Size = Vector3.new(3.2, 1, 3), CFrame = tcf * CFrame.new(math.cos(a) * 10, y - 0.5, math.sin(a) * 10) * CFrame.Angles(0, -a, 0),
+						Color = k % 2 == 0 and wood or wood:Lerp(dark, 0.3), Material = M.WoodPlanks })
+				end
 				-- techo con bandera del color de la isla
 				for _, x in ipairs({ -5.6, 5.6 }) do
 					for _, z in ipairs({ -5.6, 5.6 }) do
@@ -1804,9 +1814,7 @@ local function ambience(i)
 				piece(Vector3.new(8, 1.5, 8), 0, H + 9.7, 0, Config.Zones[i].Color, M.SmoothPlastic)
 				piece(Vector3.new(0.3, 6, 0.3), 0, H + 13, 0, dark, M.Wood)
 				piece(Vector3.new(3, 1.8, 0.15), 1.6, H + 15, 0, Color3.fromRGB(255, 255, 255), M.Fabric, { CanCollide = false })
-				-- escalera de mano (TrussPart: se puede trepar) dentro de la torre, hasta la trampilla
-				make("TrussPart", { Anchored = true, Size = Vector3.new(2, H + 2, 2), CFrame = tcf * CFrame.new(0, (H + 2) / 2, -2),
-					Color = wood, Material = M.Wood, Parent = Decor })
+
 				-- catalejo mirando al mar
 				piece(Vector3.new(0.4, 2.4, 0.4), 0, H + 2.2, 3.5, dark, M.Metal)
 				deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 0.8, 0.8),
@@ -2335,6 +2343,11 @@ function World.Build()
 	Lighting.EnvironmentSpecularScale = 0.8
 	Lighting.Ambient = Color3.fromRGB(110, 110, 125)
 	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 170)
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:IsA("Atmosphere") or child:IsA("BloomEffect") or child:IsA("SunRaysEffect") or child:IsA("ColorCorrectionEffect") then
+			child:Destroy() -- (el place guardado ya traía unos: quedaban repetidos y tapaban el cielo de cada isla)
+		end
+	end
 	make("Atmosphere", { Density = 0.25, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
 		Glare = 0.1, Haze = 1.2, Parent = Lighting })
 	-- brillo moderado: antes el "bloom" hacía que lo neón encandilara
