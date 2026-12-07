@@ -174,10 +174,58 @@ local function zoneAt(x)
 	return math.clamp(i, 1, #Config.Zones)
 end
 
+-- Música: una canción por isla; al cruzar de isla una baja y la otra sube (fundido)
+local SoundService = game:GetService("SoundService")
+local musicGroup
+local tracks = {} -- [theme] = Sound
+local function setMusic(theme)
+	local id = Config.Music and Config.Music[theme]
+	if not musicGroup then
+		musicGroup = Instance.new("SoundGroup")
+		musicGroup.Name = "Musica"
+		musicGroup.Volume = 1
+		musicGroup.Parent = SoundService
+	end
+	if id and id ~= "" and not tracks[theme] then
+		local s = Instance.new("Sound")
+		s.Name = "Musica_" .. theme
+		s.SoundId = id
+		s.Looped = true
+		s.Volume = 0
+		s.SoundGroup = musicGroup
+		s.Parent = SoundService
+		tracks[theme] = s
+	end
+	for t, s in pairs(tracks) do
+		if t == theme then
+			if not s.IsPlaying then
+				s:Play()
+			end
+			TweenService:Create(s, TweenInfo.new(2.5, Enum.EasingStyle.Sine), { Volume = Config.MusicVolume or 0.28 }):Play()
+		elseif s.IsPlaying then
+			local fadeOut = TweenService:Create(s, TweenInfo.new(2, Enum.EasingStyle.Sine), { Volume = 0 })
+			fadeOut:Play()
+			fadeOut.Completed:Connect(function()
+				if s.Volume < 0.01 then
+					s:Pause() -- se pausa para retomarla donde iba si vuelves a esa isla
+				end
+			end)
+		end
+	end
+end
+
+-- Silenciar/activar la música (lo usa el botón 🎵 de la interfaz)
+function Ambience.SetMusicOn(on)
+	if musicGroup then
+		musicGroup.Volume = on and 1 or 0
+	end
+end
+
 local function setTheme(theme)
 	if theme == currentTheme then
 		return
 	end
+	setMusic(theme)
 	if currentTheme and emitters[currentTheme] then
 		for _, e in ipairs(emitters[currentTheme]) do
 			e.Enabled = false -- las que ya están en el aire terminan solas (transición suave)

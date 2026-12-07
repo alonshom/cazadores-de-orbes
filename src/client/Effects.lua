@@ -191,6 +191,12 @@ function Effects.Collect(list)
 	end
 	-- el tono sube con el combo: la recompensa "suena" cada vez mejor
 	Effects.Play("Collect", 1 + math.min(combo, 24) * 0.02)
+	for _, item in ipairs(list) do
+		if item[4] then
+			Effects.Play("CollectGold")
+			break
+		end
+	end
 	if combo >= 5 then
 		comboLabel.Text = "COMBO x" .. combo
 		comboLabel.Visible = true
@@ -280,7 +286,7 @@ end
 
 function Effects.Reward(amount)
 	bigNumber("🎁 +" .. Util.Format(amount) .. " 💰", Color3.fromRGB(120, 255, 140))
-	Effects.Play("Sell", 1.1)
+	Effects.Play("Chest")
 	flyCoins(16)
 end
 
@@ -526,7 +532,7 @@ function Effects.Handle(kind, ...)
 		local victim, dropped = ...
 		Effects.LastCombat = 0
 		Effects.Play("KO")
-		bigNumber("⚔️ ¡Eliminaste a " .. victim .. "!", Color3.fromRGB(255, 120, 120))
+		bigNumber("🏆 ¡Derrotaste a " .. victim .. "!", Color3.fromRGB(255, 120, 120))
 		if dropped > 0 then
 			Effects.Toast("💰 ¡Soltó " .. Util.Format(dropped) .. " orbes! Recógelos rápido", "gold")
 		end
@@ -534,7 +540,7 @@ function Effects.Handle(kind, ...)
 		local killer, dropped = ...
 		Effects.LastCombat = 0
 		Effects.Play("KO", 0.8)
-		bigNumber(killer and ("💀 Te eliminó " .. killer) or "💀 Has caído", Color3.fromRGB(255, 90, 90))
+		bigNumber(killer and ("💫 Te derrotó " .. killer) or "💫 ¡Ups! Te caíste", Color3.fromRGB(255, 90, 90))
 		if dropped > 0 then
 			Effects.Toast("Perdiste " .. Util.Format(dropped) .. " orbes de tu mochila. ¡Vende más seguido!", "warn")
 		end

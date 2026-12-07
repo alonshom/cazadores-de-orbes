@@ -402,7 +402,7 @@ Config.QuestPool = {
 	{ Id = "Orbs", Text = "Recoge %d orbes", Goals = { 150, 300, 500 }, Reward = 400 },
 	{ Id = "Sell", Text = "Vende %d veces", Goals = { 5, 10, 15 }, Reward = 300 },
 	{ Id = "Hatch", Text = "Abre %d huevos", Goals = { 3, 6, 10 }, Reward = 500 },
-	{ Id = "Kill", Text = "Elimina a %d jugadores", Goals = { 1, 3, 5 }, Reward = 700 },
+	{ Id = "Kill", Text = "Derrota a %d jugadores", Goals = { 1, 3, 5 }, Reward = 700 },
 	{ Id = "Boss", Text = "Golpea al jefe %d veces", Goals = { 10, 25, 40 }, Reward = 800 },
 	{ Id = "Golden", Text = "Recoge %d orbes dorados o de botín", Goals = { 3, 6, 10 }, Reward = 600 },
 	{ Id = "Chest", Text = "Encuentra %d cofres secretos", Goals = { 1, 2, 3 }, Reward = 500 },
@@ -442,28 +442,44 @@ Config.Team = {
 Config.Chest = { Cooldown = 900, Reward = 250 }
 
 ---------------------------------------------------------------------------
--- SONIDOS — cámbialos por audios del Creator Store (rbxassetid://...)
--- "" = sin sonido. Los rbxasset:// vienen incluidos con el cliente de Roblox.
+-- SONIDOS Y MÚSICA — los audios están en la carpeta "audio" del proyecto (hechos con ElevenLabs).
+-- Súbelos a Roblox (Asset Manager > Bulk Import) y pega aquí su "rbxassetid://NUMERO".
+-- Mientras estén vacíos ("") ese sonido simplemente no suena.
 ---------------------------------------------------------------------------
 Config.Sounds = {
-	-- Sube los .mp3 (de tu proyecto de ElevenLabs) a Roblox y pega aquí su "rbxassetid://NUMERO".
-	-- Mientras estén vacíos ("") ese sonido simplemente no suena.
-	Collect = "", -- recoger orbe (suena con tono ascendente en combos)
-	Sell = "", -- vender (caja registradora + monedas)
-	Click = "", -- botones
-	HatchShake = "", -- huevo temblando
-	Reveal = "", -- huevo abriéndose
-	Rare = "", -- fanfarria legendaria
-	Upgrade = "", -- mejora comprada / zona desbloqueada
-	Swing = "", -- golpe de arma
-	Hit = "", -- impacto
-	KO = "", -- eliminación
-	Ambience = "", -- olas del mar (en bucle)
-	Music = "", -- música de fondo opcional (en bucle)
+	Collect = "", -- audio/Collect.mp3      recoger orbe (sube de tono con el combo)
+	CollectGold = "", -- audio/CollectGold.mp3  recoger orbe dorado
+	Sell = "", -- audio/Sell.mp3         vender
+	Click = "", -- audio/Click.mp3        botones
+	Open = "", -- audio/Open.mp3         abrir un menú
+	Error = "", -- audio/Error.mp3        no alcanza el dinero / acción no válida
+	BagFull = "", -- audio/BagFull.mp3      mochila llena
+	HatchShake = "", -- audio/HatchShake.mp3   huevo temblando
+	Reveal = "", -- audio/Reveal.mp3       huevo abriéndose
+	Rare = "", -- audio/Rare.mp3         mascota legendaria o mejor
+	PetEquip = "", -- audio/PetEquip.mp3     equipar mascota
+	Upgrade = "", -- audio/Upgrade.mp3      mejora comprada
+	Unlock = "", -- audio/Unlock.mp3       zona desbloqueada
+	Rebirth = "", -- audio/Rebirth.mp3      renacer
+	Chest = "", -- audio/Chest.mp3        cofres, recompensas y misiones
+	Swing = "", -- audio/Swing.mp3        golpe de arma
+	Hit = "", -- audio/Hit.mp3          impacto
+	KO = "", -- audio/KO.mp3           derrota
+	Ambience = "", -- audio/Ambience.ogg     olas del mar (en bucle)
 }
+-- Música de fondo: una canción por isla, cambia suavemente al cruzar de isla
+Config.Music = {
+	Meadow = "", -- audio/MusicPradera.ogg
+	Desert = "", -- audio/MusicDesierto.ogg
+	Ice = "", -- audio/MusicGlaciar.ogg
+	Volcano = "", -- audio/MusicVolcan.ogg
+	Cosmos = "", -- audio/MusicCosmos.ogg
+}
+Config.MusicVolume = 0.28
 Config.SoundVolumes = {
-	Collect = 0.25, Sell = 0.6, Click = 0.35, HatchShake = 0.5, Reveal = 0.6, Rare = 0.7,
-	Upgrade = 0.5, Swing = 0.5, Hit = 0.6, KO = 0.7, Ambience = 0.35, Music = 0.2,
+	Collect = 0.22, CollectGold = 0.45, Sell = 0.55, Click = 0.3, Open = 0.3, Error = 0.35, BagFull = 0.45,
+	HatchShake = 0.5, Reveal = 0.6, Rare = 0.65, PetEquip = 0.45, Upgrade = 0.5, Unlock = 0.6, Rebirth = 0.65,
+	Chest = 0.55, Swing = 0.45, Hit = 0.55, KO = 0.6, Ambience = 0.22,
 }
 
 return Config

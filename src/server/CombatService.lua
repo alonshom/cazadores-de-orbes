@@ -424,15 +424,15 @@ local function onDied(victim, position)
 		local s = streaks[killer]
 		Deps.Effect(killer, "Killed", victim.DisplayName, dropped)
 		if kData then
-			Deps.Stats.AddHistory(kData, "⚔️ Eliminaste a " .. victim.DisplayName
+			Deps.Stats.AddHistory(kData, "🏆 Derrotaste a " .. victim.DisplayName
 				.. (dropped > 0 and (" y le robaste " .. Util.Format(dropped) .. " orbes") or ""))
 		end
 		if data then
-			Deps.Stats.AddHistory(data, "💀 " .. killer.DisplayName .. " te eliminó"
+			Deps.Stats.AddHistory(data, "💫 " .. killer.DisplayName .. " te derrotó"
 				.. (dropped > 0 and (" y te robó " .. Util.Format(dropped) .. " orbes") or ""))
 		end
 		Deps.Effect(victim, "Died", killer.DisplayName, dropped)
-		Deps.Announce("⚔️ " .. killer.DisplayName .. " eliminó a " .. victim.DisplayName
+		Deps.Announce("🏆 " .. killer.DisplayName .. " derrotó a " .. victim.DisplayName
 			.. (dropped > 0 and (" y soltó " .. Util.Format(dropped) .. " orbes") or ""), Color3.fromRGB(255, 110, 110))
 		if s == 3 or s == 5 or s == 10 or (s > 10 and s % 5 == 0) then
 			Deps.Announce("🔥 " .. killer.DisplayName .. " lleva una racha de " .. s .. " bajas!", Color3.fromRGB(255, 160, 40))

@@ -18,6 +18,11 @@ local Ambience = require(script.Ambience)
 
 local Client = { State = nil, StateTime = os.clock() }
 
+-- Sonido al lograr cada acción
+local ACTION_SOUNDS = {
+	BuyZone = "Unlock", Rebirth = "Rebirth", Equip = "PetEquip", EquipBest = "PetEquip", Fuse = "Reveal",
+}
+
 function Client.Action(name, ...)
 	local ok, res = pcall(Remotes.Action.InvokeServer, Remotes.Action, name, ...)
 	if not ok then
@@ -25,6 +30,9 @@ function Client.Action(name, ...)
 	end
 	if res and not res.ok and res.err then
 		Effects.Toast(res.err, "warn")
+		Effects.Play("Error")
+	elseif res and res.ok and ACTION_SOUNDS[name] then
+		Effects.Play(ACTION_SOUNDS[name])
 	end
 	return res
 end
@@ -59,7 +67,8 @@ function Client.SetState(state)
 end
 
 Effects.Init()
-Ambience.Init() -- partículas y tinte según la isla
+Ambience.Init() -- partículas, tinte y música según la isla
+Effects.SetMusicOn = Ambience.SetMusicOn
 UI.Init(Client, Effects)
 PetVisuals.Init()
 
@@ -167,8 +176,8 @@ TextChatService.OnIncomingMessage = function(message)
 	return nil
 end
 
--- Ambiente (olas) y música de fondo en bucle
-for _, name in ipairs({ "Ambience", "Music" }) do
+-- Ambiente (olas) en bucle. La música por isla la maneja Ambience.lua
+for _, name in ipairs({ "Ambience" }) do
 	if Config.Sounds[name] ~= "" then
 		local loop = Instance.new("Sound")
 		loop.Name = name

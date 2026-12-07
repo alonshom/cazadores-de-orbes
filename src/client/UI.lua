@@ -244,6 +244,19 @@ local function buildHud()
 	end)
 	hud.sellReadyAt = 0
 
+	-- botón para silenciar/activar la música (bajo VENDER)
+	local musicOn = true
+	local musicBtn
+	musicBtn = button({ Size = UDim2.fromOffset(60, 50), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0.42, 44),
+		Color = Color3.fromRGB(150, 90, 255), Text = "🎵", Radius = 14, Parent = gui }, function()
+		musicOn = not musicOn
+		musicBtn.Text = musicOn and "🎵" or "🔇"
+		musicBtn.BackgroundColor3 = musicOn and Color3.fromRGB(150, 90, 255) or GRAY
+		if Effects.SetMusicOn then
+			Effects.SetMusicOn(musicOn)
+		end
+	end)
+
 	-- botón "comprar isla" (aparece al acercarte a la puerta de la siguiente isla)
 	hud.zoneBuy = button({ Size = UDim2.fromOffset(320, 74), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150),
 		Color = GOLD, Text = "", Radius = 18, Parent = gui }, function()
@@ -414,7 +427,7 @@ Panels.Weapons = {
 	render = function(s)
 		listLayout(8)
 		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 0, TextColor3 = Color3.fromRGB(230, 230, 240), TextWrapped = true,
-			Text = "Al eliminar a alguien suelta el " .. math.floor(Config.PvP.DropPercent * 100) .. "% de los orbes de su MOCHILA. Las monedas vendidas están a salvo. Sin PvP en zonas 🛡️ seguras.",
+			Text = "Al derrotar a alguien suelta el " .. math.floor(Config.PvP.DropPercent * 100) .. "% de los orbes de su MOCHILA. Las monedas vendidas están a salvo. Sin PvP en zonas 🛡️ seguras.",
 			Parent = panelContent })
 		for i, w in ipairs(Config.Weapons) do
 			local r = row(i, 74)
@@ -900,7 +913,7 @@ Panels.Index = {
 			end
 			for i, entry in ipairs(s.History or {}) do
 				local r = row(i, 50)
-				local color = string.find(entry.X, "💀") and Color3.fromRGB(255, 150, 150)
+				local color = string.find(entry.X, "💫") and Color3.fromRGB(255, 150, 150)
 					or (string.find(entry.X, "⚔️") or string.find(entry.X, "🎯")) and Color3.fromRGB(255, 220, 120)
 					or Color3.fromRGB(220, 230, 255)
 				text({ Size = UDim2.new(1, -120, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), Text = entry.X, TextWrapped = true,
@@ -1125,6 +1138,7 @@ function UI.Open(name, eggId)
 		autoHatch = false
 	end
 	current = { name = name, eggId = eggId, sig = nil }
+	Effects.Play("Open")
 	panelTitle.Text = Panels[name].title
 	panel.Visible = true
 	local scale = panel:FindFirstChildOfClass("UIScale")
@@ -1249,6 +1263,10 @@ function UI.Init(client, effects)
 
 		local ratio = math.clamp(s.Orbs / s.Capacity, 0, 1)
 		local full = ratio >= 1
+		if full and not hud.wasFull then
+			Effects.Play("BagFull")
+		end
+		hud.wasFull = full
 		hud.bag.Text = full and "¡LLENA! ¡VENDE!" or (Util.Format(s.Orbs) .. " / " .. Util.Format(s.Capacity))
 		hud.bagFill.Size = UDim2.new(0, math.floor(178 * ratio + 0.5), 1, -8)
 		local pulse = full and (0.5 + 0.5 * math.sin(os.clock() * 8)) or 0

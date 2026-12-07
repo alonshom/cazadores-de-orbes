@@ -25,7 +25,7 @@ function L.CreateLeaderstats(player)
 	rebirths.Name = "♻️ Renacer"
 	rebirths.Parent = folder
 	local kills = Instance.new("IntValue")
-	kills.Name = "⚔️ Bajas"
+	kills.Name = "🏆 Victorias"
 	kills.Parent = folder
 	folder.Parent = player
 end
@@ -35,7 +35,7 @@ function L.UpdateLeaderstats(player, data)
 	if folder then
 		folder["💰 Monedas"].Value = Util.Format(data.Coins)
 		folder["♻️ Renacer"].Value = data.Rebirths
-		folder["⚔️ Bajas"].Value = data.Kills
+		folder["🏆 Victorias"].Value = data.Kills
 	end
 end
 
