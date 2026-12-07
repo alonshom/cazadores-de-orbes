@@ -176,8 +176,8 @@ TextChatService.OnIncomingMessage = function(message)
 	return nil
 end
 
--- Ambiente (olas) en bucle. La música por isla la maneja Ambience.lua
-for _, name in ipairs({ "Ambience" }) do
+-- (v18: las islas flotan en el cielo, así que ya no suenan las olas del mar)
+for _, name in ipairs({}) do
 	if Config.Sounds[name] ~= "" then
 		local loop = Instance.new("Sound")
 		loop.Name = name

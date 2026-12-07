@@ -173,6 +173,8 @@ local ANCHORS = {
 	Around = { Offset = Vector3.new(0, 6, 0), Size = Vector3.new(90, 26, 90), Direction = Enum.NormalId.Top },
 	Ground = { Offset = Vector3.new(0, -3, 0), Size = Vector3.new(90, 1, 90), Direction = Enum.NormalId.Top },
 }
+-- MAR DE NUBES muy abajo de las islas flotantes (sigue al jugador en X/Z; el color cambia con la isla)
+local seaPart, seaEmitter, seaEmitter2
 
 local folder, parts = nil, {}
 local emitters = {} -- [theme] = { emitter, ... }
@@ -230,6 +232,44 @@ local function build()
 	tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "TinteIsla"
 	tint.Parent = Lighting
+
+	seaPart = Instance.new("Part")
+	seaPart.Name = "MarDeNubes"
+	seaPart.Anchored = true
+	seaPart.CanCollide = false
+	seaPart.CanQuery = false
+	seaPart.CanTouch = false
+	seaPart.CastShadow = false
+	seaPart.Transparency = 1
+	seaPart.Size = Vector3.new(900, 1, 900)
+	seaPart.CFrame = CFrame.new(0, -190, 0)
+	seaPart.Parent = folder
+	local function cloudLayer(size, rate, transp)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = TEX.Soft
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Size = NumberSequence.new(size, size * 1.3)
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, transp),
+			NumberSequenceKeypoint.new(0.8, transp), NumberSequenceKeypoint.new(1, 1),
+		})
+		e.Lifetime = NumberRange.new(25, 35)
+		e.Rate = rate * rateK
+		e.Speed = NumberRange.new(0.2, 0.6)
+		e.SpreadAngle = Vector2.new(10, 10)
+		e.RotSpeed = NumberRange.new(-3, 3)
+		e.Rotation = NumberRange.new(0, 360)
+		e.LightEmission = 0.15
+		e.LightInfluence = 0.6
+		e.Color = ColorSequence.new(Color3.new(1, 1, 1))
+		e.Parent = seaPart
+		return e
+	end
+	seaEmitter = cloudLayer(70, 6, 0.25)
+	seaEmitter2 = cloudLayer(40, 5, 0.45)
+	-- que el mar de nubes ya esté lleno al entrar
+	seaEmitter:Emit(math.floor(120 * rateK))
+	seaEmitter2:Emit(math.floor(90 * rateK))
 end
 
 local function zoneAt(x)
@@ -312,6 +352,10 @@ local function setSky(theme)
 	tween(Lighting:FindFirstChildOfClass("SunRaysEffect"), { Intensity = def.Rays or 0.03 })
 	tween(Lighting:FindFirstChildOfClass("Atmosphere"), { Color = def.Air, Decay = def.Decay, Density = def.Density, Haze = def.Haze, Glare = def.Glare })
 	tween(workspace.Terrain:FindFirstChildOfClass("Clouds"), { Cover = def.Cover, Color = def.CloudColor })
+	if seaEmitter then
+		seaEmitter.Color = ColorSequence.new(def.CloudColor)
+		seaEmitter2.Color = ColorSequence.new(def.CloudColor:Lerp(def.Air, 0.4))
+	end
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	if not sky then
 		sky = Instance.new("Sky")
@@ -357,6 +401,9 @@ function Ambience.Init()
 		local pos = root and root.Position or workspace.CurrentCamera.Focus.Position
 		for name, part in pairs(parts) do
 			part.CFrame = CFrame.new(pos + ANCHORS[name].Offset)
+		end
+		if seaPart then
+			seaPart.CFrame = CFrame.new(pos.X, -190, pos.Z)
 		end
 		local now = os.clock()
 		if now - lastCheck > 0.5 then

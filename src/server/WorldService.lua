@@ -1,6 +1,7 @@
 --[[
-	WorldService — construye un archipiélago con Terrain (islas, playas,
-	colinas y un mar que llega al horizonte), lo decora según el tema de cada
+	WorldService — construye un archipiélago de ISLAS FLOTANTES en el cielo
+	(cada una con su "raíz" de roca colgante según la temática, cascadas que
+	caen al vacío y puentes entre ellas), lo decora según el tema de cada
 	isla, hace aparecer orbes compartidos y botín de PvP, y valida la
 	recolección en el servidor.
 ]]
@@ -17,10 +18,12 @@ local World = {}
 local Deps
 local Map, Decor, OrbFolder
 local Ground -- suelo de bloques con studs (se puede detectar con rayos al instante)
+local Roots -- raíces de roca bajo las islas flotantes
 local orbs = {} -- [part] = { Zone, Value, Color, Golden, Fixed }
 local zoneCount = {}
 local lastFullWarn = {}
 local lastGoSell = {}
+local lastZone = {} -- última isla (desbloqueada) donde estuvo cada jugador: ahí reaparece si se cae al vacío
 local rng = Random.new()
 
 local R = Config.IslandRadius
@@ -144,17 +147,8 @@ local function buildSea()
 	local T = workspace.Terrain
 	T:Clear()
 	local first, last = zoneCenter(1), zoneCenter(#Config.Zones)
-	-- el mar se llena por tramos (un solo bloque gigante puede fallar con 8 islas)
-	local x0, x1 = first.X - 1600, last.X + 1600
-	local chunk = 600
-	local x = x0
-	while x < x1 do
-		local w = math.min(chunk, x1 - x)
-		local cx = x + w / 2
-		T:FillBlock(CFrame.new(cx, -34, 0), Vector3.new(w, 8, 3200), M.Sand)
-		T:FillBlock(CFrame.new(cx, -17, 0), Vector3.new(w, 26, 3200), M.Water)
-		x += chunk
-	end
+	-- (v18: ya no hay mar: las islas flotan en el cielo; abajo solo hay cielo y nubes)
+	local _ = first and last
 	T.WaterColor = Color3.fromRGB(20, 165, 200)
 	T.WaterTransparency = 0.55
 	T.WaterReflectance = 0.35
@@ -216,13 +210,6 @@ local function nearBridge(a, tolerance)
 	return false
 end
 
--- Un trozo de tierra redondo: playa suave + meseta plana a la altura 0
--- (el terreno queda escondido BAJO el suelo de bloques; solo da forma a la orilla)
-local function landmass(center, radius, theme)
-	local T = workspace.Terrain
-	T:FillCylinder(CFrame.new(center + Vector3.new(0, -20.5, 0)), 27, radius + 12, theme.Shore)
-	T:FillCylinder(CFrame.new(center + Vector3.new(0, -16, 0)), 24, radius, theme.Top)
-end
 
 ---------------------------------------------------------------------------
 -- SUELO DE BLOQUES (estilo "juguete": cuadros de dos tonos con studs)
@@ -341,9 +328,7 @@ local function buildIsland(i)
 	local themeName = Config.Zones[i].Theme
 	local theme = THEMES[themeName]
 
-	for _, shape in ipairs(Config.ZoneShapes(i)) do
-		landmass(shape.Pos, shape.R, theme)
-	end
+	local _ = theme -- (la tierra de abajo ahora son raíces de roca: ver floatingRoot)
 	local st = TILE_STYLE[themeName] or TILE_STYLE.Meadow
 	local pathZones, holes = {}, {}
 
@@ -1992,6 +1977,155 @@ local function skyClouds(folder)
 end
 
 ---------------------------------------------------------------------------
+-- ISLAS FLOTANTES: "raíz" de roca colgante bajo cada isla (según la temática)
+---------------------------------------------------------------------------
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+local ROOT = {
+	Meadow = { Bands = { rgb(150, 100, 60), rgb(132, 88, 52), rgb(120, 100, 80), rgb(140, 95, 58) }, Hang = "roots",
+		HangCol = { rgb(110, 75, 45), rgb(90, 175, 60) }, Fringe = rgb(95, 185, 65), Fall = "water" },
+	Desert = { Bands = { rgb(225, 165, 95), rgb(242, 205, 135), rgb(205, 135, 75), rgb(232, 182, 112) }, Hang = "stone",
+		HangCol = { rgb(210, 145, 85), rgb(235, 190, 120) } },
+	Ice = { Bands = { rgb(230, 242, 255), rgb(175, 212, 245), rgb(145, 192, 238) }, Hang = "icicle",
+		HangCol = { rgb(190, 235, 255), rgb(225, 245, 255) }, HangMat = M.Ice, Fringe = rgb(250, 252, 255), Fall = "water" },
+	Volcano = { Bands = { rgb(62, 48, 46), rgb(46, 37, 37), rgb(78, 57, 52) }, Hang = "stone",
+		HangCol = { rgb(52, 42, 42), rgb(70, 52, 48) }, Glow = rgb(255, 110, 30), Fall = "lava" },
+	Cosmos = { Bands = { rgb(62, 46, 118), rgb(46, 35, 92), rgb(82, 62, 152) }, Hang = "crystal",
+		HangCol = { rgb(175, 120, 255), rgb(90, 220, 255), rgb(255, 130, 230) }, HangMat = M.Neon, Fall = "stars" },
+	Forest = { Bands = { rgb(95, 65, 42), rgb(80, 56, 38), rgb(72, 92, 52), rgb(88, 62, 40) }, Hang = "roots",
+		HangCol = { rgb(105, 72, 45), rgb(70, 145, 62) }, Fringe = rgb(70, 160, 75), Glow = rgb(200, 255, 120), Fall = "water" },
+	Candy = { Bands = { rgb(125, 72, 45), rgb(152, 92, 56), rgb(110, 62, 40) }, Hang = "candy",
+		HangCol = { rgb(255, 120, 185), rgb(120, 210, 255), rgb(255, 220, 90), rgb(150, 230, 120) }, Fringe = rgb(255, 238, 245), Fall = "chocolate" },
+	Sky = { Bands = { rgb(248, 248, 255), rgb(228, 232, 252), rgb(252, 250, 245) }, Hang = "crystal",
+		HangCol = { rgb(255, 215, 100), rgb(255, 245, 200) }, HangMat = M.Neon, Trim = rgb(255, 200, 70), Fall = "light" },
+}
+
+-- una "gota" colgante que se afina hacia abajo (estalactita, carámbano, cristal, raíz...)
+local function hangDrop(pos, len, width, col, mat, style)
+	local segs = 3
+	local y = pos.Y
+	for n = 1, segs do
+		local w = width * (1 - (n - 1) / segs * 0.75)
+		local h = len / segs
+		local off = style == "roots" and Vector3.new(rng:NextNumber(-1, 1) * width * 0.4, 0, rng:NextNumber(-1, 1) * width * 0.4) or Vector3.zero
+		deco({ Size = Vector3.new(w, h + 0.2, w), CFrame = CFrame.new(pos.X + off.X, y - h / 2, pos.Z + off.Z) * CFrame.Angles(0, rng:NextNumber(0, 1.5), 0),
+			Color = col, Material = mat or M.SmoothPlastic, Transparency = mat == M.Ice and 0.15 or 0,
+			CanCollide = false, CastShadow = false, Parent = Roots })
+		y -= h
+	end
+	return Vector3.new(pos.X, y, pos.Z)
+end
+
+local function floatingRoot(center, radius, themeName, main)
+	local rs = ROOT[themeName] or ROOT.Meadow
+	local r0 = radius + 10
+	local layerH = 6
+	local L = math.max(4, math.floor((22 + radius * 0.45) / layerH + 0.5))
+	local step = main and 12 or 8
+	local topY = FLOOR_Y - 4.4 -- justo bajo la playa
+	local layers = {}
+	for k = 1, L do
+		local f = (k - 1) / L
+		local r = math.max(step * 0.6, r0 * (1 - f) ^ 0.75)
+		local ox = k > 1 and rng:NextNumber(-1, 1) * r * 0.04 or 0
+		local oz = k > 1 and rng:NextNumber(-1, 1) * r * 0.04 or 0
+		local y = topY - layerH / 2 - (k - 1) * layerH
+		local col = rs.Bands[(k - 1) % #rs.Bands + 1]:Lerp(Color3.new(0, 0, 0), f * 0.25)
+		voxelDisc(CFrame.new(center.X + ox, y, center.Z + oz), r, step, layerH + 0.05, function(row)
+			return row % 2 == 0 and col or col:Lerp(Color3.new(1, 1, 1), 0.06)
+		end, { Parent = Roots, CanCollide = true, Material = M.Plastic })
+		-- Palacio Celestial: franjas doradas brillantes entre capas de mármol
+		if rs.Trim and k % 3 == 2 then
+			voxelDisc(CFrame.new(center.X + ox, y + layerH / 2, center.Z + oz), r + 0.8, step, 0.9, rs.Trim,
+				{ Parent = Roots, Material = M.Neon })
+		end
+		-- Volcán: grietas de lava brillando en los costados
+		if rs.Glow and themeName == "Volcano" then
+			for _ = 1, main and 5 or 2 do
+				local a = rng:NextNumber(0, math.pi * 2)
+				deco({ Size = Vector3.new(1.2, layerH * 0.8, rng:NextNumber(4, 9)), CFrame = CFrame.new(center.X + ox + math.cos(a) * (r - 0.3), y,
+					center.Z + oz + math.sin(a) * (r - 0.3)) * CFrame.Angles(0, -a, 0), Color = rs.Glow, Material = M.Neon,
+					CanCollide = false, CastShadow = false, Parent = Roots })
+			end
+		end
+		layers[k] = { r = r, y = y, c = Vector3.new(center.X + ox, 0, center.Z + oz) }
+	end
+	-- punta de abajo: una gran estalactita en el centro
+	local last = layers[L]
+	hangDrop(Vector3.new(last.c.X, last.y - layerH / 2, last.c.Z), main and 40 or 16, math.max(4, last.r * 1.2), rs.Bands[1]:Lerp(Color3.new(0, 0, 0), 0.25))
+	-- cosas colgando de las capas (más hacia los bordes)
+	local count = main and 34 or 8
+	for _ = 1, count do
+		local k = rng:NextInteger(1, L)
+		local ly = layers[k]
+		local a = rng:NextNumber(0, math.pi * 2)
+		local rr = ly.r * rng:NextNumber(0.7, 0.97)
+		local pos = Vector3.new(ly.c.X + math.cos(a) * rr, ly.y - layerH / 2, ly.c.Z + math.sin(a) * rr)
+		local col = rs.HangCol[rng:NextInteger(1, #rs.HangCol)]
+		local len = rng:NextNumber(6, main and 26 or 12)
+		if rs.Hang == "roots" then
+			local tip = hangDrop(pos, len, 1.6, rs.HangCol[1], M.SmoothPlastic, "roots")
+			-- enredadera verde con lucecitas (Bosque)
+			if rs.Glow then
+				deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, Position = tip, Color = rs.Glow, Material = M.Neon,
+					CanCollide = false, CastShadow = false, Parent = Roots })
+			end
+		elseif rs.Hang == "candy" then
+			local tip = hangDrop(pos, len * 0.6, 1.2, rgb(255, 250, 245), M.SmoothPlastic)
+			deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(2.5, 4), Position = tip, Color = col, Material = M.SmoothPlastic,
+				CanCollide = false, CastShadow = false, Parent = Roots })
+		else
+			hangDrop(pos, len, rng:NextNumber(2.5, 5), col, rs.HangMat)
+		end
+	end
+	-- borde de arriba: pasto/nieve/glaseado que cae por la orilla
+	if rs.Fringe then
+		local n = main and 60 or 14
+		for j = 1, n do
+			local a = j / n * math.pi * 2 + rng:NextNumber(-0.04, 0.04)
+			local h = rng:NextNumber(1.5, themeName == "Candy" and 7 or 4.5)
+			local rr = r0 + 0.3
+			deco({ Size = Vector3.new(rng:NextNumber(2.5, 5), h, 1.2), CFrame = CFrame.new(center.X + math.cos(a) * rr, topY - h / 2 + 0.6,
+				center.Z + math.sin(a) * rr) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = rs.Fringe, Material = M.SmoothPlastic,
+				CanCollide = false, CastShadow = false, Parent = Roots })
+		end
+	end
+	return L * layerH
+end
+
+-- CASCADA que cae desde la orilla al vacío (agua, lava, chocolate, luz o polvo de estrellas)
+local FALL_STYLE = {
+	water = { Color = rgb(120, 200, 255), Mat = M.Glass, Transp = 0.3, Mist = rgb(230, 245, 255) },
+	lava = { Color = rgb(255, 110, 30), Mat = M.Neon, Transp = 0, Mist = rgb(255, 170, 60) },
+	chocolate = { Color = rgb(110, 60, 35), Mat = M.Glass, Transp = 0, Mist = rgb(255, 200, 230) },
+	light = { Color = rgb(255, 225, 140), Mat = M.Neon, Transp = 0.25, Mist = rgb(255, 245, 200) },
+	stars = { Color = rgb(170, 120, 255), Mat = M.Neon, Transp = 0.35, Mist = rgb(220, 200, 255) },
+}
+local function waterfall(center, radius, angle, depth, kind)
+	local fs = FALL_STYLE[kind]
+	if not fs then
+		return
+	end
+	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local edge = center + dir * (radius + 10.6)
+	local cf = CFrame.lookAt(Vector3.new(edge.X, 0, edge.Z), Vector3.new(edge.X, 0, edge.Z) + dir)
+	local len = depth + 60
+	-- arroyo sobre la playa que llega al borde
+	deco({ Size = Vector3.new(9, 0.4, 16), CFrame = cf * CFrame.new(0, FLOOR_Y - 1.2, 7.5), Color = fs.Color, Material = fs.Mat,
+		Transparency = fs.Transp, CanCollide = false, CastShadow = false, Parent = Roots })
+	local fall = deco({ Size = Vector3.new(9, len, 1.6), CFrame = cf * CFrame.new(0, FLOOR_Y - 1.2 - len / 2, 0.8), Color = fs.Color,
+		Material = fs.Mat, Transparency = fs.Transp, CanCollide = false, CastShadow = false, Parent = Roots })
+	local att = make("Attachment", { Position = Vector3.new(0, len / 2 - 1, 0), Parent = fall })
+	make("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(fs.Mist),
+		Size = NumberSequence.new(3, 7), Transparency = NumberSequence.new(0.55, 1), Lifetime = NumberRange.new(3, 5),
+		Rate = 10, Speed = NumberRange.new(10, 16), EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(12, 12),
+		LightEmission = kind == "water" and 0.2 or 0.8, Parent = att,
+	})
+end
+
+---------------------------------------------------------------------------
 -- MAPA
 ---------------------------------------------------------------------------
 -- Puente de madera entre dos puntos (a la altura del suelo). Antes de ponerlo
@@ -2185,9 +2319,25 @@ function World.Build()
 	OrbFolder = make("Folder", { Name = "Orbs", Parent = workspace })
 
 	buildSea()
+	Roots = make("Folder", { Name = "Raices", Parent = Map })
 	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
 		buildIsland(i)
+		-- ISLAS FLOTANTES: raíz de roca colgante bajo la isla y cada islote, y una cascada al vacío
+		local themeName = Config.Zones[i].Theme
+		for _, shape in ipairs(Config.ZoneShapes(i)) do
+			local depth = floatingRoot(shape.Pos, shape.R, themeName, shape.Main)
+			if shape.Main then
+				local fallKind = (ROOT[themeName] or {}).Fall
+				for _ = 1, 20 do
+					local a = rng:NextNumber(0, math.pi * 2)
+					if not nearBridge(a, 0.5) then
+						waterfall(shape.Pos, shape.R, a, depth, fallKind)
+						break
+					end
+				end
+			end
+		end
 	end
 
 	for i, zone in ipairs(Config.Zones) do
@@ -2506,7 +2656,7 @@ function World.GoSell(player)
 		return { ok = false, err = "Espera " .. math.ceil(wait) .. " s para volver a usarlo" }
 	end
 	lastGoSell[player] = os.clock()
-	-- isla donde estás; si estás en un puente o en el mar, la más cercana que ya tengas
+	-- isla donde estás; si estás en un puente o en el aire, la más cercana que ya tengas
 	local zone = Config.ZoneAt(root.Position)
 	if zone == 0 then
 		zone = math.floor(root.Position.X / Config.ZoneSpacing + 0.5) + 1
@@ -2605,8 +2755,17 @@ local function checkLockedZones()
 			if zone > data.Zone then
 				player.Character:PivotTo(World.HomeCFrame(data.Zone))
 				Deps.Notify(player, "🔒 Desbloquea " .. Config.Zones[zone].Name .. " en su puerta", "warn")
-			elseif root.Position.Y < -40 then
-				player.Character:PivotTo(World.HomeCFrame(data.Zone))
+			else
+				if zone > 0 then
+					lastZone[player] = zone
+				end
+				-- se cayó al vacío (bajo las islas flotantes): vuelve sano y salvo a la última isla
+				local y, vy = root.Position.Y, root.AssemblyLinearVelocity.Y
+				if y < -40 and (y < -160 or vy < -45) and not (Deps.Arena and Deps.Arena.InMatch(player)) then
+					root.AssemblyLinearVelocity = Vector3.zero
+					player.Character:PivotTo(World.HomeCFrame(math.clamp(lastZone[player] or data.Zone, 1, data.Zone)))
+					Deps.Notify(player, "🌬️ ¡Uf! Una ráfaga de viento te devolvió a la isla", "info")
+				end
 			end
 		end
 	end
@@ -2680,6 +2839,7 @@ function World.Init(deps)
 	Players.PlayerRemoving:Connect(function(player)
 		lastFullWarn[player] = nil
 		lastGoSell[player] = nil
+		lastZone[player] = nil
 	end)
 end
 
