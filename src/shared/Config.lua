@@ -565,10 +565,10 @@ Config.Music = {
 	Ice = "rbxassetid://129823035515662", -- audio/MusicGlaciar.ogg
 	Volcano = "rbxassetid://106393303789343", -- audio/MusicVolcan.ogg
 	Cosmos = "rbxassetid://91059910314950", -- audio/MusicCosmos.ogg
-	-- v16: islas nuevas. Sube estos 3 archivos y pega aquí su ID (mientras estén vacíos, suena la de otra isla)
-	Forest = "", -- audio/MusicBosque.ogg
-	Candy = "", -- audio/MusicDulce.ogg
-	Sky = "", -- audio/MusicCelestial.ogg
+	-- v16: islas nuevas
+	Forest = "rbxassetid://81976957611624", -- audio/MusicBosque.ogg
+	Candy = "rbxassetid://135510490562969", -- audio/MusicDulce.ogg
+	Sky = "rbxassetid://137770145593687", -- audio/MusicCelestial.ogg
 }
 Config.MusicVolume = 0.28
 Config.SoundVolumes = {
