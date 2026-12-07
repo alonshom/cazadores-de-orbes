@@ -420,11 +420,11 @@ function Effects.Hatch(results, egg, onDone)
 			c.icon.Text = ""
 			c.vp = vp
 		end
-		c.title.Text = string.upper(pet.Name)
+		c.title.Text = Util.Upper(pet.Name)
 		c.title.TextColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.15)
-		c.rarityLabel.Text = string.upper(rarity.Name)
+		c.rarityLabel.Text = Util.Upper(rarity.Name)
 		c.rarityLabel.TextColor3 = rarity.Color
-		c.sub.Text = "+" .. Util.Format(pet.Boost * 100) .. "% orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
+		c.sub.Text = "" .. Util.Boost(pet.Boost) .. " orbes" .. (result.Guaranteed and "  (¡garantizado!)" or "")
 		c.newBadge.Visible = result.New == true
 		-- probabilidad "1 en N" (la del huevo, sin contar pases de suerte)
 		local chance

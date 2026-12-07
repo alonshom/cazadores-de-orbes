@@ -47,4 +47,24 @@ function Util.FormatMult(m)
 	return "x" .. (string.format("%.2f", m):gsub("0+$", ""):gsub("%.$", ""))
 end
 
+-- Bonus de orbes de una mascota (0.12 = +12%). Los muy grandes se muestran como
+-- multiplicador: 18000 -> "x18K" (en vez de "+1.8M%", que se ve raro)
+function Util.Boost(b)
+	b = tonumber(b) or 0
+	if b * 100 < 10000 then
+		return "+" .. Util.Format(b * 100) .. "%"
+	end
+	return "x" .. Util.Format(1 + b)
+end
+
+-- MAYÚSCULAS que también cambian tildes y ñ (string.upper no las toca)
+local ACCENTS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+function Util.Upper(s)
+	s = string.upper(s)
+	for low, up in pairs(ACCENTS) do
+		s = s:gsub(low, up)
+	end
+	return s
+end
+
 return Util

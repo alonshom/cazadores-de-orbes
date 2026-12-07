@@ -491,7 +491,7 @@ local function renderFuse(s)
 		text({ Size = UDim2.new(1, -200, 0.5, 0), Position = UDim2.new(0, 10, 0.05, 0), Text = def.Icon .. " " .. def.Name .. "  (" .. rarity.Name .. ")",
 			TextColor3 = rarity.Color, TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 		text({ Size = UDim2.new(1, -200, 0.4, 0), Position = UDim2.new(0, 10, 0.55, 0),
-			Text = "Tienes " .. n .. "/" .. Config.FuseCount .. "  •  +" .. Util.Format(def.Boost * 100) .. "% → ✨ +" .. Util.Format(Config.PetValue(id, true) * 100) .. "%",
+			Text = "Tienes " .. n .. "/" .. Config.FuseCount .. "  •  " .. Util.Boost(def.Boost) .. " → ✨ " .. Util.Boost(Config.PetValue(id, true)) .. "",
 			TextColor3 = Color3.fromRGB(200, 210, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 		button({ Size = UDim2.fromOffset(170, 44), Position = UDim2.new(1, -180, 0, 7), Color = n >= Config.FuseCount and GOLD or GRAY,
 			Text = "✨ Fusionar", Parent = r }, function()
@@ -549,7 +549,7 @@ local function renderPetGuide(s)
 			local def = Config.Pets[entry.Pet]
 			local r = Config.Rarities[def.Rarity]
 			local perk = perkText(def.Rarity)
-			line("   " .. def.Icon .. " " .. def.Name .. "  •  " .. r.Name .. "  •  +" .. Util.Format(def.Boost * 100) .. "% orbes"
+			line("   " .. def.Icon .. " " .. def.Name .. "  •  " .. r.Name .. "  •  " .. Util.Boost(def.Boost) .. " orbes"
 				.. (perk ~= "" and ("  " .. perk) or ""), 24, r.Color)
 		end
 	end
@@ -614,7 +614,7 @@ Panels.Pets = {
 			table.insert(extras, "👟 +" .. s.PetSpeed .. " velocidad")
 		end
 		text({ Size = UDim2.new(1, -10, 0, 30), LayoutOrder = 1, TextColor3 = Color3.fromRGB(150, 255, 170),
-			Text = "Tus mascotas te dan: ✨ +" .. Util.Format(((s.PetBoost or 1) - 1) * 100) .. "% orbes"
+			Text = "Tus mascotas te dan: ✨ " .. Util.Boost(((s.PetBoost or 1) - 1)) .. " orbes"
 				.. (#extras > 0 and ("  •  " .. table.concat(extras, "  •  ")) or ""), Parent = panelContent })
 
 		-- casillas: cuántas puedes equipar + comprar más con Robux
@@ -695,7 +695,7 @@ Panels.Pets = {
 				TextColor3 = pet.G and Color3.fromRGB(255, 220, 90) or nil, Parent = card })
 			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.68), Text = rarity.Name, TextColor3 = rarity.Color, Parent = card })
 			local perk = perkText(def.Rarity)
-			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "+" .. Util.Format(Config.PetValue(pet.I, pet.G) * 100) .. "%"
+			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "" .. Util.Boost(Config.PetValue(pet.I, pet.G)) .. ""
 				.. (perk ~= "" and (" " .. perk) or ""),
 				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = card })
 			if equipped then
@@ -729,7 +729,7 @@ Panels.Egg = {
 			local def = Config.Pets[entry.Pet]
 			local rarity = Config.Rarities[def.Rarity]
 			local r = row(1 + i, 40)
-			text({ Size = UDim2.new(0.6, 0, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), Text = def.Icon .. " " .. def.Name .. "  (+" .. Util.Format(def.Boost * 100) .. "%)",
+			text({ Size = UDim2.new(0.6, 0, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), Text = def.Icon .. " " .. def.Name .. "  (" .. Util.Boost(def.Boost) .. ")",
 				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 			local pct = entry.Chance >= 1 and string.format("%.1f%%", entry.Chance) or string.format("%.3f%%", entry.Chance)
 			text({ Size = UDim2.new(0.38, 0, 0.8, 0), Position = UDim2.new(0.6, 0, 0.1, 0), Text = rarity.Name .. "  " .. pct,
@@ -893,7 +893,7 @@ Panels.Index = {
 			total += 1
 		end
 		local count = s.IndexCount or 0
-		panelTitle.Text = "📖 Índice  " .. count .. "/" .. total .. "  •  Bonus +" .. Util.Format(count * Config.IndexBonus * 100) .. "% orbes"
+		panelTitle.Text = "📖 Índice  " .. count .. "/" .. total .. "  •  Bonus " .. Util.Boost(count * Config.IndexBonus) .. " orbes"
 		listLayout(6)
 		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 46), BackgroundTransparency = 1, LayoutOrder = 0, Parent = panelContent })
 		button({ Size = UDim2.new(0.5, -4, 1, 0), Color = indexTab == "Collection" and GOLD or GRAY, Text = "🐾 Colección", Parent = bar }, function()
@@ -925,7 +925,7 @@ Panels.Index = {
 		end
 
 		text({ Size = UDim2.new(1, -10, 0, 26), LayoutOrder = 1, TextColor3 = Color3.fromRGB(150, 255, 170), Parent = panelContent,
-			Text = "Cada mascota DISTINTA que descubres te da +" .. Util.Format(Config.IndexBonus * 100) .. "% de orbes para siempre" })
+			Text = "Cada mascota DISTINTA que descubres te da " .. Util.Boost(Config.IndexBonus) .. " de orbes para siempre" })
 		local order = 1
 		for _, egg in ipairs(Config.Eggs) do
 			order += 1
@@ -954,7 +954,7 @@ Panels.Index = {
 				text({ Size = UDim2.new(1, -6, 0.15, 0), Position = UDim2.new(0, 3, 0.7, 0), Text = rarity.Name,
 					TextColor3 = found and rarity.Color or Color3.fromRGB(120, 120, 130), Parent = card })
 				text({ Size = UDim2.new(1, -6, 0.13, 0), Position = UDim2.new(0, 3, 0.85, 0),
-					Text = found and ("+" .. Util.Format(def.Boost * 100) .. "%") or (Util.Format(entry.Chance) .. "%"),
+					Text = found and ("" .. Util.Boost(def.Boost) .. "") or (Util.Format(entry.Chance) .. "%"),
 					TextColor3 = found and Color3.fromRGB(150, 255, 170) or Color3.fromRGB(150, 150, 160), Parent = card })
 			end
 		end
@@ -1210,7 +1210,7 @@ function UI.SetZoneBuy(index)
 		local zone = Config.Zones[index]
 		local s = Client.State
 		local can = s and s.Coins >= zone.Price
-		hud.zoneBuy.Text = "🔓 COMPRAR " .. string.upper(zone.Name) .. "\n💰 " .. Util.Format(zone.Price)
+		hud.zoneBuy.Text = "🔓 COMPRAR " .. Util.Upper(zone.Name) .. "\n💰 " .. Util.Format(zone.Price)
 		hud.zoneBuy.BackgroundColor3 = can and GOLD or GRAY
 	end
 end

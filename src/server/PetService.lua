@@ -104,8 +104,8 @@ function PetService.Hatch(player, eggId, amount)
 		data.Index[petId] = true
 		results[#results].New = isNew
 		Deps.Quests.Add(player, "Hatch", 1)
-		Deps.Stats.AddHistory(data, "🥚 " .. egg.Name .. ": te salió " .. pet.Icon .. " " .. pet.Name .. " (" .. rarity.Name .. ", +"
-			.. Util.Format(pet.Boost * 100) .. "% orbes)" .. (isNew and "  ✨ ¡NUEVA en tu Índice!" or ""))
+		Deps.Stats.AddHistory(data, "🥚 " .. egg.Name .. ": te salió " .. pet.Icon .. " " .. pet.Name .. " (" .. rarity.Name .. ", "
+			.. Util.Boost(pet.Boost) .. " orbes)" .. (isNew and "  ✨ ¡NUEVA en tu Índice!" or ""))
 		if rarity.Order >= 7 then
 			-- ¡SECRETO! Se anuncia en TODOS los servidores del juego
 			local text = "🌈 " .. player.DisplayName .. " consiguió " .. pet.Icon .. " " .. pet.Name .. " (SECRETO)!!"
@@ -138,9 +138,9 @@ function PetService.Equip(player, uid)
 		table.insert(data.Equipped, uid)
 		local pet = Config.Pets[Deps.Stats.FindPet(data, uid).I]
 		local owned = Deps.Stats.FindPet(data, uid)
-		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. (owned.G and " DORADA" or "") .. " equipada: +"
-			.. Util.Format(Config.PetValue(owned.I, owned.G) * 100)
-			.. "% orbes  •  Total de tus mascotas: +" .. Util.Format((Deps.Stats.PetBoost(data) - 1) * 100) .. "%", "info")
+		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. (owned.G and " DORADA" or "") .. " equipada: "
+			.. Util.Boost(Config.PetValue(owned.I, owned.G))
+			.. " orbes  •  Total de tus mascotas: " .. Util.Boost((Deps.Stats.PetBoost(data) - 1)) .. "", "info")
 	end
 	Deps.Stats.UpdatePetAttribute(player, data)
 	Deps.MarkDirty(player)
@@ -241,11 +241,11 @@ function PetService.Fuse(player, petId)
 	if wasEquipped or #data.Equipped < Deps.Stats.MaxEquipped(player) then
 		equipNewIfFree(player, data, uid)
 	end
-	Deps.Stats.AddHistory(data, "✨ Fusionaste " .. Config.FuseCount .. " " .. def.Icon .. " " .. def.Name .. " → ¡DORADA! (+"
-		.. Util.Format(Config.PetValue(petId, true) * 100) .. "% orbes)")
+	Deps.Stats.AddHistory(data, "✨ Fusionaste " .. Config.FuseCount .. " " .. def.Icon .. " " .. def.Name .. " → ¡DORADA! ("
+		.. Util.Boost(Config.PetValue(petId, true)) .. " orbes)")
 	Deps.Quests.Add(player, "Fuse", 1)
 	Deps.Effect(player, "Confetti")
-	Deps.Notify(player, "✨ ¡" .. def.Icon .. " " .. def.Name .. " DORADA! +" .. Util.Format(Config.PetValue(petId, true) * 100) .. "% orbes", "gold")
+	Deps.Notify(player, "✨ ¡" .. def.Icon .. " " .. def.Name .. " DORADA! " .. Util.Boost(Config.PetValue(petId, true)) .. " orbes", "gold")
 	Deps.Stats.UpdatePetAttribute(player, data)
 	Deps.MarkDirty(player)
 	return { ok = true }
