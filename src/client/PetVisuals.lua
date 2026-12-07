@@ -129,7 +129,7 @@ local function newKit(model, root, s, golden)
 				kit.B(eye + 0.22, eye + 0.22, 0.05, ex, cy, z - 0.02, opts.ring)
 			end
 			kit.B(eye, eye * 1.2, 0.06, ex, cy, z - 0.05, eyeCol, opts.eyeGlow and M.Neon or nil)
-			kit.B(eye * 0.38, eye * 0.38, 0.04, ex - side * eye * 0.2, cy + eye * 0.3, z - 0.09, WHITE, M.Neon)
+			kit.B(eye * 0.36, eye * 0.36, 0.04, ex - side * eye * 0.2, cy + eye * 0.3, z - 0.09, WHITE)
 			if opts.blush ~= false then
 				kit.B(0.24, 0.11, 0.04, side * (spread + eye * 0.75), cy - eye * 0.85, z - 0.03, PINK)
 			end
@@ -151,7 +151,7 @@ local function newKit(model, root, s, golden)
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Size = Vector3.new(first[1], 0.16, first[2]) * s
+		p.Size = Vector3.new(first[1], 0.2, first[2]) * s
 		p.Color = golden and first[3]:Lerp(GOLD, 0.6) or first[3]
 		p.Material = mat or M.Plastic
 		p.CFrame = root.CFrame * edge * tail
@@ -164,7 +164,7 @@ local function newKit(model, root, s, golden)
 		-- plumas secundarias: más cortas, un poco más atrás y abajo
 		for k = 2, #feathers do
 			local f = feathers[k]
-			kit.B(f[1], 0.14, f[2], side * (f[1] - first[1]) * 0.5, -0.06 * (k - 1), 0.12 * (k - 1) + (f[2] - first[2]) * 0.5,
+			kit.B(f[1], 0.16, f[2], side * (f[1] - first[1]) * 0.5, -0.05 * (k - 1), 0.28 * (k - 1) + (f[2] - first[2]) * 0.5,
 				f[3], mat, nil, nil, p)
 		end
 		table.insert(kit.wings, { weld = weld, edge = edge, tail = tail, side = side })
@@ -358,7 +358,15 @@ end
 
 DESIGNS.Owl = function(k, col)
 	bird(k, { color = col, w = 1.35, h = 1.45, d = 1.1, eye = 0.38, ring = C(255, 210, 90), beak = C(240, 170, 60),
-		belly = lighten(col, 0.45), feathers = { { 0.6, 0.85, darken(col, 0.15) }, { 0.45, 0.65, darken(col, 0.3) } } })
+		belly = lighten(col, 0.45), feathers = { { 0.7, 0.9, darken(col, 0.15) }, { 0.55, 0.8, lighten(col, 0.25) }, { 0.4, 0.7, darken(col, 0.3) } } })
+	for _, x in ipairs({ -1, 1 }) do -- motas claras en los costados
+		for j = 0, 2 do
+			k.B(0.04, 0.12, 0.2, x * 0.69, 0.35 - j * 0.3, -0.3 + (j % 2) * 0.35, lighten(col, 0.4))
+		end
+	end
+	for i = -1, 1 do -- plumas de la cola
+		k.B(0.22, 0.12, 0.45, i * 0.24, -0.55, 0.7, i == 0 and darken(col, 0.2) or darken(col, 0.05), nil, CFrame.Angles(0.3, i * 0.25, 0))
+	end
 	-- plumas en "V" en la panza
 	for i = 0, 2 do
 		for _, x in ipairs({ -1, 1 }) do
@@ -376,29 +384,42 @@ DESIGNS.Owl = function(k, col)
 end
 
 DESIGNS.Unicorn = function(k, col)
-	-- caballito: cuello alto, patas largas con cascos dorados, melena y cola arcoíris
+	-- caballito blanco pastel: cuello alto, patas largas con cascos dorados, melena y cola arcoíris
+	local pink = col
+	col = lighten(col, 0.78)
 	k.B(1.0, 0.85, 1.55, 0, 0, 0, col)
 	legs4(k, 1.0, 1.55, -0.42, 0.28, 0.75, col, GOLD)
 	k.B(0.5, 0.75, 0.5, 0, 0.6, -0.6, col, nil, CFrame.Angles(-0.25, 0, 0)) -- cuello
 	k.B(0.8, 0.8, 0.9, 0, 1.15, -0.85, col)
-	k.B(0.6, 0.42, 0.45, 0, 0.92, -1.42, lighten(col, 0.35)) -- hocico
+	k.B(0.5, 0.36, 0.5, 0, 0.94, -1.45, WHITE) -- hocico alargado
+	k.B(0.22, 0.05, 0.04, 0, 0.86, -1.71, C(150, 110, 130)) -- boquita
 	for _, x in ipairs({ -1, 1 }) do
-		k.B(0.08, 0.08, 0.04, x * 0.13, 1.0, -1.66, darken(col, 0.4))
-		k.B(0.2, 0.3, 0.14, x * 0.3, 1.66, -0.7, col)
+		local rot = CFrame.Angles(0, 0, math.rad(45))
+		k.B(0.22, 0.22, 0.12, x * 0.28, 1.6, -0.7, col, nil, rot) -- orejas
+		k.B(0.11, 0.11, 0.04, x * 0.28, 1.59, -0.77, pink, nil, rot)
+		k.B(0.12, 0.05, 0.04, x * 0.3, 1.5, -1.36, INKC, nil, CFrame.Angles(0, 0, x * 0.4)) -- pestañas
 	end
-	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.24 })
+	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.24, eyeCol = C(110, 60, 160) })
 	-- cuerno dorado en espiral
 	for i = 0, 3 do
 		local sz = 0.26 - i * 0.05
 		k.B(sz, 0.2, sz, 0, 1.65 + i * 0.18, -1.05 - i * 0.05, i % 2 == 0 and GOLD or WHITE, M.Neon, CFrame.Angles(-0.25, i * 0.6, 0))
 	end
+	-- flequillo arcoíris en la frente
+	for i = 1, 3 do
+		k.B(0.16, 0.22, 0.1, (i - 2) * 0.17, 1.5, -1.33, RAINBOW[i * 2 - 1])
+	end
 	-- melena arcoíris por el cuello
 	for i, c in ipairs(RAINBOW) do
-		k.B(0.2, 0.22, 0.24, 0, 1.6 - i * 0.14, -0.45 + i * 0.06, c)
+		k.B(0.22, 0.24, 0.26, 0, 1.6 - i * 0.14, -0.45 + i * 0.06, c)
 	end
 	-- cola arcoíris
 	for i, c in ipairs(RAINBOW) do
-		k.B(0.26, 0.2, 0.24, 0, 0.3 - i * 0.12, 0.85 + i * 0.04, c)
+		k.B(0.28, 0.2, 0.26, 0, 0.3 - i * 0.12, 0.85 + i * 0.04, c)
+	end
+	-- mejillas rosadas extra y alitas pequeñas (toque mágico)
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, 0.5, 0.25, -0.1, { { 0.55, 0.45, lighten(pink, 0.4) }, { 0.38, 0.35, pink } })
 	end
 end
 
@@ -473,7 +494,7 @@ end
 
 DESIGNS.SunPhoenix = function(k, col)
 	bird(k, { color = col, w = 1.1, h = 1.2, d = 1.0, beak = GOLD, belly = C(255, 220, 90),
-		feathers = { { 1.25, 0.8, C(230, 50, 30) }, { 1.0, 0.65, col }, { 0.7, 0.55, C(255, 220, 60) } }, wingMat = M.Neon })
+		feathers = { { 1.25, 0.9, C(230, 50, 30) }, { 1.05, 0.8, col }, { 0.8, 0.7, C(255, 220, 60) } }, wingMat = M.Neon })
 	for i = -1, 1 do -- cresta de fuego
 		k.B(0.16, 0.6 - math.abs(i) * 0.15, 0.16, i * 0.17, 0.95, -0.1 + math.abs(i) * 0.1, i == 0 and C(255, 230, 80) or C(230, 50, 30),
 			M.Neon, CFrame.Angles(0.2, 0, -i * 0.35))
@@ -511,14 +532,14 @@ DESIGNS.Sphinx = function(k, col)
 end
 
 DESIGNS.GoldDragon = function(k, col)
-	dragon(k, { color = col, belly = C(255, 245, 190), fly = true, wing = C(255, 230, 120), wingMat = M.Neon, spike = C(255, 80, 80),
+	dragon(k, { color = col, belly = C(255, 245, 190), fly = true, wing = C(255, 225, 130), spike = C(255, 80, 80),
 		horn = C(255, 250, 235) })
 	-- corona con rubí
 	for _, x in ipairs({ -1, 1 }) do
-		k.B(1.0, 0.18, 0.12, 0, 1.65, -0.35 + x * 0.42, GOLD, M.Neon)
-		k.B(0.12, 0.18, 0.95, x * 0.45, 1.65, -0.35, GOLD, M.Neon)
+		k.B(1.0, 0.18, 0.12, 0, 1.65, -0.35 + x * 0.42, C(255, 235, 150))
+		k.B(0.12, 0.18, 0.95, x * 0.45, 1.65, -0.35, C(255, 235, 150))
 		for _, z in ipairs({ -1, 1 }) do
-			k.B(0.16, 0.22, 0.16, x * 0.45, 1.85, -0.35 + z * 0.42, GOLD, M.Neon)
+			k.B(0.16, 0.22, 0.16, x * 0.45, 1.85, -0.35 + z * 0.42, C(255, 235, 150))
 		end
 	end
 	k.B(0.18, 0.18, 0.06, 0, 1.65, -0.8, C(255, 50, 80), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
@@ -834,9 +855,9 @@ local function makePet(petId, golden, parent, preview)
 	-- luz (Raro en adelante)
 	if order >= 3 or golden then
 		local pl = Instance.new("PointLight")
-		pl.Color = golden and C(255, 210, 80) or rarity.Color
-		pl.Range = 6 + order
-		pl.Brightness = golden and 2 or 1.2
+		pl.Color = golden and C(255, 225, 150) or lighten(def.Color, 0.6)
+		pl.Range = 5 + order
+		pl.Brightness = golden and 1.2 or 0.8
 		pl.Parent = root
 	end
 	-- destellos (Épico en adelante)
@@ -1002,7 +1023,8 @@ function PetVisuals.Init()
 				end
 				-- aleteo (las alas descansan un poco levantadas)
 				for _, w in ipairs(pet.wings) do
-					local flap = 0.35 + math.sin(t * (pet.float and 11 or 16) + pet.phase) * (pet.float and 0.5 or 0.3)
+					-- en reposo las alas van levantadas en "V" para que se vean también de lado
+					local flap = (pet.float and 0.8 or 0.45) + math.sin(t * (pet.float and 9 or 16) + pet.phase) * (pet.float and 0.45 or 0.3)
 					w.weld.C0 = w.edge * CFrame.Angles(0, 0, w.side * flap) * w.tail
 				end
 				-- cubitos que giran
