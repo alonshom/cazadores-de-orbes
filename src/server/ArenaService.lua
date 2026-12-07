@@ -50,7 +50,7 @@ end
 
 local function label(parent, text, color, size, offset)
 	local gui = make("BillboardGui", {
-		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = 130, LightInfluence = 0, Parent = parent,
+		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = 150, LightInfluence = 0, Parent = parent,
 	})
 	local l = make("TextLabel", {
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,

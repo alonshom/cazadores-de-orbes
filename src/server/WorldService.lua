@@ -1808,6 +1808,10 @@ local function ambience(i)
 					local y = k * (H + 1) / steps
 					deco({ Size = Vector3.new(3.2, 1, 3), CFrame = tcf * CFrame.new(math.cos(a) * 10, y - 0.5, math.sin(a) * 10) * CFrame.Angles(0, -a, 0),
 						Color = k % 2 == 0 and wood or wood:Lerp(dark, 0.3), Material = M.WoodPlanks })
+					-- baranda por el borde de afuera de cada escalón (+ pared invisible alta)
+					local rail = tcf * CFrame.new(math.cos(a) * 11.45, y + 1.3, math.sin(a) * 11.45) * CFrame.Angles(0, -a, 0)
+					deco({ Size = Vector3.new(0.3, 2.6, 3), CFrame = rail, Color = dark, Material = M.Wood })
+					deco({ Size = Vector3.new(0.3, 9, 3), CFrame = rail * CFrame.new(0, 3.2, 0), Transparency = 1, CastShadow = false, Color = dark, Material = M.Wood })
 				end
 				-- techo con bandera del color de la isla
 				for _, x in ipairs({ -5.6, 5.6 }) do
