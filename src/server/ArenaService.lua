@@ -48,9 +48,9 @@ local function block(props)
 	return make("Part", props)
 end
 
-local function label(parent, text, color, size, offset)
+local function label(parent, text, color, size, offset, maxDist)
 	local gui = make("BillboardGui", {
-		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = 180, LightInfluence = 0, Parent = parent,
+		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = maxDist or 180, LightInfluence = 0, Parent = parent,
 	})
 	local l = make("TextLabel", {
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,
@@ -132,7 +132,7 @@ local function buildArena(i, folder)
 		end
 		local anchor = block({ Size = Vector3.one, Position = pos + Vector3.new(0, padIndex == 1 and 6.5 or 12, 0), Transparency = 1, CanCollide = false,
 			CanTouch = false, Parent = model })
-		local l = label(anchor, "", Color3.new(1, 1, 1), Vector2.new(9, 3.4), Vector3.zero)
+		local l = label(anchor, "", Color3.new(1, 1, 1), Vector2.new(9, 3.4), Vector3.zero, 110) -- de lejos solo se ve el cartel grande
 		table.insert(arena.pads, { mode = mode, pos = pos, label = l, since = {}, countdown = nil })
 	end
 	arenas[i] = arena
