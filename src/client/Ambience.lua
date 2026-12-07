@@ -157,7 +157,7 @@ local SKIES = {
 		Density = 0.42, Haze = 2.6, Glare = 0.4, Cover = 0.7, CloudColor = Color3.fromRGB(110, 90, 90) },
 	Cosmos = { Exposure = -0.15, Sat = -0.12, Clock = 21.6, Ambient = Color3.fromRGB(130, 120, 165), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
 		Density = 0.3, Haze = 1, Glare = 0, Cover = 0, CloudColor = Color3.fromRGB(150, 120, 220) },
-	Forest = { Exposure = 0.05, Sat = 0.05, Clock = 17.9, Ambient = Color3.fromRGB(140, 175, 165), Air = Color3.fromRGB(150, 220, 200), Decay = Color3.fromRGB(70, 60, 130),
+	Forest = { Exposure = 0.05, Sat = 0.05, Clock = 17.35, Ambient = Color3.fromRGB(150, 180, 160), Air = Color3.fromRGB(255, 200, 150), Decay = Color3.fromRGB(150, 90, 140),
 		Density = 0.3, Haze = 1.6, Glare = 0.3, Cover = 0.4, Rays = 0.08, CloudColor = Color3.fromRGB(225, 245, 225) },
 	Candy = { Exposure = -0.35, Sat = -0.15, Clock = 13.2, Ambient = Color3.fromRGB(155, 145, 155), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },

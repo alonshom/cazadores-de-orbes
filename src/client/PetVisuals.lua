@@ -202,6 +202,7 @@ local function newKit(model, root, s, golden)
 	end
 	-- aureola REDONDA: un círculo de cubitos (en vez de un cuadrado)
 	function kit.Halo(cy, cz, radius, n, cols, mat)
+		kit.hasHalo = true -- (así no se le agrega otra aureola por rareza)
 		if typeof(cols) == "Color3" then
 			cols = { cols }
 		end
@@ -1250,14 +1251,14 @@ local function makePet(petId, golden, parent, preview)
 	end
 	-- Épico+: anillo mágico de chispitas girando a los pies
 	if order >= 4 then
-		local n = order >= 6 and 10 or 6
+		local n = order >= 6 and 12 or 8
 		for i = 1, n do
-			k.Orbiter(1.25 + order * 0.05, minY / s + 0.12, -0.9, (i - 1) * math.pi * 2 / n, i % 2 == 0 and lighten(rcol, 0.5) or rcol, 0.16)
+			k.Orbiter(1.35 + order * 0.05, minY / s + 0.15, -0.9, (i - 1) * math.pi * 2 / n, i % 2 == 0 and lighten(rcol, 0.5) or rcol, 0.24)
 		end
 	end
 	-- Legendario+: aureola redonda flotando sobre la cabeza (gira y sube/baja)
 	local halo
-	if order >= 5 or (golden and order >= 3) then
+	if (order >= 5 or (golden and order >= 3)) and not k.hasHalo then
 		local center = Instance.new("Part")
 		center.Name = "Aureola"
 		center.Size = Vector3.one * 0.1
@@ -1268,7 +1269,7 @@ local function makePet(petId, golden, parent, preview)
 		center.CanQuery = false
 		center.CanTouch = false
 		center:SetAttribute("NoFoot", true)
-		local base = CFrame.new(0, maxY + 0.45 * s, topZ)
+		local base = CFrame.new(0, maxY + 0.3 * s, topZ)
 		center.CFrame = root.CFrame * base
 		center.Parent = model
 		local weld = Instance.new("Weld")
@@ -1312,7 +1313,7 @@ local function makePet(petId, golden, parent, preview)
 		end
 		for _, c in ipairs(model:GetChildren()) do
 			if not before[c] and c:IsA("BasePart") then
-				c.Transparency = 0.35
+				c.Transparency = 0.12
 				c:SetAttribute("NoFoot", true)
 			end
 		end

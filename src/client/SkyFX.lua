@@ -96,28 +96,28 @@ local function makeAurora(fx, list)
 		local side = i % 2 == 1 and -1 or 1
 		local dist = 150 + i * 35
 		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(-280, 120 + i * 12, side * dist)
+		a0.Position = Vector3.new(-280, 85 + i * 10, side * dist)
 		a0.Parent = base
 		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(280, 135 + i * 10, side * dist)
+		a1.Position = Vector3.new(280, 95 + i * 8, side * dist)
 		a1.Parent = base
 		local beam = Instance.new("Beam")
 		beam.Attachment0 = a0
 		beam.Attachment1 = a1
 		beam.Texture = SOFT
-		beam.TextureMode = Enum.TextureMode.Wrap
-		beam.TextureLength = 120
+		beam.TextureMode = Enum.TextureMode.Stretch -- una sola cinta continua (con Wrap salían "bolas")
+		beam.TextureLength = 1
 		beam.TextureSpeed = 0.15
 		beam.Color = seqColors(cols)
 		beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.45),
-			NumberSequenceKeypoint.new(0.8, 0.45), NumberSequenceKeypoint.new(1, 1),
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.3),
+			NumberSequenceKeypoint.new(0.85, 0.3), NumberSequenceKeypoint.new(1, 1),
 		})
 		beam.Width0 = 70
 		beam.Width1 = 90
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Brightness = 3
+		beam.Brightness = 8
 		beam.Segments = 40
 		beam.FaceCamera = true
 		beam.Parent = base
