@@ -1794,8 +1794,13 @@ local function ambience(i)
 				piece(Vector3.new(4, 9, 0.5), 4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
 				-- descanso entre la entrada y la escalera
 				piece(Vector3.new(4, 1, 4.6), 0, H + 0.5, -8.1, wood, M.WoodPlanks)
+				-- barandas del descanso: al frente y a la derecha (la escalera llega por la izquierda)
+				piece(Vector3.new(0.5, 2.6, 5.1), 2.25, H + 2.3, -8.3, dark, M.Wood)
+				piece(Vector3.new(2.1, 2.6, 0.5), 1.35, H + 2.3, -10.6, dark, M.Wood)
+				piece(Vector3.new(0.5, 9, 5.1), 2.25, H + 5.5, -8.3, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(2.1, 9, 0.5), 1.35, H + 5.5, -10.6, dark, M.Wood, { Transparency = 1 })
 				-- ESCALERA CARACOL alrededor de la torre: escalones de 1 de alto que se suben caminando
-				-- (termina justo en el descanso de la entrada; si sales por la entrada, caes en la escalera)
+				-- (termina justo en el descanso de la entrada)
 				local steps = H + 1
 				local dA = 2.5 / 10 -- cada escalón avanza 2.5 studs por el borde
 				for k = 1, steps do
@@ -2339,8 +2344,8 @@ function World.Build()
 	pcall(function()
 		Lighting.LightingStyle = Enum.LightingStyle.Realistic
 	end)
-	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 0.8
+	Lighting.EnvironmentDiffuseScale = 0.85
+	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.Ambient = Color3.fromRGB(110, 110, 125)
 	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 170)
 	for _, child in ipairs(Lighting:GetChildren()) do
@@ -2351,9 +2356,9 @@ function World.Build()
 	make("Atmosphere", { Density = 0.25, Offset = 0.2, Color = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
 		Glare = 0.1, Haze = 1.2, Parent = Lighting })
 	-- brillo moderado: antes el "bloom" hacía que lo neón encandilara
-	make("BloomEffect", { Intensity = 0.3, Size = 18, Threshold = 2.2, Parent = Lighting })
+	make("BloomEffect", { Intensity = 0.25, Size = 18, Threshold = 2.6, Parent = Lighting })
 	make("SunRaysEffect", { Intensity = 0.03, Spread = 0.6, Parent = Lighting })
-	make("ColorCorrectionEffect", { Saturation = 0.28, Contrast = 0.08, Brightness = 0.03, Parent = Lighting })
+	make("ColorCorrectionEffect", { Saturation = 0.12, Contrast = 0.06, Brightness = 0, Parent = Lighting })
 end
 
 ---------------------------------------------------------------------------

@@ -50,7 +50,7 @@ end
 
 local function label(parent, text, color, size, offset)
 	local gui = make("BillboardGui", {
-		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = 220, LightInfluence = 0, Parent = parent,
+		Size = UDim2.new(size.X * 0.6, 110, size.Y * 0.6, 40), StudsOffset = offset, MaxDistance = 130, LightInfluence = 0, Parent = parent,
 	})
 	local l = make("TextLabel", {
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true,
@@ -130,7 +130,7 @@ local function buildArena(i, folder)
 			block({ Size = Vector3.new(1.4, 0.8, 1.4), Position = pos + Vector3.new(math.cos(a) * (A.PadRadius + 0.6), 0.4, math.sin(a) * (A.PadRadius + 0.6)),
 				Color = Color3.fromRGB(255, 255, 255), Material = M.Plastic, Parent = model })
 		end
-		local anchor = block({ Size = Vector3.one, Position = pos + Vector3.new(0, padIndex == 1 and 6.5 or 10.5, 0), Transparency = 1, CanCollide = false,
+		local anchor = block({ Size = Vector3.one, Position = pos + Vector3.new(0, padIndex == 1 and 6.5 or 12, 0), Transparency = 1, CanCollide = false,
 			CanTouch = false, Parent = model })
 		local l = label(anchor, "", Color3.new(1, 1, 1), Vector2.new(9, 3.4), Vector3.zero)
 		table.insert(arena.pads, { mode = mode, pos = pos, label = l, since = {}, countdown = nil })

@@ -145,21 +145,21 @@ local THEMES = {
 -- CIELO de cada isla: hora del día, color del aire (Atmosphere), luz de ambiente y nubes.
 -- (solo cambia en TU pantalla: cada jugador ve el cielo de la isla donde está)
 local SKIES = {
-	Meadow = { Clock = 14.6, Ambient = Color3.fromRGB(150, 155, 170), Air = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
+	Meadow = { Exposure = 0, Sat = 0, Clock = 14.6, Ambient = Color3.fromRGB(150, 155, 170), Air = Color3.fromRGB(190, 220, 255), Decay = Color3.fromRGB(110, 150, 200),
 		Density = 0.25, Haze = 1.2, Glare = 0.1, Cover = 0.55, CloudColor = Color3.fromRGB(255, 255, 255) },
-	Desert = { Clock = 16.2, Ambient = Color3.fromRGB(175, 155, 135), Air = Color3.fromRGB(255, 222, 175), Decay = Color3.fromRGB(225, 150, 90),
+	Desert = { Exposure = -0.35, Sat = -0.05, Clock = 16.2, Ambient = Color3.fromRGB(150, 140, 125), Air = Color3.fromRGB(255, 222, 175), Decay = Color3.fromRGB(225, 150, 90),
 		Density = 0.32, Haze = 2.2, Glare = 0.35, Cover = 0.3, CloudColor = Color3.fromRGB(255, 240, 215) },
-	Ice = { Clock = 10.5, Ambient = Color3.fromRGB(165, 180, 205), Air = Color3.fromRGB(220, 238, 255), Decay = Color3.fromRGB(150, 190, 235),
+	Ice = { Exposure = -0.45, Sat = -0.08, Clock = 10.5, Ambient = Color3.fromRGB(140, 150, 170), Air = Color3.fromRGB(220, 238, 255), Decay = Color3.fromRGB(150, 190, 235),
 		Density = 0.36, Haze = 1.8, Glare = 0.2, Cover = 0.75, CloudColor = Color3.fromRGB(235, 245, 255) },
-	Volcano = { Clock = 18.1, Ambient = Color3.fromRGB(170, 120, 105), Air = Color3.fromRGB(255, 150, 100), Decay = Color3.fromRGB(120, 50, 40),
+	Volcano = { Exposure = 0, Sat = 0, Clock = 18.1, Ambient = Color3.fromRGB(170, 120, 105), Air = Color3.fromRGB(255, 150, 100), Decay = Color3.fromRGB(120, 50, 40),
 		Density = 0.42, Haze = 2.6, Glare = 0.4, Cover = 0.7, CloudColor = Color3.fromRGB(110, 90, 90) },
-	Cosmos = { Clock = 21.6, Ambient = Color3.fromRGB(165, 145, 215), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
+	Cosmos = { Exposure = -0.15, Sat = -0.12, Clock = 21.6, Ambient = Color3.fromRGB(130, 120, 165), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
 		Density = 0.3, Haze = 1, Glare = 0, Cover = 0, CloudColor = Color3.fromRGB(150, 120, 220) },
-	Forest = { Clock = 16.9, Ambient = Color3.fromRGB(135, 165, 140), Air = Color3.fromRGB(175, 230, 185), Decay = Color3.fromRGB(60, 110, 75),
+	Forest = { Exposure = 0, Sat = 0, Clock = 16.9, Ambient = Color3.fromRGB(135, 165, 140), Air = Color3.fromRGB(175, 230, 185), Decay = Color3.fromRGB(60, 110, 75),
 		Density = 0.4, Haze = 2.2, Glare = 0.15, Cover = 0.6, CloudColor = Color3.fromRGB(225, 245, 225) },
-	Candy = { Clock = 13.2, Ambient = Color3.fromRGB(185, 160, 180), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
+	Candy = { Exposure = -0.35, Sat = -0.15, Clock = 13.2, Ambient = Color3.fromRGB(155, 145, 155), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
-	Sky = { Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
+	Sky = { Exposure = -0.2, Sat = -0.05, Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
 		Density = 0.26, Haze = 1.3, Glare = 0.9, Cover = 0.45, CloudColor = Color3.fromRGB(255, 225, 200) },
 }
 -- mientras una isla no tenga su música subida, suena la de otra parecida
@@ -304,7 +304,9 @@ local function setSky(theme)
 			table.insert(skyTweens, tw)
 		end
 	end
-	tween(Lighting, { ClockTime = def.Clock, OutdoorAmbient = def.Ambient })
+	-- las islas claras (arena, nieve, dulces) se "queman" con el sol: bajamos la exposición y la saturación
+	tween(Lighting, { ClockTime = def.Clock, OutdoorAmbient = def.Ambient, ExposureCompensation = def.Exposure or 0 })
+	tween(tint, { Saturation = def.Sat or 0 })
 	tween(Lighting:FindFirstChildOfClass("Atmosphere"), { Color = def.Air, Decay = def.Decay, Density = def.Density, Haze = def.Haze, Glare = def.Glare })
 	tween(workspace.Terrain:FindFirstChildOfClass("Clouds"), { Cover = def.Cover, Color = def.CloudColor })
 	local sky = Lighting:FindFirstChildOfClass("Sky")
