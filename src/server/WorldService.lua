@@ -1724,7 +1724,7 @@ function World.Build()
 		for _, egg in ipairs(Config.Eggs) do
 			if egg.Zone == i then
 				local pos = Config.EggPos(i, k)
-				reserve(pos, 10)
+				reserve(pos, 18) -- sin árboles pegados al huevo (tapaban la cámara)
 				k += 1
 				buildEgg(egg, pos, eggs)
 			end

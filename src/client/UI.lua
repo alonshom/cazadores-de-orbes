@@ -1170,7 +1170,13 @@ function UI.Hatch(eggId, amount)
 	end
 	local res = action("Hatch", eggId, amount)
 	if res and res.ok then
-		Effects.Hatch(res.results, Config.EggById[eggId])
+		-- el panel se esconde durante la revelación (para que no ensucie la vista)
+		panel.Visible = false
+		Effects.Hatch(res.results, Config.EggById[eggId], function()
+			if current and current.name == "Egg" then
+				panel.Visible = true
+			end
+		end)
 		return true
 	elseif res and res.needPass then
 		promptPass(res.needPass)
