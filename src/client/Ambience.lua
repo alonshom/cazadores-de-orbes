@@ -130,7 +130,7 @@ local THEMES = {
 			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 190, 230)) },
 	},
 	Sky = {
-		Tint = Color3.fromRGB(255, 246, 228),
+		Tint = Color3.fromRGB(255, 228, 192),
 		{ Name = "Destellos", Anchor = "Around", Texture = TEX.Spark, Rate = 18, Lifetime = NumberRange.new(2.5, 4.5),
 			Speed = NumberRange.new(0.3, 0.8), Spread = 180, Accel = Vector3.new(0, 0.3, 0),
 			Size = twinkle(0.45), Transparency = fade(0.9), LightEmission = 1,
@@ -159,7 +159,7 @@ local SKIES = {
 		Density = 0.4, Haze = 2.2, Glare = 0.15, Cover = 0.6, CloudColor = Color3.fromRGB(225, 245, 225) },
 	Candy = { Clock = 13.2, Ambient = Color3.fromRGB(185, 160, 180), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
-	Sky = { Clock = 7.3, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
+	Sky = { Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
 		Density = 0.26, Haze = 1.3, Glare = 0.9, Cover = 0.45, CloudColor = Color3.fromRGB(255, 225, 200) },
 }
 -- mientras una isla no tenga su música subida, suena la de otra parecida
