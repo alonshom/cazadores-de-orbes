@@ -1673,6 +1673,9 @@ local function ambience(i)
 				for _, pad in ipairs(layout.Pads) do
 					reserve(pad.Pos, Config.Arena.PadRadius + 2)
 				end
+				for d = Config.Arena.RingRadius + 4, shape.R + 4, 6 do
+					reserve(layout.Center + layout.ToMain * d, 9)
+				end
 				for k = 0, 5 do
 					local lp = claim(center + flat(k / 6 * math.pi * 2 + 0.3) * (Config.Arena.RingRadius + 12), 1.5)
 					if lp then
@@ -1783,6 +1786,7 @@ local function ambience(i)
 				piece(Vector3.new(0.5, 2.6, 12), 5.8, H + 2.3, 0, dark, M.Wood)
 				piece(Vector3.new(4, 2.6, 0.5), -4, H + 2.3, -5.8, dark, M.Wood)
 				piece(Vector3.new(4, 2.6, 0.5), 4, H + 2.3, -5.8, dark, M.Wood)
+				piece(Vector3.new(4.2, 1.6, 0.5), 0, H + 1.8, -5.8, dark, M.Wood)
 				-- paredes invisibles altas sobre las barandas (no te caes al caminar arriba)
 				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, 5.8, dark, M.Wood, { Transparency = 1 })
 				piece(Vector3.new(0.5, 9, 12), -5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
@@ -1945,7 +1949,8 @@ local function decorate(i)
 		end
 		for _ = 1, 6 do -- nubes flotantes bajitas
 			local a = rng:NextNumber(0, math.pi * 2)
-			cloudBush(c + Vector3.new(math.cos(a) * rng:NextNumber(40, R + 40), rng:NextNumber(25, 50), math.sin(a) * rng:NextNumber(40, R + 40)))
+			local r = rng:NextNumber(40, R - 20) -- solo sobre la isla principal (no tapan islotes ni la arena)
+			cloudBush(c + Vector3.new(math.cos(a) * r, rng:NextNumber(35, 55), math.sin(a) * r))
 		end
 	end
 end
