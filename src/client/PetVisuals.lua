@@ -1,11 +1,26 @@
 --[[
 	PetVisuals — dibuja (solo en el cliente, sin coste de red) las mascotas
-	equipadas de TODOS los jugadores como FIGURITAS DE BLOQUES estilo juguete:
-	cabeza grande con studs encima, cuerpo cuadrado, patitas, ojos de píxel
-	con brillo, mejillas y rasgos de bloques según el animal (orejas, pico,
-	cuernos, alas que aletean, colas, coronas...).
-	Las que caminan van saltando detrás de su dueño; las que tienen alas
-	grandes (o son cósmicas) flotan.
+	equipadas de TODOS los jugadores como FIGURITAS DE BLOQUES estilo juguete.
+
+	Cada mascota tiene SU PROPIO diseño (silueta, colores y detalles), no un
+	cuerpo genérico: el zorro con su colota de punta blanca, el búho con
+	birrete de graduado, la esfinge con su tocado de rayas, el camello con dos
+	jorobas y manta, el pingüino con bufanda, el ajolote-salamandra con
+	branquias, el gólem con grietas de lava...
+
+	La RAREZA se nota a simple vista:
+	  Común       → figura simple
+	  Poco común  → + rastro suave
+	  Raro        → + brillo de luz
+	  Épico       → + destellos
+	  Legendario  → + 2 cubitos mágicos girando alrededor
+	  Mítico      → + 3 cubitos + aura
+	  SECRETO     → + 4 cubitos ARCOÍRIS que cambian de color
+	  Dorada      → toda dorada y brillante, con destellos dorados
+	Además, cuanto más rara, más grande.
+
+	Las que caminan van saltando detrás de su dueño (apoyadas en el suelo real,
+	también sobre plataformas); las que vuelan flotan y aletean.
 ]]
 
 local Players = game:GetService("Players")
@@ -19,49 +34,19 @@ local records = {} -- [player] = { pets = { ... } }
 local folder
 
 local M = Enum.Material
+local C = Color3.fromRGB
+local WHITE = C(255, 255, 255)
+local INKC = C(28, 24, 38)
+local PINK = C(255, 135, 165)
+local ORANGE = C(255, 160, 40)
+local GOLD = C(255, 205, 50)
+local RAINBOW = { C(255, 70, 70), C(255, 160, 40), C(255, 230, 60), C(90, 220, 90), C(70, 160, 255), C(170, 90, 255) }
 
--- Rasgos de cada mascota (se combinan sobre el cuerpo base de bloques)
--- Legs2 / Legs6 / NoLegs cambian las patas (por defecto 4). Float = flota.
-local LOOKS = {
-	Bunny = { "LongEars", "PuffTail" },
-	Chick = { "Legs2", "Beak", "SmallWings", "Tuft" },
-	Fox = { "PointyEars", "BushyTail", "Muzzle" },
-	Owl = { "Legs2", "PointyEars", "Beak", "SmallWings", "BigEyes" },
-	Unicorn = { "Horn", "PointyEars", "Mane" },
-	BabyDragon = { "Snout", "Horns", "SmallWings", "Spikes", "DragonTail" },
-	GoldDragon = { "Snout", "Horns", "Wings", "Spikes", "Crown", "DragonTail" },
-	StarDragon = { "Snout", "Horns", "Wings", "Halo", "Flame", "DragonTail" },
-
-	Beetle = { "Legs6", "Antennae", "Shell" },
-	Camel = { "RoundEars", "Hump", "PuffTail", "Muzzle" },
-	Scorpion = { "Legs6", "Pincers", "StingerTail" },
-	SunPhoenix = { "Beak", "Wings", "Flame", "Tuft", "Legs2" },
-	Sphinx = { "PointyEars", "Crown", "Mane" },
-
-	Penguin = { "Legs2", "Beak", "SmallWings", "Tummy" },
-	Walrus = { "Tusks", "RoundEars", "Muzzle" },
-	Yeti = { "RoundEars", "Horns", "Arms", "Tummy" },
-	IceDragon = { "Snout", "Horns", "Wings", "Spikes", "DragonTail" },
-	Crystal = { "NoLegs", "Float", "Gem", "Spikes" },
-
-	Salamander = { "RoundEars", "Spikes", "DragonTail" },
-	Golem = { "Arms", "Spikes", "Cracks" },
-	MagmaDragon = { "Snout", "Horns", "Wings", "Flame", "Spikes", "DragonTail" },
-	Titan = { "Horns", "Flame", "Crown", "Arms", "Cracks" },
-
-	Comet = { "NoLegs", "Float", "Flame", "Ring" },
-	Nebula = { "NoLegs", "Float", "Ring", "SmallWings" },
-	BlackHole = { "NoLegs", "Float", "Ring" },
-	CosmicGod = { "Halo", "Wings", "Float" },
-}
-
-local function has(list, key)
-	for _, v in ipairs(list) do
-		if v == key then
-			return true
-		end
-	end
-	return false
+local function lighten(c, k)
+	return c:Lerp(WHITE, k)
+end
+local function darken(c, k)
+	return c:Lerp(Color3.new(0, 0, 0), k)
 end
 
 local function clear(player)
@@ -74,57 +59,15 @@ local function clear(player)
 	records[player] = nil
 end
 
-local function lighten(c, k)
-	return c:Lerp(Color3.new(1, 1, 1), k)
-end
-local function darken(c, k)
-	return c:Lerp(Color3.new(0, 0, 0), k)
-end
+---------------------------------------------------------------------------
+-- Constructor de piezas
+---------------------------------------------------------------------------
+-- Crea un "kit" para armar una mascota de escala s alrededor de root.
+local function newKit(model, root, s, golden)
+	local kit = { wings = {}, orbiters = {}, model = model, root = root, s = s }
 
--- Construye el modelo. Todas las piezas van soldadas a "root" (el cuerpo, anclado):
--- mover root mueve toda la mascota. Las alas usan Weld para poder aletear.
--- preview = true: versión para íconos (ViewportFrame), sin luces, partículas ni rastro
-local function makePet(petId, golden, parent, preview)
-	local def = Config.Pets[petId]
-	if not def then
-		return nil
-	end
-	local looks = LOOKS[petId] or {}
-	local rarity = Config.Rarities[def.Rarity]
-	local s = (0.62 + rarity.Order * 0.06) * (golden and 1.12 or 1) -- las raras (y doradas) un poco más grandes
-	local color = golden and def.Color:Lerp(Color3.fromRGB(255, 200, 40), 0.65) or def.Color
-	local dark = (color.R + color.G + color.B) / 3 < 0.25
-	local light = (color.R + color.G + color.B) / 3 > 0.85
-	local accent = dark and Color3.fromRGB(150, 110, 255) or (light and Color3.fromRGB(255, 190, 220) or lighten(color, 0.55))
-	local shadeCol = darken(color, light and 0.12 or 0.22)
-	local legs = has(looks, "NoLegs") and 0 or has(looks, "Legs2") and 2 or has(looks, "Legs6") and 6 or 4
-	local floating = has(looks, "Float") or has(looks, "Wings")
-
-	local model = Instance.new("Model")
-	model.Name = petId
-
-	-- cuerpo (pieza raíz)
-	local bodySize = Vector3.new(1.3, 1.0, 1.3)
-	if has(looks, "Arms") then
-		bodySize = Vector3.new(1.5, 1.2, 1.3)
-	end
-	local root = Instance.new("Part")
-	root.Name = "Body"
-	root.Size = bodySize * s
-	root.Color = color
-	root.Material = M.Plastic
-	root.Anchored = true
-	root.CanCollide = false
-	root.CanQuery = false
-	root.CanTouch = false
-	root.CastShadow = false
-	root.TopSurface = Enum.SurfaceType.Smooth
-	root.BottomSurface = Enum.SurfaceType.Smooth
-	root.Parent = model
-	model.PrimaryPart = root
-
-	local function piece(props)
-		local p = Instance.new(props.Class or "Part")
+	local function part(size, cf, col, mat, transp, attach, shape)
+		local p = Instance.new("Part")
 		p.Anchored = false
 		p.Massless = true
 		p.CanCollide = false
@@ -133,338 +76,803 @@ local function makePet(petId, golden, parent, preview)
 		p.CastShadow = false
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		p.Material = props.Material or M.Plastic
-		p.Color = props.Color or color
-		p.Transparency = props.Transparency or 0
-		if props.Shape then
-			p.Shape = props.Shape
+		if shape then
+			p.Shape = shape
 		end
-		p.Size = props.Size * s
-		local base = props.Attach or root
-		p.CFrame = base.CFrame * props.Offset
+		p.Size = size * s
+		p.Color = col
+		p.Material = mat or M.Plastic
+		p.Transparency = transp or 0
+		-- dorada: todo lo que no brilla se vuelve oro pulido
+		if golden and p.Material ~= M.Neon and p.Material ~= M.Glass then
+			p.Color = col:Lerp(GOLD, 0.7)
+			p.Material = M.SmoothPlastic
+			p.Reflectance = 0.25
+		end
+		local base = attach or root
+		p.CFrame = base.CFrame * cf
 		p.Parent = model
-		if props.Motor then
-			local w = Instance.new("Weld")
-			w.Part0 = root
-			w.Part1 = p
-			w.C0 = props.Offset
-			w.Parent = p
-			return p, w
-		end
 		local w = Instance.new("WeldConstraint")
 		w.Part0 = base
 		w.Part1 = p
 		w.Parent = p
 		return p
 	end
-	-- atajo: bloque de tamaño (x,y,z) en la posición (x,y,z) (todo en unidades de mascota)
-	local function block(sx, sy, sz, px, py, pz, col, mat, rot, transp)
-		return piece({ Size = Vector3.new(sx, sy, sz), Color = col, Material = mat, Transparency = transp,
-			Offset = CFrame.new(px * s, py * s, pz * s) * (rot or CFrame.identity) })
-	end
-	-- stud de juguete: cilindrito encima de una superficie (y = altura de la superficie)
-	local function stud(px, y, pz, col)
-		return piece({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.36, 0.36), Color = col or color,
-			Offset = CFrame.new(px * s, (y + 0.08) * s, pz * s) * CFrame.Angles(0, 0, math.rad(90)) })
-	end
 
-	-- medidas base (relativas a s)
-	local bodyTop = bodySize.Y / 2
-	local headSize = has(looks, "Snout") and Vector3.new(1.5, 1.3, 1.4) or Vector3.new(1.6, 1.4, 1.5)
-	local head = Vector3.new(0, bodyTop + headSize.Y / 2 - 0.05, -0.3)
-	if has(looks, "NoLegs") then
-		head = Vector3.new(0, bodyTop + headSize.Y / 2 - 0.1, -0.15)
+	-- bloque: tamaño (x,y,z), posición (x,y,z) en unidades de mascota
+	function kit.B(sx, sy, sz, px, py, pz, col, mat, rot, transp, attach)
+		return part(Vector3.new(sx, sy, sz), CFrame.new(px * s, py * s, pz * s) * (rot or CFrame.identity), col, mat, transp, attach)
 	end
-	local headTop = head.Y + headSize.Y / 2
-	local face = head.Z - headSize.Z / 2 -- z de la cara (frente)
-	local back = bodySize.Z / 2
-
-	-- cabeza
-	block(headSize.X, headSize.Y, headSize.Z, head.X, head.Y, head.Z)
-	-- studs encima de la cabeza (el toque de "juguete de bloques")
-	for _, x in ipairs({ -0.38, 0.38 }) do
-		for _, z in ipairs({ -0.34, 0.34 }) do
-			stud(x, headTop, head.Z + z)
+	-- stud de juguete encima de una superficie (y = altura de la superficie)
+	function kit.Stud(px, y, pz, col)
+		return part(Vector3.new(0.14, 0.34, 0.34), CFrame.new(px * s, (y + 0.07) * s, pz * s) * CFrame.Angles(0, 0, math.rad(90)),
+			col, nil, nil, nil, Enum.PartType.Cylinder)
+	end
+	-- fila de studs sobre una cara superior de ancho w y fondo d
+	function kit.Studs(cx, y, cz, w, d, col)
+		local nx = math.max(1, math.floor(w / 0.45 + 0.5))
+		local nz = math.max(1, math.floor(d / 0.45 + 0.5))
+		for i = 1, nx do
+			for j = 1, nz do
+				kit.Stud(cx + (i - (nx + 1) / 2) * 0.46, y, cz + (j - (nz + 1) / 2) * 0.46, col)
+			end
 		end
 	end
-	-- pancita más clara al frente del cuerpo
-	if has(looks, "Tummy") or not has(looks, "Shell") then
-		local tummyCol = has(looks, "Tummy") and Color3.fromRGB(250, 250, 250) or lighten(color, 0.45)
-		block(bodySize.X * 0.68, bodySize.Y * 0.7, 0.08, 0, -0.05, -bodySize.Z / 2 - 0.03, tummyCol)
-	end
-
-	-- ojos de píxel: cuadrados oscuros con brillo blanco arriba
-	local big = has(looks, "BigEyes")
-	local eyeW, eyeH = big and 0.42 or 0.3, big and 0.42 or 0.4
-	local eyeY = head.Y + 0.12
-	local eyeCol = dark and Color3.fromRGB(140, 230, 255) or Color3.fromRGB(25, 22, 35)
-	for _, side in ipairs({ -1, 1 }) do
-		local ex = side * 0.36
-		if big then
-			block(0.56, 0.56, 0.05, ex, eyeY, face - 0.02, Color3.fromRGB(255, 240, 200))
+	-- cara: ojos de píxel con brillo, mejillas y boca.  z = frente de la cabeza
+	function kit.Face(cy, z, spread, opts)
+		opts = opts or {}
+		local eye = opts.eye or 0.32
+		local eyeCol = opts.eyeCol or INKC
+		for _, side in ipairs({ -1, 1 }) do
+			local ex = side * spread
+			if opts.ring then -- aro alrededor del ojo (búho)
+				kit.B(eye + 0.22, eye + 0.22, 0.05, ex, cy, z - 0.02, opts.ring)
+			end
+			kit.B(eye, eye * 1.2, 0.06, ex, cy, z - 0.05, eyeCol, opts.eyeGlow and M.Neon or nil)
+			kit.B(eye * 0.38, eye * 0.38, 0.04, ex - side * eye * 0.2, cy + eye * 0.3, z - 0.09, WHITE, M.Neon)
+			if opts.blush ~= false then
+				kit.B(0.24, 0.11, 0.04, side * (spread + eye * 0.75), cy - eye * 0.85, z - 0.03, PINK)
+			end
 		end
-		block(eyeW, eyeH, 0.06, ex, eyeY, face - 0.04, eyeCol)
-		block(0.12, 0.12, 0.04, ex - 0.06 * side, eyeY + 0.09, face - 0.08, Color3.new(1, 1, 1), M.Neon)
-		-- mejillas
-		block(0.26, 0.12, 0.04, side * 0.58, head.Y - 0.2, face - 0.03, Color3.fromRGB(255, 130, 160))
+		if opts.mouth ~= false then
+			kit.B(0.18, 0.07, 0.04, 0, cy - eye * 0.95, z - 0.03, opts.mouthCol or C(80, 30, 40))
+		end
 	end
-	-- boca (si no tiene pico/hocico)
-	local mouthColor = dark and Color3.new(1, 1, 1) or Color3.fromRGB(70, 30, 40)
-	if not (has(looks, "Beak") or has(looks, "Snout") or has(looks, "Muzzle")) then
-		block(0.2, 0.07, 0.04, 0, head.Y - 0.25, face - 0.03, mouthColor)
+	-- ala de plumas escalonadas que aletea desde el costado del cuerpo
+	-- feathers = { {largo, fondo, color}, ... } (la primera es la principal)
+	function kit.Wing(side, ex, ey, ez, feathers, mat)
+		local first = feathers[1]
+		local edge = CFrame.new(side * ex * s, ey * s, ez * s)
+		local tail = CFrame.new(side * first[1] * 0.5 * s, 0, 0)
+		local p = Instance.new("Part")
+		p.Anchored = false
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = Vector3.new(first[1], 0.16, first[2]) * s
+		p.Color = golden and first[3]:Lerp(GOLD, 0.6) or first[3]
+		p.Material = mat or M.Plastic
+		p.CFrame = root.CFrame * edge * tail
+		p.Parent = model
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = p
+		weld.C0 = edge * tail
+		weld.Parent = p
+		-- plumas secundarias: más cortas, un poco más atrás y abajo
+		for k = 2, #feathers do
+			local f = feathers[k]
+			kit.B(f[1], 0.14, f[2], side * (f[1] - first[1]) * 0.5, -0.06 * (k - 1), 0.12 * (k - 1) + (f[2] - first[2]) * 0.5,
+				f[3], mat, nil, nil, p)
+		end
+		table.insert(kit.wings, { weld = weld, edge = edge, tail = tail, side = side })
 	end
+	-- cubito mágico que gira alrededor (rareza)
+	function kit.Orbiter(radius, height, speed, phase, col)
+		local p = Instance.new("Part")
+		p.Anchored = false
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = Vector3.one * 0.32 * s
+		p.Color = col
+		p.Material = M.Neon
+		p.CFrame = root.CFrame * CFrame.new(radius * s, height * s, 0)
+		p.Parent = model
+		p:SetAttribute("NoFoot", true)
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = p
+		weld.C0 = CFrame.Angles(0, phase, 0) * CFrame.new(radius * s, height * s, 0)
+		weld.Parent = p
+		table.insert(kit.orbiters, { weld = weld, r = radius * s, h = height * s, speed = speed, phase = phase, part = p })
+	end
+	-- fuego de verdad (solo en el mundo, no en los íconos)
+	function kit.Fire(px, py, pz, size, col, col2)
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(px, py, pz) * s
+		att.Parent = root
+		kit.fires = kit.fires or {}
+		table.insert(kit.fires, { att = att, size = size, col = col, col2 = col2 })
+	end
+	return kit
+end
 
+---------------------------------------------------------------------------
+-- Piezas reutilizables entre especies
+---------------------------------------------------------------------------
+local function legs4(k, bw, bl, by, lw, lh, col, hoof)
+	for _, x in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -1, 1 }) do
+			local px, pz = x * (bw / 2 - lw / 2 - 0.04), z * (bl / 2 - lw / 2 - 0.05)
+			k.B(lw, lh, lw, px, by - lh / 2, pz, col)
+			if hoof then
+				k.B(lw + 0.04, 0.14, lw + 0.04, px, by - lh + 0.07, pz, hoof)
+			end
+		end
+	end
+end
+
+-- dragón (sirve para los 5 dragones, cambiando colores y extras)
+local function dragon(k, o)
+	local body, belly, horn = o.color, o.belly, o.horn or C(250, 240, 220)
+	local fly = o.fly
+	-- cuerpo y panza a rayas
+	k.B(1.15, 1.0, 1.3, 0, 0, 0, body)
+	for i = 0, 2 do
+		k.B(0.7, 0.2, 0.06, 0, 0.25 - i * 0.28, -0.68, i % 2 == 0 and belly or lighten(belly, 0.25), o.bellyMat)
+	end
+	-- cabeza con hocico, dientes y fosas
+	k.B(1.3, 1.1, 1.15, 0, 1.0, -0.35, body)
+	k.B(0.95, 0.5, 0.55, 0, 0.72, -1.15, lighten(body, 0.15))
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.1, 0.1, 0.04, x * 0.2, 0.86, -1.44, darken(body, 0.6))
+		k.B(0.1, 0.14, 0.06, x * 0.3, 0.42, -1.3, WHITE)
+	end
+	k.Face(1.18, -0.93, 0.32, { mouth = false, eyeCol = o.eyeCol, eyeGlow = o.eyeGlow })
+	k.Studs(0, 1.55, -0.35, 0.9, 0.7, body)
+	-- cuernos
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.22, 0.32, 0.22, x * 0.45, 1.68, 0.0, horn)
+		k.B(0.15, 0.3, 0.15, x * 0.55, 1.95, 0.12, horn, nil, CFrame.Angles(-0.3, 0, -x * 0.35))
+	end
+	-- cresta
+	for i, p in ipairs({ { 1.58, -0.15 }, { 1.3, 0.25 }, { 0.5, 0.65 }, { 0.15, 0.68 } }) do
+		local col = o.spike or lighten(body, 0.4)
+		k.B(0.28 - i * 0.02, 0.28 - i * 0.02, 0.28 - i * 0.02, 0, p[1], p[2], col, o.spikeMat or M.Neon, CFrame.Angles(math.rad(45), 0, 0))
+	end
+	-- cola que sube
+	for i = 1, 4 do
+		local sz = 0.48 - i * 0.07
+		k.B(sz, sz, 0.4, 0, -0.15 + i * 0.1, 0.55 + i * 0.32, i % 2 == 1 and body or darken(body, 0.15))
+	end
+	k.B(0.3, 0.3, 0.3, 0, 0.35, 1.95, o.spike or lighten(body, 0.4), M.Neon, CFrame.Angles(math.rad(45), 0, 0))
 	-- patas
-	local footY = -bodyTop
-	if legs == 4 then
-		for _, x in ipairs({ -0.38, 0.38 }) do
-			for _, z in ipairs({ -0.38, 0.38 }) do
-				block(0.42, 0.42, 0.42, x, -bodyTop - 0.19, z, shadeCol)
-			end
+	legs4(k, 1.15, 1.3, -0.5, 0.36, 0.32, darken(body, 0.15))
+	-- alas
+	local wc = o.wing or lighten(body, 0.35)
+	for _, side in ipairs({ -1, 1 }) do
+		if fly then
+			k.Wing(side, 0.55, 0.35, 0.15, {
+				{ 1.3, 0.75, wc },
+				{ 1.05, 0.6, lighten(wc, 0.25) },
+				{ 0.75, 0.5, lighten(wc, 0.45) },
+			}, o.wingMat)
+		else
+			k.Wing(side, 0.55, 0.3, 0.15, { { 0.6, 0.45, wc }, { 0.4, 0.35, lighten(wc, 0.3) } }, o.wingMat)
 		end
-		footY = -bodyTop - 0.4
-	elseif legs == 2 then
-		for _, x in ipairs({ -0.32, 0.32 }) do
-			block(0.36, 0.32, 0.5, x, -bodyTop - 0.14, -0.05, Color3.fromRGB(255, 165, 40))
+	end
+end
+
+-- pájaro: un solo bloque cuerpo-cabeza, patitas naranjas y alitas
+local function bird(k, o)
+	local w, h, d = o.w or 1.2, o.h or 1.25, o.d or 1.1
+	k.B(w, h, d, 0, 0, 0, o.color)
+	if o.belly then
+		k.B(w * 0.7, h * 0.6, 0.06, 0, -h * 0.12, -d / 2 - 0.03, o.belly)
+	end
+	k.Studs(0, h / 2, 0, w * 0.8, d * 0.8, o.color)
+	if not o.noFace then
+		k.Face(h * 0.15, -d / 2 - 0.03, w * 0.24, { mouth = false, eye = o.eye, ring = o.ring, blush = o.blush })
+	end
+	-- pico
+	k.B(0.42, 0.18, 0.3, 0, h * 0.15 - 0.22, -d / 2 - 0.15, o.beak or ORANGE)
+	k.B(0.3, 0.1, 0.22, 0, h * 0.15 - 0.36, -d / 2 - 0.1, darken(o.beak or ORANGE, 0.15))
+	-- patitas
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.14, 0.2, 0.14, x * 0.28, -h / 2 - 0.1, 0, o.feet or ORANGE)
+		k.B(0.34, 0.1, 0.42, x * 0.28, -h / 2 - 0.25, -0.08, o.feet or ORANGE)
+	end
+	-- alas
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, w / 2, 0.05, 0.05, o.feathers or { { 0.55, 0.65, darken(o.color, 0.12) }, { 0.38, 0.5, darken(o.color, 0.25) } }, o.wingMat)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Diseños por especie.  float = vuela.
+---------------------------------------------------------------------------
+local DESIGNS = {}
+
+DESIGNS.Bunny = function(k, col)
+	k.B(1.1, 0.9, 1.1, 0, 0, 0, col)
+	k.B(0.7, 0.55, 0.06, 0, -0.05, -0.58, lighten(col, 0.5))
+	k.B(1.3, 1.15, 1.15, 0, 0.95, -0.25, col)
+	k.Studs(0, 1.525, -0.25, 0.9, 0.8, col)
+	k.Face(1.05, -0.825, 0.3, { mouth = false })
+	k.B(0.16, 0.12, 0.05, 0, 0.82, -0.86, PINK) -- naricita
+	k.B(0.18, 0.16, 0.04, 0, 0.66, -0.85, WHITE) -- dientes
+	for _, x in ipairs({ -1, 1 }) do -- orejas altas con interior rosa
+		local rot = CFrame.Angles(0, 0, -x * 0.12)
+		k.B(0.3, 1.0, 0.2, x * 0.33, 2.0, -0.15, col, nil, rot)
+		k.B(0.16, 0.75, 0.04, x * 0.33, 1.98, -0.27, PINK, nil, rot)
+	end
+	k.B(0.45, 0.45, 0.35, 0, 0.05, 0.7, WHITE) -- cola de algodón
+	legs4(k, 1.1, 1.1, -0.45, 0.34, 0.26, lighten(col, 0.1))
+	for _, x in ipairs({ -1, 1 }) do -- patas traseras grandes
+		k.B(0.36, 0.14, 0.55, x * 0.36, -0.65, 0.2, lighten(col, 0.2))
+	end
+end
+
+DESIGNS.Chick = function(k, col)
+	bird(k, { color = col, w = 1.15, h = 1.1, d = 1.05 })
+	for i = -1, 1 do -- copete
+		k.B(0.12, 0.42 - math.abs(i) * 0.1, 0.12, i * 0.15, 0.75, -0.15, darken(col, 0.05), nil, CFrame.Angles(0, 0, -i * 0.35))
+	end
+	-- cascarón de huevo en la parte de abajo (borde en zigzag)
+	local shell = C(252, 248, 235)
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		local rot = CFrame.Angles(0, a, 0)
+		for j = -2, 2 do
+			local hgt = (j % 2 == 0) and 0.45 or 0.3
+			k.B(0.26, hgt, 0.08, 0, 0, 0, shell, nil, rot * CFrame.new(j * 0.25 * k.s, (-0.55 + hgt / 2 - 0.02) * k.s, -0.6 * k.s))
 		end
-		footY = -bodyTop - 0.3
-	elseif legs == 6 then
+	end
+end
+
+DESIGNS.Fox = function(k, col)
+	k.B(1.0, 0.8, 1.3, 0, 0, 0, col)
+	k.B(0.6, 0.6, 0.06, 0, 0.0, -0.68, WHITE) -- pecho blanco
+	k.B(1.25, 1.0, 1.0, 0, 0.8, -0.55, col)
+	k.Studs(0, 1.3, -0.55, 0.9, 0.6, col)
+	k.B(0.6, 0.38, 0.35, 0, 0.55, -1.2, WHITE) -- hocico
+	k.B(0.18, 0.14, 0.06, 0, 0.68, -1.4, INKC) -- nariz
+	k.Face(0.95, -1.05, 0.3, { mouth = false })
+	for _, x in ipairs({ -1, 1 }) do -- orejas puntiagudas con punta oscura
+		local rot = CFrame.Angles(0, 0, math.rad(45))
+		k.B(0.45, 0.45, 0.2, x * 0.4, 1.32, -0.45, col, nil, rot)
+		k.B(0.22, 0.22, 0.04, x * 0.4, 1.3, -0.56, WHITE, nil, rot)
+		k.B(0.18, 0.18, 0.22, x * 0.4, 1.53, -0.45, C(60, 35, 30), nil, rot)
+	end
+	legs4(k, 1.0, 1.3, -0.4, 0.28, 0.4, C(70, 40, 30))
+	-- colota esponjosa con punta blanca
+	k.B(0.5, 0.5, 0.6, 0, 0.1, 0.85, col, nil, CFrame.Angles(0.5, 0, 0))
+	k.B(0.62, 0.62, 0.5, 0, 0.55, 1.2, col, nil, CFrame.Angles(0.9, 0, 0))
+	k.B(0.5, 0.5, 0.36, 0, 0.92, 1.42, WHITE, nil, CFrame.Angles(0.9, 0, 0))
+end
+
+DESIGNS.Owl = function(k, col)
+	bird(k, { color = col, w = 1.35, h = 1.45, d = 1.1, eye = 0.38, ring = C(255, 210, 90), beak = C(240, 170, 60),
+		belly = lighten(col, 0.45), feathers = { { 0.6, 0.85, darken(col, 0.15) }, { 0.45, 0.65, darken(col, 0.3) } } })
+	-- plumas en "V" en la panza
+	for i = 0, 2 do
 		for _, x in ipairs({ -1, 1 }) do
-			for _, z in ipairs({ -0.4, 0, 0.4 }) do
-				block(0.5, 0.14, 0.14, x * (bodySize.X / 2 + 0.15), -bodyTop + 0.05, z, darken(color, 0.45),
-					nil, CFrame.Angles(0, 0, x * -0.5))
-			end
-		end
-		footY = -bodyTop - 0.12
-	end
-
-	local wings = {}
-	for _, feature in ipairs(looks) do
-		if feature == "LongEars" then
-			for _, side in ipairs({ -1, 1 }) do
-				local rot = CFrame.Angles(0, 0, -side * 0.15)
-				block(0.36, 1.1, 0.24, side * 0.42, headTop + 0.5, head.Z + 0.15, color, nil, rot)
-				block(0.18, 0.8, 0.04, side * 0.42, headTop + 0.48, head.Z + 0.01, Color3.fromRGB(255, 170, 190), nil, rot)
-			end
-		elseif feature == "PointyEars" then
-			for _, side in ipairs({ -1, 1 }) do
-				local rot = CFrame.Angles(0, 0, math.rad(45))
-				block(0.46, 0.46, 0.22, side * 0.52, headTop + 0.02, head.Z + 0.25, color, nil, rot)
-				block(0.26, 0.26, 0.04, side * 0.52, headTop + 0.02, head.Z + 0.13, accent, nil, rot)
-			end
-		elseif feature == "RoundEars" then
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.42, 0.42, 0.24, side * 0.66, headTop + 0.08, head.Z + 0.2)
-				block(0.22, 0.22, 0.04, side * 0.66, headTop + 0.08, head.Z + 0.07, accent)
-			end
-		elseif feature == "Beak" then
-			block(0.5, 0.2, 0.36, 0, head.Y - 0.2, face - 0.16, Color3.fromRGB(255, 165, 40))
-			block(0.36, 0.12, 0.26, 0, head.Y - 0.35, face - 0.11, Color3.fromRGB(235, 130, 30))
-		elseif feature == "Muzzle" then
-			block(0.7, 0.42, 0.3, 0, head.Y - 0.32, face - 0.13, lighten(color, 0.5))
-			block(0.2, 0.14, 0.06, 0, head.Y - 0.18, face - 0.3, Color3.fromRGB(40, 25, 30))
-		elseif feature == "Snout" then
-			block(0.95, 0.55, 0.55, 0, head.Y - 0.32, face - 0.25, lighten(color, 0.2))
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.1, 0.1, 0.04, side * 0.18, head.Y - 0.2, face - 0.54, Color3.fromRGB(40, 20, 20))
-			end
-			-- dientecitos
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.1, 0.12, 0.06, side * 0.25, head.Y - 0.62, face - 0.48, Color3.new(1, 1, 1))
-			end
-		elseif feature == "Tuft" then
-			for k = -1, 1 do
-				block(0.14, 0.42 - math.abs(k) * 0.1, 0.14, k * 0.16, headTop + 0.2, head.Z - 0.35, accent, nil, CFrame.Angles(0, 0, -k * 0.3))
-			end
-		elseif feature == "Mane" then
-			local maneCol = petId == "Unicorn" and Color3.fromRGB(170, 120, 255) or darken(color, 0.3)
-			for k = 0, 3 do
-				block(0.34, 0.34, 0.34, 0, headTop + 0.05 - k * 0.32, head.Z + headSize.Z / 2 + 0.1, k % 2 == 0 and maneCol or lighten(maneCol, 0.35))
-			end
-		elseif feature == "Horn" then
-			local gold = Color3.fromRGB(255, 220, 90)
-			block(0.3, 0.3, 0.3, 0, headTop + 0.15, head.Z - 0.4, gold, M.Neon)
-			block(0.2, 0.3, 0.2, 0, headTop + 0.42, head.Z - 0.48, gold, M.Neon)
-			block(0.1, 0.26, 0.1, 0, headTop + 0.68, head.Z - 0.56, Color3.new(1, 1, 1), M.Neon)
-		elseif feature == "Horns" then
-			local bone = Color3.fromRGB(250, 240, 220)
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.24, 0.3, 0.24, side * 0.55, headTop + 0.13, head.Z + 0.25, bone)
-				block(0.16, 0.28, 0.16, side * 0.68, headTop + 0.38, head.Z + 0.3, bone, nil, CFrame.Angles(0, 0, -side * 0.35))
-			end
-		elseif feature == "Antennae" then
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.08, 0.6, 0.08, side * 0.28, headTop + 0.28, head.Z - 0.3, Color3.fromRGB(40, 40, 40), nil, CFrame.Angles(0, 0, -side * 0.3))
-				block(0.2, 0.2, 0.2, side * 0.38, headTop + 0.6, head.Z - 0.3, accent, M.Neon)
-			end
-		elseif feature == "Tusks" then
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.12, 0.45, 0.12, side * 0.2, head.Y - 0.7, face - 0.2, Color3.fromRGB(255, 250, 235))
-			end
-		elseif feature == "Spikes" then
-			local spikeCol = petId == "Crystal" and Color3.new(1, 1, 1) or accent
-			-- cresta de diamantes: encima y detrás de la cabeza, y en la espalda
-			local spots = { { headTop, head.Z + 0.35 }, { head.Y + 0.25, head.Z + headSize.Z / 2 }, { 0.05, back } }
-			for _, p in ipairs(spots) do
-				block(0.32, 0.32, 0.32, 0, p[1], p[2], spikeCol, M.Neon, CFrame.Angles(math.rad(45), 0, 0), 0.05)
-			end
-		elseif feature == "Shell" then
-			-- caparazón brillante con línea al medio
-			block(bodySize.X + 0.16, 0.75, bodySize.Z * 0.85, 0, 0.1, 0.22, darken(color, 0.15), M.SmoothPlastic)
-			block(0.06, 0.77, bodySize.Z * 0.87, 0, 0.1, 0.22, Color3.fromRGB(20, 40, 30))
-			block(0.08, 0.3, 0.3, bodySize.X / 2 + 0.1, 0.25, 0.2, Color3.new(1, 1, 1), M.Neon, nil, 0.4)
-		elseif feature == "Hump" then
-			block(0.8, 0.5, 0.5, 0, bodyTop + 0.1, 0.62, darken(color, 0.08))
-		elseif feature == "Pincers" then
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.22, 0.22, 0.6, side * 0.75, -0.15, -0.8, darken(color, 0.1))
-				block(0.4, 0.3, 0.32, side * 0.8, -0.15, -1.18, color)
-				block(0.14, 0.14, 0.3, side * 0.68, -0.15, -1.42, darken(color, 0.2))
-			end
-		elseif feature == "StingerTail" then
-			for n = 1, 4 do
-				block(0.32, 0.32, 0.32, 0, -0.1 + n * 0.32, back + 0.05 + (n < 4 and n * 0.12 or 0.25), darken(color, n * 0.05))
-			end
-			block(0.22, 0.22, 0.22, 0, 1.28, back - 0.1, accent, M.Neon, CFrame.Angles(math.rad(45), 0, 0))
-		elseif feature == "Arms" then
-			for _, side in ipairs({ -1, 1 }) do
-				block(0.45, 0.9, 0.45, side * (bodySize.X / 2 + 0.24), -0.15, -0.05, shadeCol)
-				block(0.5, 0.36, 0.5, side * (bodySize.X / 2 + 0.24), -0.65, -0.05, lighten(color, 0.25))
-			end
-		elseif feature == "Cracks" then
-			local lava = Color3.fromRGB(255, 160, 40)
-			block(0.08, 0.5, 0.04, 0.3, 0.05, -bodySize.Z / 2 - 0.07, lava, M.Neon, CFrame.Angles(0, 0, 0.4))
-			block(0.4, 0.06, 0.04, -0.25, -0.2, -bodySize.Z / 2 - 0.07, lava, M.Neon)
-			block(0.06, 0.4, 0.04, 0.55, head.Y + 0.35, face - 0.03, lava, M.Neon)
-		elseif feature == "Gem" then
-			-- gema brillante en la frente
-			block(0.3, 0.3, 0.06, 0, headTop - 0.28, face - 0.04, Color3.new(1, 1, 1), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
-			block(bodySize.X * 0.7, 0.35, bodySize.Z * 0.7, 0, -bodyTop - 0.15, 0, darken(color, 0.2), M.Glass, nil, 0.2)
-		elseif feature == "Crown" then
-			local gold = Color3.fromRGB(255, 205, 50)
-			local y = headTop + 0.1
-			for _, side in ipairs({ -1, 1 }) do
-				block(1.2, 0.2, 0.12, 0, y, head.Z + side * 0.55, gold, M.Neon)
-				block(0.12, 0.2, 1.2, side * 0.55, y, head.Z, gold, M.Neon)
-				for _, z in ipairs({ -1, 1 }) do
-					block(0.16, 0.22, 0.16, side * 0.55, y + 0.2, head.Z + z * 0.55, gold, M.Neon)
-				end
-			end
-			block(0.18, 0.18, 0.06, 0, y, head.Z - 0.63, Color3.fromRGB(255, 60, 90), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
-		elseif feature == "Halo" then
-			local y = headTop + 0.75
-			local col = Color3.fromRGB(255, 230, 120)
-			for _, side in ipairs({ -1, 1 }) do
-				block(1.1, 0.12, 0.14, 0, y, head.Z + side * 0.5, col, M.Neon)
-				block(0.14, 0.12, 1.1, side * 0.5, y, head.Z, col, M.Neon)
-			end
-		elseif feature == "Ring" then
-			local col = dark and Color3.fromRGB(190, 120, 255) or accent
-			local rot = CFrame.Angles(0.35, 0, 0.2)
-			for k = 0, 7 do
-				local a = k / 8 * math.pi * 2
-				piece({ Size = Vector3.new(0.5, 0.1, 0.2), Color = col, Material = M.Neon, Transparency = 0.15,
-					Offset = rot * CFrame.new(math.cos(a) * 1.35 * s, 0.2 * s, math.sin(a) * 1.35 * s) * CFrame.Angles(0, -a + math.pi / 2, 0) })
-			end
-		elseif feature == "Flame" and not preview then
-			local att = Instance.new("Attachment")
-			att.Position = Vector3.new(0, headTop * s, head.Z * s)
-			att.Parent = root
-			local fire = Instance.new("Fire")
-			fire.Size = 1.8 * s
-			fire.Heat = 4
-			fire.Color = golden and Color3.fromRGB(255, 220, 90) or color
-			fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
-			fire.Parent = att
-		elseif feature == "PuffTail" then
-			block(0.42, 0.42, 0.3, 0, 0.1, back + 0.15, lighten(color, 0.65))
-		elseif feature == "BushyTail" then
-			block(0.42, 0.42, 0.6, 0, 0.15, back + 0.25, color, nil, CFrame.Angles(0.6, 0, 0))
-			block(0.46, 0.46, 0.44, 0, 0.55, back + 0.55, color, nil, CFrame.Angles(0.9, 0, 0))
-			block(0.36, 0.36, 0.3, 0, 0.85, back + 0.75, Color3.new(1, 1, 1), nil, CFrame.Angles(0.9, 0, 0))
-		elseif feature == "DragonTail" then
-			for n = 1, 3 do
-				local k = 1 - n * 0.2
-				block(0.45 * k, 0.45 * k, 0.45, 0, -0.15 + n * 0.08, back + n * 0.38 - 0.1, n % 2 == 1 and color or shadeCol)
-			end
-			block(0.26, 0.26, 0.26, 0, 0.12, back + 1.3, accent, M.Neon, CFrame.Angles(math.rad(45), 0, 0))
-		elseif feature == "Wings" or feature == "SmallWings" then
-			local isBig = feature == "Wings"
-			for _, side in ipairs({ -1, 1 }) do
-				local wingCol = isBig and accent or (has(looks, "Tummy") and darken(color, 0.1) or shadeCol)
-				local mat = isBig and M.Neon or M.Plastic
-				local sz = isBig and Vector3.new(0.1, 0.5, 1.0) or Vector3.new(0.12, 0.55, 0.6)
-				-- el ala gira desde su borde pegado al cuerpo (bisagra = edge)
-				local edge = CFrame.new(side * (bodySize.X / 2) * s, 0.25 * s, 0.1 * s)
-				local tail = CFrame.new(side * sz.Y * 0.5 * s, 0, 0) * CFrame.Angles(0, 0, side * math.rad(90))
-				local wing, weld = piece({ Size = sz, Color = wingCol, Material = mat, Transparency = isBig and 0.15 or 0,
-					Offset = edge * tail, Motor = true })
-				if isBig then
-					-- segunda sección (ala "escalonada" de píxel), sigue al ala al aletear
-					piece({ Size = Vector3.new(0.1, 0.55, 0.75), Color = lighten(wingCol, 0.3), Material = mat, Transparency = 0.15,
-						Attach = wing, Offset = CFrame.new(0, -0.5 * s, 0.1 * s) })
-				end
-				table.insert(wings, { weld = weld, edge = edge, tail = tail, side = side })
-			end
+			k.B(0.16, 0.06, 0.04, x * 0.12, -0.15 - i * 0.18, -0.6, darken(col, 0.1), nil, CFrame.Angles(0, 0, x * 0.5))
 		end
 	end
+	for _, x in ipairs({ -1, 1 }) do -- penachos
+		k.B(0.22, 0.4, 0.2, x * 0.52, 0.88, -0.1, darken(col, 0.2), nil, CFrame.Angles(0, 0, -x * 0.35))
+	end
+	-- birrete de graduado (búho SABIO)
+	k.B(0.8, 0.22, 0.8, 0, 0.88, 0.05, INKC)
+	k.B(1.2, 0.08, 1.2, 0, 1.03, 0.05, INKC, nil, CFrame.Angles(0, math.rad(45), 0))
+	k.B(0.12, 0.08, 0.12, 0, 1.1, 0.05, GOLD, M.Neon)
+	k.B(0.06, 0.45, 0.06, 0.5, 0.85, -0.25, GOLD, M.Neon)
+end
 
+DESIGNS.Unicorn = function(k, col)
+	-- caballito: cuello alto, patas largas con cascos dorados, melena y cola arcoíris
+	k.B(1.0, 0.85, 1.55, 0, 0, 0, col)
+	legs4(k, 1.0, 1.55, -0.42, 0.28, 0.75, col, GOLD)
+	k.B(0.5, 0.75, 0.5, 0, 0.6, -0.6, col, nil, CFrame.Angles(-0.25, 0, 0)) -- cuello
+	k.B(0.8, 0.8, 0.9, 0, 1.15, -0.85, col)
+	k.B(0.6, 0.42, 0.45, 0, 0.92, -1.42, lighten(col, 0.35)) -- hocico
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.08, 0.08, 0.04, x * 0.13, 1.0, -1.66, darken(col, 0.4))
+		k.B(0.2, 0.3, 0.14, x * 0.3, 1.66, -0.7, col)
+	end
+	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.24 })
+	-- cuerno dorado en espiral
+	for i = 0, 3 do
+		local sz = 0.26 - i * 0.05
+		k.B(sz, 0.2, sz, 0, 1.65 + i * 0.18, -1.05 - i * 0.05, i % 2 == 0 and GOLD or WHITE, M.Neon, CFrame.Angles(-0.25, i * 0.6, 0))
+	end
+	-- melena arcoíris por el cuello
+	for i, c in ipairs(RAINBOW) do
+		k.B(0.2, 0.22, 0.24, 0, 1.6 - i * 0.14, -0.45 + i * 0.06, c)
+	end
+	-- cola arcoíris
+	for i, c in ipairs(RAINBOW) do
+		k.B(0.26, 0.2, 0.24, 0, 0.3 - i * 0.12, 0.85 + i * 0.04, c)
+	end
+end
+
+DESIGNS.BabyDragon = function(k, col)
+	dragon(k, { color = col, belly = C(255, 230, 120) })
+end
+
+DESIGNS.Beetle = function(k, col)
+	-- escarabajo rinoceronte: caparazón brillante, cuerno grande y 6 patas
+	k.B(1.4, 0.75, 1.5, 0, 0, 0.1, col, M.SmoothPlastic)
+	k.B(1.2, 0.2, 1.3, 0, 0.47, 0.1, lighten(col, 0.15), M.SmoothPlastic)
+	k.B(0.06, 0.96, 1.52, 0, 0.1, 0.1, darken(col, 0.6))
+	k.B(0.3, 0.1, 0.3, 0.35, 0.6, -0.15, WHITE, M.Neon, nil, 0.4)
+	k.B(0.9, 0.6, 0.55, 0, -0.05, -0.85, darken(col, 0.55))
+	k.Face(0.0, -1.125, 0.24, { mouth = false, eye = 0.22, eyeCol = WHITE, blush = false })
+	k.B(0.22, 0.45, 0.22, 0, 0.35, -1.05, darken(col, 0.4), nil, CFrame.Angles(-0.4, 0, 0)) -- cuerno
+	k.B(0.16, 0.35, 0.16, 0, 0.7, -1.18, darken(col, 0.3), nil, CFrame.Angles(0.3, 0, 0))
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.07, 0.45, 0.07, x * 0.25, 0.4, -1.0, INKC, nil, CFrame.Angles(-0.5, 0, -x * 0.4))
+		for _, z in ipairs({ -0.45, 0.1, 0.6 }) do
+			k.B(0.55, 0.13, 0.13, x * 0.82, -0.3, z, darken(col, 0.55), nil, CFrame.Angles(0, 0, -x * 0.55))
+		end
+	end
+end
+
+DESIGNS.Camel = function(k, col)
+	k.B(1.15, 0.85, 1.6, 0, 0, 0, col)
+	legs4(k, 1.15, 1.6, -0.42, 0.26, 0.8, col, darken(col, 0.35))
+	k.B(0.85, 0.55, 0.5, 0, 0.6, -0.35, darken(col, 0.06)) -- joroba 1
+	k.B(0.55, 0.25, 0.35, 0, 0.98, -0.35, darken(col, 0.06))
+	k.B(0.85, 0.55, 0.5, 0, 0.6, 0.45, darken(col, 0.06)) -- joroba 2
+	k.B(0.55, 0.25, 0.35, 0, 0.98, 0.45, darken(col, 0.06))
+	-- manta roja con borde dorado entre las jorobas
+	k.B(1.25, 0.5, 0.32, 0, 0.3, 0.05, C(210, 50, 60))
+	k.B(1.27, 0.08, 0.34, 0, 0.1, 0.05, GOLD)
+	-- cuello largo hacia adelante y cabeza
+	k.B(0.42, 0.95, 0.42, 0, 0.75, -0.9, col, nil, CFrame.Angles(0.35, 0, 0))
+	k.B(0.65, 0.6, 0.85, 0, 1.28, -1.25, col)
+	k.B(0.55, 0.35, 0.3, 0, 1.12, -1.75, lighten(col, 0.25))
+	k.B(0.3, 0.06, 0.04, 0, 1.03, -1.91, C(90, 40, 40))
+	k.Face(1.42, -1.68, 0.2, { mouth = false, eye = 0.2 })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.16, 0.2, 0.12, x * 0.32, 1.65, -1.05, col)
+	end
+	k.B(0.12, 0.45, 0.12, 0, 0.0, 0.85, darken(col, 0.3)) -- colita
+end
+
+DESIGNS.Scorpion = function(k, col)
+	local dark = darken(col, 0.25)
+	for i = 0, 2 do -- cuerpo segmentado
+		k.B(1.1 - i * 0.12, 0.5, 0.45, 0, 0, -0.35 + i * 0.45, i % 2 == 0 and col or dark)
+	end
+	k.B(0.9, 0.45, 0.5, 0, 0.05, -0.8, col)
+	k.Face(0.12, -1.05, 0.2, { mouth = false, eye = 0.2, blush = false })
+	-- tenazas
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.22, 0.22, 0.55, x * 0.55, 0.0, -1.15, dark)
+		k.B(0.4, 0.32, 0.4, x * 0.6, 0.05, -1.55, col)
+		k.B(0.14, 0.18, 0.35, x * 0.48, 0.05, -1.85, dark)
+		k.B(0.14, 0.18, 0.28, x * 0.72, 0.05, -1.82, dark)
+		for _, z in ipairs({ -0.4, 0.05, 0.5 }) do
+			k.B(0.5, 0.11, 0.11, x * 0.72, -0.25, z, dark, nil, CFrame.Angles(0, 0, -x * 0.6))
+		end
+	end
+	-- cola que se arquea por encima
+	local tail = { { 0.25, 0.75 }, { 0.6, 0.95 }, { 1.0, 1.0 }, { 1.35, 0.85 }, { 1.55, 0.55 } }
+	for i, p in ipairs(tail) do
+		k.B(0.34 - i * 0.02, 0.34 - i * 0.02, 0.34, 0, p[1], p[2], i % 2 == 0 and col or dark)
+	end
+	k.B(0.22, 0.38, 0.22, 0, 1.5, 0.28, C(255, 220, 80), M.Neon, CFrame.Angles(0.8, 0, 0))
+end
+
+DESIGNS.SunPhoenix = function(k, col)
+	bird(k, { color = col, w = 1.1, h = 1.2, d = 1.0, beak = GOLD, belly = C(255, 220, 90),
+		feathers = { { 1.25, 0.8, C(230, 50, 30) }, { 1.0, 0.65, col }, { 0.7, 0.55, C(255, 220, 60) } }, wingMat = M.Neon })
+	for i = -1, 1 do -- cresta de fuego
+		k.B(0.16, 0.6 - math.abs(i) * 0.15, 0.16, i * 0.17, 0.95, -0.1 + math.abs(i) * 0.1, i == 0 and C(255, 230, 80) or C(230, 50, 30),
+			M.Neon, CFrame.Angles(0.2, 0, -i * 0.35))
+	end
+	for i = -1, 1 do -- plumas largas de la cola
+		k.B(0.2, 0.12, 1.1, i * 0.22, -0.3 - math.abs(i) * 0.1, 0.95, i == 0 and C(255, 220, 60) or C(230, 50, 30), M.Neon,
+			CFrame.Angles(0.25, i * 0.3, 0))
+	end
+	k.Fire(0, 0.9, 0, 1.6, col, C(255, 230, 120))
+end
+
+DESIGNS.Sphinx = function(k, col)
+	-- leona echada, patas delanteras estiradas y tocado egipcio a rayas
+	k.B(1.15, 0.7, 1.7, 0, -0.1, 0.15, col)
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.32, 0.26, 0.85, x * 0.35, -0.32, -0.9, col)
+		k.B(0.36, 0.3, 0.3, x * 0.5, -0.3, 0.75, darken(col, 0.05))
+	end
+	k.B(1.1, 1.05, 0.95, 0, 0.7, -0.6, col)
+	k.Face(0.75, -1.08, 0.24, { eye = 0.24 })
+	-- tocado: franjas azules y doradas a los lados y arriba
+	for i = 0, 4 do
+		local c = i % 2 == 0 and C(40, 90, 200) or GOLD
+		for _, x in ipairs({ -1, 1 }) do
+			k.B(0.16, 0.26, 0.8, x * 0.62, 0.95 - i * 0.26, -0.5, c)
+		end
+	end
+	k.B(1.3, 0.14, 0.95, 0, 1.28, -0.55, C(40, 90, 200))
+	k.B(1.0, 0.12, 0.8, 0, 1.41, -0.55, GOLD)
+	k.B(0.14, 0.3, 0.1, 0, 1.3, -1.1, GOLD, M.Neon) -- cobra dorada en la frente
+	k.B(0.16, 0.12, 0.1, 0, 1.47, -1.12, GOLD, M.Neon)
+	k.B(0.24, 0.45, 0.12, 0, 0.1, -1.1, C(40, 90, 200)) -- barba ceremonial
+	k.B(0.14, 0.6, 0.14, 0, 0.0, 1.1, col, nil, CFrame.Angles(0.5, 0, 0)) -- cola
+	k.B(0.24, 0.24, 0.24, 0, 0.3, 1.3, darken(col, 0.35))
+end
+
+DESIGNS.GoldDragon = function(k, col)
+	dragon(k, { color = col, belly = C(255, 245, 190), fly = true, wing = C(255, 230, 120), wingMat = M.Neon, spike = C(255, 80, 80),
+		horn = C(255, 250, 235) })
+	-- corona con rubí
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(1.0, 0.18, 0.12, 0, 1.65, -0.35 + x * 0.42, GOLD, M.Neon)
+		k.B(0.12, 0.18, 0.95, x * 0.45, 1.65, -0.35, GOLD, M.Neon)
+		for _, z in ipairs({ -1, 1 }) do
+			k.B(0.16, 0.22, 0.16, x * 0.45, 1.85, -0.35 + z * 0.42, GOLD, M.Neon)
+		end
+	end
+	k.B(0.18, 0.18, 0.06, 0, 1.65, -0.8, C(255, 50, 80), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
+end
+
+DESIGNS.Penguin = function(k, col)
+	bird(k, { color = col, w = 1.1, h = 1.35, d = 1.0, belly = WHITE, beak = ORANGE, eye = 0.26, noFace = true,
+		feathers = { { 0.5, 0.7, darken(col, 0.1) } } })
+	k.B(0.85, 0.5, 0.06, 0, 0.25, -0.53, WHITE) -- máscara blanca
+	k.Face(0.25, -0.56, 0.24, { mouth = false, eye = 0.24, blush = true })
+	-- bufanda roja
+	k.B(1.16, 0.2, 1.06, 0, -0.08, 0, C(220, 40, 50))
+	k.B(0.24, 0.5, 0.08, 0.3, -0.35, -0.55, C(220, 40, 50))
+	k.B(0.26, 0.08, 0.1, 0.3, -0.6, -0.55, WHITE)
+	-- gorrito de lana
+	k.B(0.8, 0.22, 0.8, 0, 0.78, 0, C(60, 140, 230))
+	k.B(0.28, 0.28, 0.28, 0, 1.0, 0, WHITE)
+end
+
+DESIGNS.Walrus = function(k, col)
+	-- morsa gordita: sin patas, con aletas, bigote y colmillos largos
+	k.B(1.5, 1.0, 1.5, 0, 0, 0.1, col)
+	k.B(1.2, 0.95, 0.75, 0, 0.45, -0.7, col)
+	k.Studs(0, 0.925, -0.7, 1.0, 0.55, col)
+	k.Face(0.62, -1.075, 0.3, { mouth = false, eye = 0.24 })
+	k.B(0.85, 0.42, 0.35, 0, 0.22, -1.2, lighten(col, 0.3)) -- hocico
+	k.B(0.24, 0.16, 0.06, 0, 0.42, -1.38, INKC)
+	for _, x in ipairs({ -1, 1 }) do
+		for j = 0, 2 do
+			k.B(0.05, 0.05, 0.04, x * (0.18 + j * 0.1), 0.2 - j * 0.04, -1.39, darken(col, 0.4))
+		end
+		k.B(0.12, 0.55, 0.12, x * 0.2, -0.2, -1.25, C(255, 250, 235)) -- colmillos
+		k.B(0.5, 0.12, 0.4, x * 0.75, -0.45, -0.4, darken(col, 0.15), nil, CFrame.Angles(0, x * 0.4, 0))
+	end
+	k.B(0.9, 0.12, 0.45, 0, -0.45, 1.0, darken(col, 0.15)) -- aleta de atrás
+end
+
+DESIGNS.Yeti = function(k, col)
+	k.B(1.25, 1.3, 1.0, 0, 0, 0, col)
+	k.B(1.1, 1.0, 0.95, 0, 1.1, -0.05, col)
+	k.Studs(0, 1.6, -0.05, 0.9, 0.7, col)
+	k.B(0.8, 0.65, 0.06, 0, 1.05, -0.55, C(120, 190, 255)) -- cara azul
+	k.Face(1.15, -0.58, 0.2, { eye = 0.22, mouthCol = C(40, 40, 90) })
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.2, 0.3, 0.2, x * 0.45, 1.72, 0.1, C(200, 220, 240))
+		k.B(0.45, 1.15, 0.45, x * 0.86, -0.1, -0.05, col) -- brazos largos
+		k.B(0.48, 0.3, 0.5, x * 0.86, -0.75, -0.08, C(120, 190, 255))
+		k.B(0.42, 0.25, 0.55, x * 0.3, -0.78, -0.05, C(120, 190, 255)) -- pies
+		for j = 0, 1 do -- mechones de pelo
+			k.B(0.18, 0.18, 0.06, x * 0.35 - j * 0.1 * x, 0.3 - j * 0.3, -0.53, lighten(col, 0.3))
+		end
+	end
+end
+
+DESIGNS.IceDragon = function(k, col)
+	dragon(k, { color = col, belly = C(220, 245, 255), fly = true, wing = C(170, 235, 255), wingMat = M.Glass,
+		spike = C(200, 250, 255), spikeMat = M.Neon, eyeCol = C(20, 60, 120) })
+	for _, x in ipairs({ -1, 1 }) do -- carámbanos en las mejillas
+		k.B(0.16, 0.35, 0.16, x * 0.68, 0.75, -0.6, C(200, 250, 255), M.Neon, CFrame.Angles(0, 0, x * 0.2))
+	end
+end
+
+DESIGNS.Crystal = function(k, col)
+	-- gema flotante en forma de diamante, con carita y núcleo brillante
+	local layers = { { 0.5, -0.9 }, { 0.9, -0.6 }, { 1.3, -0.25 }, { 1.45, 0.1 }, { 1.1, 0.45 }, { 0.6, 0.72 } }
+	for i, l in ipairs(layers) do
+		k.B(l[1], 0.36, l[1], 0, l[2], 0, i % 2 == 0 and col or lighten(col, 0.35), M.Glass, CFrame.Angles(0, math.rad(45), 0), 0.15)
+	end
+	k.B(0.6, 0.6, 0.6, 0, 0, 0, WHITE, M.Neon, CFrame.Angles(math.rad(45), math.rad(45), 0))
+	k.Face(0.05, -0.8, 0.22, { eye = 0.22 })
+	-- cristalitos chicos que giran (además de los de rareza)
+	for i = 0, 2 do
+		k.Orbiter(1.25, -0.2, 1.2, i * math.pi * 2 / 3, lighten(col, 0.4))
+	end
+end
+
+DESIGNS.Salamander = function(k, col)
+	-- ajolote: cuerpo largo y bajito, branquias rosadas, lunares y cola larga
+	k.B(0.95, 0.6, 1.6, 0, 0, 0.2, col)
+	k.B(1.1, 0.75, 0.9, 0, 0.15, -0.9, col)
+	k.Face(0.25, -1.35, 0.28, { eye = 0.22 })
+	for _, x in ipairs({ -1, 1 }) do
+		for j = 0, 2 do -- branquias
+			k.B(0.1, 0.4, 0.1, x * 0.6, 0.35 + j * 0.15, -0.75 + j * 0.12, C(255, 110, 170), M.Neon,
+				CFrame.Angles(0, 0, -x * (0.9 - j * 0.35)))
+		end
+	end
+	for _, p in ipairs({ { 0.3, 0.3, 0.0 }, { -0.25, 0.3, 0.45 }, { 0.1, 0.3, 0.75 }, { -0.3, 0.52, -0.95 } }) do
+		k.B(0.18, 0.06, 0.18, p[1], p[2] + 0.02, p[3], C(255, 220, 60)) -- lunares
+	end
+	legs4(k, 1.1, 1.4, -0.3, 0.22, 0.22, darken(col, 0.15))
+	for i = 1, 4 do -- cola larga
+		local sz = 0.5 - i * 0.07
+		k.B(sz * 0.6, sz, 0.38, 0, -0.05 + i * 0.02, 0.95 + i * 0.35, i % 2 == 0 and col or darken(col, 0.1))
+	end
+end
+
+DESIGNS.Golem = function(k, col)
+	local lava = C(255, 150, 40)
+	k.B(1.5, 1.35, 1.2, 0, 0, 0, col)
+	k.B(0.9, 0.7, 0.8, 0, 0.95, -0.15, col)
+	k.Studs(0, 1.3, -0.15, 0.8, 0.6, col)
+	k.Face(0.98, -0.55, 0.2, { eye = 0.2, eyeCol = lava, eyeGlow = true, blush = false, mouthCol = lava })
+	-- grietas de lava y núcleo
+	k.B(0.36, 0.36, 0.06, 0, 0.15, -0.62, lava, M.Neon, CFrame.Angles(0, 0, math.rad(45)))
+	k.B(0.06, 0.55, 0.04, 0.45, -0.15, -0.62, lava, M.Neon, CFrame.Angles(0, 0, 0.4))
+	k.B(0.45, 0.06, 0.04, -0.4, -0.35, -0.62, lava, M.Neon)
+	-- rocas sueltas encima
+	k.B(0.35, 0.3, 0.35, 0.5, 0.75, 0.25, darken(col, 0.2))
+	k.B(0.3, 0.25, 0.3, -0.45, 0.72, 0.3, lighten(col, 0.1))
+	for _, x in ipairs({ -1, 1 }) do -- puños grandes y piernas cortas
+		k.B(0.45, 0.85, 0.45, x * 1.0, 0.05, -0.05, darken(col, 0.1))
+		k.B(0.6, 0.55, 0.6, x * 1.02, -0.6, -0.1, lighten(col, 0.1))
+		k.B(0.12, 0.12, 0.04, x * 1.02, -0.55, -0.42, lava, M.Neon)
+		k.B(0.5, 0.35, 0.55, x * 0.38, -0.85, 0, darken(col, 0.2))
+	end
+end
+
+DESIGNS.MagmaDragon = function(k, col)
+	dragon(k, { color = darken(col, 0.35), belly = C(255, 170, 40), bellyMat = M.Neon, fly = true, wing = C(255, 120, 30),
+		wingMat = M.Neon, spike = C(255, 200, 60), eyeCol = C(255, 220, 80), eyeGlow = true })
+	k.Fire(0, 1.6, -0.3, 1.6, C(255, 100, 20), C(255, 220, 80))
+end
+
+DESIGNS.Titan = function(k, col)
+	DESIGNS.Golem(k, darken(col, 0.45))
+	-- corona y llamas en la cabeza
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(0.95, 0.16, 0.12, 0, 1.42, -0.15 + x * 0.4, GOLD, M.Neon)
+		k.B(0.12, 0.16, 0.9, x * 0.42, 1.42, -0.15, GOLD, M.Neon)
+		k.B(0.15, 0.25, 0.15, x * 0.42, 1.62, -0.55, GOLD, M.Neon)
+		k.B(0.15, 0.25, 0.15, x * 0.42, 1.62, 0.25, GOLD, M.Neon)
+		k.B(0.35, 0.5, 0.3, x * 0.62, 0.95, 0.05, C(255, 80, 40), M.Neon) -- hombreras de lava
+	end
+	k.Fire(0, 1.6, -0.15, 2.0, C(255, 60, 30), C(255, 200, 60))
+end
+
+DESIGNS.Comet = function(k, col)
+	-- roca de hielo con cráteres y una estela que sale hacia atrás
+	k.B(1.2, 1.1, 1.1, 0, 0, 0, col)
+	k.B(0.9, 0.9, 1.25, 0, 0, 0, lighten(col, 0.2))
+	k.Studs(0, 0.55, 0, 0.8, 0.7, col)
+	for _, p in ipairs({ { 0.35, 0.3 }, { -0.4, -0.25 }, { 0.3, -0.35 } }) do
+		k.B(0.2, 0.2, 0.06, p[1], p[2], -0.64, darken(col, 0.25))
+	end
+	k.Face(0.05, -0.62, 0.22, { eye = 0.24 })
+	for i = 1, 5 do -- estela
+		local sz = 0.9 - i * 0.14
+		k.B(sz, sz, 0.4, 0, 0.05 * i, 0.55 + i * 0.36, i % 2 == 0 and C(150, 220, 255) or WHITE, M.Neon, nil, 0.1 + i * 0.12)
+	end
+	k.Fire(0, 0, 0.6, 1.6, C(120, 200, 255), WHITE)
+end
+
+DESIGNS.Nebula = function(k, col)
+	-- nube cósmica de cubos de colores con estrellitas
+	k.B(1.15, 1.0, 1.0, 0, 0, 0, col)
+	k.Face(0.05, -0.5, 0.22, { eye = 0.24, eyeCol = WHITE, eyeGlow = true })
+	local cloud = { { 0.65, 0.35, 0.1, C(255, 120, 220) }, { -0.65, 0.3, 0.05, C(110, 140, 255) }, { 0.2, 0.62, 0.15, C(200, 120, 255) },
+		{ -0.35, -0.45, 0.2, C(255, 120, 220) }, { 0.5, -0.4, 0.25, C(110, 140, 255) }, { -0.25, 0.55, 0.35, C(150, 220, 255) } }
+	for _, c in ipairs(cloud) do
+		k.B(0.6, 0.6, 0.6, c[1], c[2], c[3], c[4], M.Neon, nil, 0.35)
+	end
+	for _, p in ipairs({ { 0.85, 0.7, -0.2 }, { -0.9, -0.1, -0.3 }, { 0.1, -0.75, -0.3 }, { -0.55, 0.85, 0 } }) do
+		k.B(0.14, 0.14, 0.14, p[1], p[2], p[3], C(255, 240, 120), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		k.Wing(side, 0.58, 0.1, 0.1, { { 0.55, 0.6, C(200, 140, 255) } }, M.Neon)
+	end
+end
+
+DESIGNS.BlackHole = function(k, col)
+	-- esfera oscura con horizonte morado que gira
+	k.B(1.2, 1.2, 1.2, 0, 0, 0, col)
+	k.B(1.0, 1.0, 1.3, 0, 0, 0, darken(col, 0.4))
+	k.Face(0.1, -0.67, 0.24, { eye = 0.26, eyeCol = C(200, 120, 255), eyeGlow = true, blush = false, mouthCol = C(200, 120, 255) })
+	for i = 0, 9 do
+		k.Orbiter(1.15, 0, 2.2, i * math.pi / 5, i % 2 == 0 and C(170, 80, 255) or C(255, 120, 220))
+	end
+end
+
+DESIGNS.CosmicGod = function(k, col)
+	-- ser de luz: cuerpo blanco con bordes dorados, estrella en el pecho, aureola y grandes alas
+	k.B(1.1, 1.2, 0.9, 0, 0, 0, col)
+	k.B(1.15, 0.12, 0.95, 0, -0.45, 0, GOLD, M.Neon)
+	k.B(1.0, 0.95, 0.9, 0, 1.05, -0.05, col)
+	k.Studs(0, 1.525, -0.05, 0.8, 0.7, GOLD)
+	k.Face(1.1, -0.5, 0.22, { eye = 0.24, eyeCol = C(90, 160, 255), eyeGlow = true })
+	k.B(0.4, 0.4, 0.06, 0, 0.15, -0.47, C(255, 230, 90), M.Neon, CFrame.Angles(0, 0, math.rad(45)))
+	k.B(0.4, 0.4, 0.06, 0, 0.15, -0.48, C(255, 250, 200), M.Neon)
+	for _, x in ipairs({ -1, 1 }) do
+		k.B(1.0, 0.1, 0.14, 0, 2.05, -0.05 + x * 0.45, C(255, 230, 120), M.Neon)
+		k.B(0.14, 0.1, 1.0, x * 0.45, 2.05, -0.05, C(255, 230, 120), M.Neon)
+		k.Wing(x, 0.55, 0.4, 0.2, { { 1.35, 0.8, WHITE }, { 1.1, 0.65, C(255, 240, 180) }, { 0.8, 0.5, GOLD } }, M.Neon)
+	end
+	k.B(0.8, 0.6, 0.12, 0, -0.75, 0.2, C(255, 240, 180), M.Neon, nil, 0.3) -- estela de luz abajo
+end
+
+DESIGNS.StarDragon = function(k, col)
+	dragon(k, { color = col, belly = C(160, 140, 255), fly = true, wing = C(150, 110, 255), wingMat = M.Neon, spike = C(255, 240, 140),
+		eyeCol = C(255, 240, 140), eyeGlow = true })
+	-- constelación: estrellitas sobre el cuerpo
+	for _, p in ipairs({ { 0.4, 0.3, -0.67 }, { -0.35, -0.1, -0.67 }, { 0.6, 1.3, -0.5 }, { -0.5, 0.2, 0.66 }, { 0.3, -0.2, 0.66 } }) do
+		k.B(0.1, 0.1, 0.06, p[1], p[2], p[3], C(255, 245, 160), M.Neon)
+	end
+	for _, x in ipairs({ -1, 1 }) do -- aureola
+		k.B(1.0, 0.1, 0.14, 0, 2.35, -0.3 + x * 0.45, C(255, 230, 120), M.Neon)
+		k.B(0.14, 0.1, 1.0, x * 0.45, 2.35, -0.3, C(255, 230, 120), M.Neon)
+	end
+	k.Fire(0, 1.6, -0.3, 1.4, C(150, 110, 255), C(255, 240, 160))
+end
+
+local FLOAT = {
+	SunPhoenix = true, GoldDragon = true, IceDragon = true, MagmaDragon = true, StarDragon = true,
+	Crystal = true, Comet = true, Nebula = true, BlackHole = true, CosmicGod = true,
+}
+
+---------------------------------------------------------------------------
+-- Armado final + efectos de rareza
+---------------------------------------------------------------------------
+-- preview = true: versión para íconos (ViewportFrame), sin luces, fuego ni rastro
+local function makePet(petId, golden, parent, preview)
+	local def = Config.Pets[petId]
+	local design = DESIGNS[petId]
+	if not def then
+		return nil
+	end
+	local rarity = Config.Rarities[def.Rarity]
+	local order = rarity.Order
+	local s = (0.7 + order * 0.08) * (golden and 1.1 or 1) -- cuanto más rara, más grande
+
+	local model = Instance.new("Model")
+	model.Name = petId
+
+	-- root: pieza invisible en el centro del cuerpo (todo va soldado a ella)
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = Vector3.one * 0.2
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CanTouch = false
+	root.CastShadow = false
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local k = newKit(model, root, s, golden)
+	if design then
+		design(k, def.Color)
+	else
+		DESIGNS.Bunny(k, def.Color)
+	end
+
+	-- efectos de rareza (los cubitos también se ven en los íconos)
+	local orbits = ({ 0, 0, 0, 0, 2, 3, 4 })[order] or 0
+	for i = 1, orbits do
+		local col = order >= 7 and RAINBOW[(i - 1) % #RAINBOW + 1] or rarity.Color
+		k.Orbiter(1.6, 0.9 + (i % 2) * 0.35, 1.6, (i - 1) * math.pi * 2 / orbits, golden and GOLD or col)
+	end
+
+	-- distancia del centro a la parte más baja (para apoyar las patas en el suelo)
+	local minY = 0
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") and p ~= root and not p:GetAttribute("NoFoot") and p.Transparency < 0.9 then
+			local rel = root.CFrame:ToObjectSpace(p.CFrame)
+			local h = p.Size / 2
+			for _, cx in ipairs({ -1, 1 }) do
+				for _, cy in ipairs({ -1, 1 }) do
+					for _, cz in ipairs({ -1, 1 }) do
+						minY = math.min(minY, (rel * Vector3.new(cx * h.X, cy * h.Y, cz * h.Z)).Y)
+					end
+				end
+			end
+		end
+	end
+
+	local pet = {
+		model = model, root = root, wings = k.wings, orbiters = k.orbiters, s = s,
+		phase = math.random() * 10, float = FLOAT[petId] == true, foot = -minY, rainbow = order >= 7 and not golden,
+	}
 	if preview then
 		model.Parent = parent
-		return { model = model, root = root, wings = wings, s = s }
+		return pet
 	end
 
-	-- brillo y rastro mágico (más intenso cuanto más rara)
-	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.3 * s, back * s)
-	a0.Parent = root
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -0.3 * s, back * s)
-	a1.Parent = root
-	if rarity.Order >= 2 or golden then
+	for _, f in ipairs(k.fires or {}) do
+		local fire = Instance.new("Fire")
+		fire.Size = f.size * s
+		fire.Heat = 4
+		fire.Color = golden and GOLD or f.col
+		fire.SecondaryColor = f.col2 or WHITE
+		fire.Parent = f.att
+	end
+
+	-- rastro mágico (Poco común en adelante)
+	if order >= 2 or golden then
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, 0.3 * s, 0.4 * s)
+		a0.Parent = root
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -0.3 * s, 0.4 * s)
+		a1.Parent = root
 		local trail = Instance.new("Trail")
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
-		trail.Lifetime = 0.25 + rarity.Order * 0.05
-		trail.Color = ColorSequence.new(lighten(color, 0.3), rarity.Color)
-		trail.Transparency = NumberSequence.new(0.5, 1)
+		trail.Lifetime = 0.2 + order * 0.06
+		trail.Color = ColorSequence.new(golden and GOLD or lighten(rarity.Color, 0.3), golden and GOLD or rarity.Color)
+		trail.Transparency = NumberSequence.new(0.45, 1)
 		trail.LightEmission = 0.8
 		trail.FaceCamera = true
 		trail.Parent = root
 	end
-
-	if rarity.Order >= 3 then
+	-- luz (Raro en adelante)
+	if order >= 3 or golden then
 		local pl = Instance.new("PointLight")
-		pl.Color = rarity.Color
-		pl.Range = 6 + rarity.Order
-		pl.Brightness = 1.2
+		pl.Color = golden and C(255, 210, 80) or rarity.Color
+		pl.Range = 6 + order
+		pl.Brightness = golden and 2 or 1.2
 		pl.Parent = root
 	end
-	if golden then
-		local glow = Instance.new("PointLight")
-		glow.Color = Color3.fromRGB(255, 210, 80)
-		glow.Range = 10
-		glow.Brightness = 2
-		glow.Parent = root
-	end
-	if rarity.Order >= 4 or golden then
+	-- destellos (Épico en adelante)
+	if order >= 4 or golden then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparkle.Color = ColorSequence.new(golden and Color3.fromRGB(255, 220, 80) or rarity.Color)
-		sparkle.Size = NumberSequence.new(0.3 * s, 0)
+		sparkle.Color = golden and ColorSequence.new(C(255, 220, 80))
+			or (order >= 7 and ColorSequence.new({
+				ColorSequenceKeypoint.new(0, RAINBOW[1]), ColorSequenceKeypoint.new(0.33, RAINBOW[3]),
+				ColorSequenceKeypoint.new(0.66, RAINBOW[5]), ColorSequenceKeypoint.new(1, RAINBOW[6]),
+			}) or ColorSequence.new(rarity.Color))
+		sparkle.Size = NumberSequence.new(0.35 * s, 0)
 		sparkle.Lifetime = NumberRange.new(0.6, 1)
-		sparkle.Rate = 3 + rarity.Order * 2
+		sparkle.Rate = 2 + order * 2
 		sparkle.Speed = NumberRange.new(0.5, 1.5)
 		sparkle.SpreadAngle = Vector2.new(180, 180)
 		sparkle.LightEmission = 1
 		sparkle.Parent = root
 	end
+	-- aura suave (Mítico en adelante)
+	if order >= 6 then
+		local aura = Instance.new("ParticleEmitter")
+		aura.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		aura.Color = ColorSequence.new(golden and GOLD or rarity.Color)
+		aura.Size = NumberSequence.new(1.6 * s, 2.4 * s)
+		aura.Transparency = NumberSequence.new(0.75, 1)
+		aura.Lifetime = NumberRange.new(0.8, 1.2)
+		aura.Rate = 6
+		aura.Speed = NumberRange.new(0.2, 0.5)
+		aura.LightEmission = 1
+		aura.LockedToPart = true
+		aura.Parent = root
+	end
 
 	model.Parent = parent or folder
-	return {
-		model = model, root = root, wings = wings, phase = math.random() * 10, s = s,
-		float = floating, foot = -footY * s, -- distancia del centro del cuerpo a las patas
-	}
+	return pet
 end
 
 local function rebuild(player)
@@ -499,8 +907,8 @@ function PetVisuals.Preview(parent, petId, golden, props)
 	vp.Ambient = Color3.fromRGB(175, 175, 185)
 	vp.LightColor = Color3.new(1, 1, 1)
 	vp.LightDirection = Vector3.new(-0.5, -1, 0.7)
-	for k, v in pairs(props or {}) do
-		vp[k] = v
+	for key, v in pairs(props or {}) do
+		vp[key] = v
 	end
 	local pet = makePet(petId, golden, vp, true)
 	if not pet then
@@ -510,11 +918,11 @@ function PetVisuals.Preview(parent, petId, golden, props)
 	-- encuadre automático según el tamaño real de la figura
 	local cf, size = pet.model:GetBoundingBox()
 	local radius = size.Magnitude / 2
-	local d = radius / math.tan(math.rad(20)) * 0.92
+	local d = radius / math.tan(math.rad(20)) * 0.9
 	local center = cf.Position
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 40
-	cam.CFrame = CFrame.lookAt(center + Vector3.new(-math.sin(0.55) * d, 0.32 * d, -math.cos(0.55) * d), center)
+	cam.CFrame = CFrame.lookAt(center + Vector3.new(-math.sin(0.6) * d, 0.3 * d, -math.cos(0.6) * d), center)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	vp.Parent = parent
@@ -532,36 +940,55 @@ function PetVisuals.Init()
 	Players.PlayerAdded:Connect(track)
 	Players.PlayerRemoving:Connect(clear)
 
+	-- rayo hacia abajo para encontrar el suelo real (ignora personajes y mascotas)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.RespectCanCollide = true
+	local ignore = {}
+
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
+		table.clear(ignore)
+		table.insert(ignore, folder)
+		table.insert(ignore, workspace.CurrentCamera)
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p.Character then
+				table.insert(ignore, p.Character)
+			end
+		end
+		rayParams.FilterDescendantsInstances = ignore
+
 		for player, rec in pairs(records) do
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			-- altura del suelo bajo el jugador (centro del torso menos la cadera)
 			local hip = (hum and hum.RigType == Enum.HumanoidRigType.R15) and hum.HipHeight or 2
-			local groundY = root and root.Position.Y - hip - root.Size.Y / 2
+			local feetY = root and root.Position.Y - hip - root.Size.Y / 2
 			local moving = root and root.AssemblyLinearVelocity.Magnitude > 2
 			local n = #rec.pets
 			for i, pet in ipairs(rec.pets) do
 				if root then
 					-- se reparten en arco detrás del jugador
-					local angle = (i - (n + 1) / 2) * 0.8
-					local rel = Vector3.new(math.sin(angle) * 4, 0, 3 + math.cos(angle) * 1.4)
-					local pos = (root.CFrame * CFrame.new(rel)).Position
+					local angle = (i - (n + 1) / 2) * 0.75
+					local pos = (root.CFrame * CFrame.new(math.sin(angle) * 4.3, 0, 3.2 + math.cos(angle) * 1.4)).Position
 					local tilt = 0
 					if pet.float then
 						-- las voladoras flotan a media altura y se mecen
-						pos = Vector3.new(pos.X, root.Position.Y + 1.2 + math.sin(t * 2.5 + pet.phase) * 0.35, pos.Z)
+						pos = Vector3.new(pos.X, root.Position.Y + 1.3 + math.sin(t * 2.5 + pet.phase) * 0.35, pos.Z)
 						tilt = math.sin(t * 2 + pet.phase) * 0.1
 					else
-						-- las que caminan van dando saltitos (más rápido si su dueño corre)
+						-- suelo real bajo la mascota (plataformas incluidas)
+						local ground = feetY
+						local hit = workspace:Raycast(Vector3.new(pos.X, feetY + 4, pos.Z), Vector3.new(0, -12, 0), rayParams)
+						if hit then
+							ground = hit.Position.Y
+						end
+						-- saltitos (más rápidos si su dueño corre)
 						local speed = moving and 9 or 4.5
 						local hop = math.abs(math.sin(t * speed + pet.phase)) * (moving and 0.9 or 0.35)
-						pos = Vector3.new(pos.X, groundY + pet.foot + hop, pos.Z)
+						pos = Vector3.new(pos.X, ground + pet.foot + hop, pos.Z)
 						tilt = moving and math.sin(t * speed + pet.phase) * 0.08 or 0
 					end
-					-- miran hacia donde mira su dueño
 					local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 					if look.Magnitude < 0.01 then
 						look = Vector3.new(0, 0, -1)
@@ -573,10 +1000,18 @@ function PetVisuals.Init()
 						pet.root.CFrame = pet.root.CFrame:Lerp(target, math.min(1, dt * 10))
 					end
 				end
-				-- aleteo
+				-- aleteo (las alas descansan un poco levantadas)
 				for _, w in ipairs(pet.wings) do
-					local flap = 0.25 + math.sin(t * (pet.float and 12 or 18) + pet.phase) * 0.45
+					local flap = 0.35 + math.sin(t * (pet.float and 11 or 16) + pet.phase) * (pet.float and 0.5 or 0.3)
 					w.weld.C0 = w.edge * CFrame.Angles(0, 0, w.side * flap) * w.tail
+				end
+				-- cubitos que giran
+				for j, o in ipairs(pet.orbiters) do
+					o.weld.C0 = CFrame.Angles(0, t * o.speed + o.phase, 0) * CFrame.new(o.r, o.h + math.sin(t * 3 + j) * 0.12 * pet.s, 0)
+						* CFrame.Angles(t * 2, t * 3, 0)
+					if pet.rainbow then
+						o.part.Color = Color3.fromHSV((t * 0.25 + j / #pet.orbiters) % 1, 0.75, 1)
+					end
 				end
 			end
 		end
