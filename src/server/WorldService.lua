@@ -145,14 +145,14 @@ local function buildSea()
 	T:Clear()
 	local first, last = zoneCenter(1), zoneCenter(#Config.Zones)
 	-- el mar se llena por tramos (un solo bloque gigante puede fallar con 8 islas)
-	local x0, x1 = first.X - 900, last.X + 900
+	local x0, x1 = first.X - 1600, last.X + 1600
 	local chunk = 600
 	local x = x0
 	while x < x1 do
 		local w = math.min(chunk, x1 - x)
 		local cx = x + w / 2
-		T:FillBlock(CFrame.new(cx, -34, 0), Vector3.new(w, 8, 1800), M.Sand)
-		T:FillBlock(CFrame.new(cx, -17, 0), Vector3.new(w, 26, 1800), M.Water)
+		T:FillBlock(CFrame.new(cx, -34, 0), Vector3.new(w, 8, 3200), M.Sand)
+		T:FillBlock(CFrame.new(cx, -17, 0), Vector3.new(w, 26, 3200), M.Water)
 		x += chunk
 	end
 	T.WaterColor = Color3.fromRGB(20, 165, 200)
@@ -244,8 +244,8 @@ local TILE_STYLE = {
 		BeachA = Color3.fromRGB(125, 100, 72), BeachB = Color3.fromRGB(110, 88, 64), Dirt = Color3.fromRGB(95, 65, 42), Cap = Color3.fromRGB(80, 175, 85) },
 	Candy = { A = Color3.fromRGB(255, 185, 218), B = Color3.fromRGB(250, 165, 205), PathA = Color3.fromRGB(255, 250, 235), PathB = Color3.fromRGB(245, 235, 212),
 		BeachA = Color3.fromRGB(255, 222, 160), BeachB = Color3.fromRGB(246, 206, 142), Dirt = Color3.fromRGB(125, 72, 45), Cap = Color3.fromRGB(255, 120, 185) },
-	Sky = { A = Color3.fromRGB(246, 249, 255), B = Color3.fromRGB(226, 236, 252), PathA = Color3.fromRGB(255, 222, 120), PathB = Color3.fromRGB(246, 206, 98),
-		BeachA = Color3.fromRGB(200, 225, 255), BeachB = Color3.fromRGB(184, 212, 250), Dirt = Color3.fromRGB(210, 220, 240), Cap = Color3.fromRGB(255, 255, 255) },
+	Sky = { A = Color3.fromRGB(150, 200, 255), B = Color3.fromRGB(128, 182, 250), PathA = Color3.fromRGB(255, 205, 80), PathB = Color3.fromRGB(245, 186, 60),
+		BeachA = Color3.fromRGB(235, 240, 255), BeachB = Color3.fromRGB(215, 225, 250), Dirt = Color3.fromRGB(110, 130, 200), Cap = Color3.fromRGB(255, 255, 255) },
 }
 
 local function studs(part, allSides)
@@ -867,7 +867,7 @@ local LOOK = {
 		Bush = Color3.fromRGB(45, 120, 55), BushMat = M.Grass },
 	Candy = { Wall = Color3.fromRGB(195, 125, 70), WallMat = M.SmoothPlastic, Roof = Color3.fromRGB(255, 245, 250), RoofMat = M.SmoothPlastic,
 		Bush = Color3.fromRGB(255, 150, 205), BushMat = M.SmoothPlastic },
-	Sky = { Wall = Color3.fromRGB(248, 248, 255), WallMat = M.Marble, Roof = Color3.fromRGB(255, 205, 80), RoofMat = M.SmoothPlastic,
+	Sky = { Wall = Color3.fromRGB(250, 250, 255), WallMat = M.Marble, Roof = Color3.fromRGB(90, 120, 230), RoofMat = M.SmoothPlastic,
 		Bush = Color3.fromRGB(255, 255, 255), BushMat = M.SmoothPlastic },
 }
 
@@ -1440,7 +1440,7 @@ local function skyTemple(pos)
 		local y = (n + 0.5) * (14 / layers)
 		local r = math.sqrt(math.max(0, 14 * 14 - y * y))
 		voxelDisc(CFrame.new(pos + Vector3.new(0, 17.8 + y, 0)), math.max(1.5, r), 2, 14 / layers + 0.05,
-			n % 2 == 0 and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(235, 240, 255))
+			n % 2 == 0 and Color3.fromRGB(255, 205, 70) or Color3.fromRGB(245, 180, 50))
 	end
 	local top = deco({ Size = Vector3.new(2.5, 2.5, 2.5), CFrame = CFrame.new(pos + Vector3.new(0, 33, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
 		Color = Color3.fromRGB(255, 225, 120), Material = M.Neon, CanCollide = false })
@@ -1783,6 +1783,12 @@ local function ambience(i)
 				piece(Vector3.new(0.5, 2.6, 12), 5.8, H + 2.3, 0, dark, M.Wood)
 				piece(Vector3.new(4, 2.6, 0.5), -4, H + 2.3, -5.8, dark, M.Wood)
 				piece(Vector3.new(4, 2.6, 0.5), 4, H + 2.3, -5.8, dark, M.Wood)
+				-- paredes invisibles altas sobre las barandas (no te caes al caminar arriba)
+				piece(Vector3.new(12, 9, 0.5), 0, H + 5.5, 5.8, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(0.5, 9, 12), -5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(0.5, 9, 12), 5.8, H + 5.5, 0, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(4, 9, 0.5), -4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
+				piece(Vector3.new(4, 9, 0.5), 4, H + 5.5, -5.8, dark, M.Wood, { Transparency = 1 })
 				-- techo con bandera del color de la isla
 				for _, x in ipairs({ -5.6, 5.6 }) do
 					for _, z in ipairs({ -5.6, 5.6 }) do

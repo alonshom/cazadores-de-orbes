@@ -507,13 +507,13 @@ function Config.ArenaLayout(i)
 	local center = c + Config.IsletById.Arena.Offset
 	local toMain = ((c - center) * Vector3.new(1, 0, 1)).Unit
 	local perp = Vector3.new(-toMain.Z, 0, toMain.X)
-	local d = Config.Arena.RingRadius + 10
+	local d = Config.Arena.RingRadius + 8
 	return {
 		Center = center,
 		ToMain = toMain,
 		Pads = {
-			{ Mode = Config.Arena.Modes[1], Pos = center + toMain * d + perp * 11 },
-			{ Mode = Config.Arena.Modes[2], Pos = center + toMain * d - perp * 11 },
+			{ Mode = Config.Arena.Modes[1], Pos = center + toMain * d + perp * 15 },
+			{ Mode = Config.Arena.Modes[2], Pos = center + toMain * d - perp * 15 },
 		},
 	}
 end

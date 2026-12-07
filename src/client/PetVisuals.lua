@@ -1002,7 +1002,7 @@ DESIGNS.JellyKing = function(k, col)
 end
 
 DESIGNS.CandyDragon = function(k, col)
-	dragon(k, { color = col, belly = WHITE, horn = C(255, 230, 90), spike = C(130, 230, 255), wing = C(150, 220, 255) })
+	dragon(k, { color = col, belly = WHITE, horn = C(255, 230, 90), spike = C(130, 230, 255), wing = C(150, 220, 255), fly = true })
 	-- grageas de colores sobre el lomo
 	for n, p in ipairs({ { 0.35, 0.51, 0.2 }, { -0.3, 0.51, -0.25 }, { 0.15, 0.51, 0.5 }, { -0.4, 0.51, 0.35 } }) do
 		k.B(0.2, 0.06, 0.08, p[1], p[2], p[3], ({ C(255, 230, 80), C(110, 220, 255), C(140, 230, 120), WHITE })[n], nil, CFrame.Angles(0, n * 1.2, 0))
@@ -1130,7 +1130,7 @@ local FLOAT = {
 	SunPhoenix = true, GoldDragon = true, IceDragon = true, MagmaDragon = true, StarDragon = true,
 	Crystal = true, Comet = true, Nebula = true, BlackHole = true, CosmicGod = true,
 	Fairy = true, ForestSpirit = true, CloudPuff = true, Pegasus = true, SkyWhale = true, Griffin = true,
-	Thunderbird = true, CelestialDragon = true,
+	Thunderbird = true, CelestialDragon = true, CandyDragon = true,
 }
 
 ---------------------------------------------------------------------------

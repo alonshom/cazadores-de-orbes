@@ -159,8 +159,8 @@ local SKIES = {
 		Density = 0.4, Haze = 2.2, Glare = 0.15, Cover = 0.6, CloudColor = Color3.fromRGB(225, 245, 225) },
 	Candy = { Clock = 13.2, Ambient = Color3.fromRGB(185, 160, 180), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
-	Sky = { Clock = 12.2, Ambient = Color3.fromRGB(185, 185, 200), Air = Color3.fromRGB(232, 242, 255), Decay = Color3.fromRGB(255, 230, 170),
-		Density = 0.2, Haze = 0.6, Glare = 0.5, Cover = 0.8, CloudColor = Color3.fromRGB(255, 255, 255) },
+	Sky = { Clock = 11.2, Ambient = Color3.fromRGB(170, 175, 205), Air = Color3.fromRGB(150, 195, 255), Decay = Color3.fromRGB(255, 200, 120),
+		Density = 0.16, Haze = 0.3, Glare = 0.6, Cover = 0.35, CloudColor = Color3.fromRGB(255, 250, 235) },
 }
 -- mientras una isla no tenga su música subida, suena la de otra parecida
 local MUSIC_FALLBACK = { Forest = "Meadow", Candy = "Meadow", Sky = "Ice" }

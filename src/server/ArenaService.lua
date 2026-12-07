@@ -130,7 +130,9 @@ local function buildArena(i, folder)
 			block({ Size = Vector3.new(1.4, 0.8, 1.4), Position = pos + Vector3.new(math.cos(a) * (A.PadRadius + 0.6), 0.4, math.sin(a) * (A.PadRadius + 0.6)),
 				Color = Color3.fromRGB(255, 255, 255), Material = M.Plastic, Parent = model })
 		end
-		local l = label(disk, "", Color3.new(1, 1, 1), Vector2.new(7, 2.4), Vector3.new(0, 5, 0))
+		local anchor = block({ Size = Vector3.one, Position = pos + Vector3.new(0, 5.5, 0), Transparency = 1, CanCollide = false,
+			CanTouch = false, Parent = model })
+		local l = label(anchor, "", Color3.new(1, 1, 1), Vector2.new(7, 2.4), Vector3.zero)
 		table.insert(arena.pads, { mode = mode, pos = pos, label = l, since = {}, countdown = nil })
 	end
 	arenas[i] = arena
