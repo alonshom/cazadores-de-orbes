@@ -399,7 +399,7 @@ DESIGNS.Unicorn = function(k, col)
 		k.B(0.11, 0.11, 0.04, x * 0.28, 1.59, -0.77, pink, nil, rot)
 		k.B(0.12, 0.05, 0.04, x * 0.3, 1.5, -1.36, INKC, nil, CFrame.Angles(0, 0, x * 0.4)) -- pestañas
 	end
-	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.24, eyeCol = C(110, 60, 160) })
+	k.Face(1.32, -1.3, 0.24, { mouth = false, eye = 0.2, eyeCol = C(70, 40, 110) })
 	-- cuerno dorado en espiral
 	for i = 0, 3 do
 		local sz = 0.26 - i * 0.05
