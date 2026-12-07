@@ -72,7 +72,7 @@ function PetService.Hatch(player, eggId, amount)
 	end
 	local cost = egg.Price * amount
 	if data.Coins < cost then
-		return fail("Te faltan 🪙 " .. Util.Format(cost - data.Coins))
+		return fail("Te faltan 💰 " .. Util.Format(cost - data.Coins))
 	end
 	if #data.Pets + amount > Deps.Stats.MaxPets(player) then
 		return fail("Inventario lleno: borra mascotas débiles")

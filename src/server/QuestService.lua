@@ -99,7 +99,7 @@ function Quests.Claim(player, index)
 	data.Coins += amount
 	data.TotalCoins += amount
 	Deps.Effect(player, "Reward", amount)
-	Deps.Stats.AddHistory(data, "📋 Misión cumplida: +" .. Util.Format(amount) .. " 🪙")
+	Deps.Stats.AddHistory(data, "📋 Misión cumplida: +" .. Util.Format(amount) .. " 💰")
 
 	-- ¿las 3 listas? premio extra
 	local all = true
@@ -115,7 +115,7 @@ function Quests.Claim(player, index)
 		data.TotalCoins += bonus
 		Deps.Stats.AddBoost(data, 900)
 		Deps.Effect(player, "Confetti")
-		Deps.Notify(player, "🏆 ¡Todas las misiones de hoy! +" .. Util.Format(bonus) .. " 🪙 y ⚡ Boost x2 15 min", "gold")
+		Deps.Notify(player, "🏆 ¡Todas las misiones de hoy! +" .. Util.Format(bonus) .. " 💰 y ⚡ Boost x2 15 min", "gold")
 	end
 	Deps.MarkDirty(player)
 	return { ok = true }

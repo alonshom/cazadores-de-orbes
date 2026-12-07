@@ -138,7 +138,7 @@ local function finish(defeated)
 				data.Coins += amount
 				data.TotalCoins += amount
 				Deps.Effect(p, "Reward", amount)
-				Deps.Stats.AddHistory(data, "👹 Venciste al Guardián de " .. zone.Name .. ": +" .. Util.Format(amount) .. " 🪙"
+				Deps.Stats.AddHistory(data, "👹 Venciste al Guardián de " .. zone.Name .. ": +" .. Util.Format(amount) .. " 💰"
 					.. (p == top and "  (¡MVP!)" or ""))
 				Deps.MarkDirty(p)
 			end

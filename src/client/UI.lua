@@ -155,13 +155,14 @@ end
 -- HUD
 ---------------------------------------------------------------------------
 local function pill(order, icon, color)
+	-- cápsula oscura semitransparente: los números se leen sobre cualquier fondo
 	local frame = new("Frame", {
-		Size = UDim2.fromOffset(222, 40), BackgroundColor3 = DARK, BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(222, 40), BackgroundColor3 = DARK, BackgroundTransparency = 0.45,
 		LayoutOrder = order, Parent = hud.stats,
-	})
+	}, { corner(20), stroke(2.5) })
 	new("UIScale", { Parent = frame })
-	text({ Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(0, -1), Text = icon, StrokeThickness = 0, Parent = frame })
-	local label = text({ Size = UDim2.new(1, -52, 0.92, 0), Position = UDim2.new(0, 48, 0.04, 0), Text = "0", StrokeThickness = 3,
+	text({ Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(-8, -4), Text = icon, StrokeThickness = 0, ZIndex = 3, Parent = frame })
+	local label = text({ Size = UDim2.new(1, -54, 0.86, 0), Position = UDim2.new(0, 46, 0.07, 0), Text = "0", StrokeThickness = 3, ZIndex = 2,
 		TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35), Gradient = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)),
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
 	return frame, label
@@ -171,20 +172,19 @@ local function buildHud()
 	hud.stats = new("Frame", { Size = UDim2.fromOffset(222, 224), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1, Parent = gui },
 		{ new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
-	hud.coinPill, hud.coins = pill(1, "🪙", GOLD)
+	hud.coinPill, hud.coins = pill(1, "💰", GOLD)
 	Effects.CoinTarget = hud.coinPill
 
 	hud.bagPill, hud.bag = pill(2, "🎒", BLUE)
-	hud.bagFill = new("Frame", { Size = UDim2.new(0, 0, 0, 5), Position = UDim2.new(0, 48, 1, -8),
-		BackgroundColor3 = Color3.fromRGB(90, 220, 255), BorderSizePixel = 0, Parent = hud.bagPill }, { corner(3) })
+	hud.bagFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 40, 0, 4), ZIndex = 1,
+		BackgroundColor3 = Color3.fromRGB(70, 170, 255), BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = hud.bagPill },
+		{ corner(14), shade(0.3) })
+	Effects.BagTarget = hud.bagPill
 
 	hud.multPill, hud.mult = pill(3, "🔮", Color3.fromRGB(200, 100, 255))
 	hud.rebirthPill, hud.rebirth = pill(4, "♻️", Color3.fromRGB(255, 120, 80))
 	-- barra de vida
 	hud.hpPill, hud.hp = pill(0, "❤️", Color3.fromRGB(230, 60, 70))
-	hud.hpPill.BackgroundTransparency = 0.25
-	corner(20).Parent = hud.hpPill
-	stroke(3).Parent = hud.hpPill
 	hud.hpFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 44, 0, 4), ZIndex = 0,
 		BackgroundColor3 = Color3.fromRGB(220, 50, 60), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hud.hpPill }, { corner(14) })
 	hud.hp.ZIndex = 2
@@ -193,9 +193,9 @@ local function buildHud()
 
 	-- botones del menú: cuadrícula de 3 columnas justo bajo las estadísticas
 	-- (compacta: cabe completa en celulares y no tapa el joystick)
-	local side = new("Frame", { Size = UDim2.fromOffset(222, 222), Position = UDim2.fromOffset(12, 242), -- 3x3 botones
+	local side = new("Frame", { Size = UDim2.fromOffset(222, 246), Position = UDim2.fromOffset(12, 246), -- 3x3 botones
 		BackgroundTransparency = 1, Parent = gui },
-		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 6),
+		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local defs = {
 		{ "Shop", "🚀", "Mejoras", Color3.fromRGB(70, 200, 90) },
@@ -348,7 +348,7 @@ Panels.Shop = {
 			if lvl < up.Max then
 				local cost = Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)
 				button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 10),
-					Color = s.Coins >= cost and GREEN or GRAY, Text = "🪙 " .. Util.Format(cost), Parent = r }, function()
+					Color = s.Coins >= cost and GREEN or GRAY, Text = "💰 " .. Util.Format(cost), Parent = r }, function()
 					action("Upgrade", key)
 				end)
 			end
@@ -383,7 +383,7 @@ Panels.Shop = {
 					or product.Name
 				local tagPill = new("Frame", { Size = UDim2.new(0.9, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56),
 					BackgroundColor3 = Color3.fromRGB(30, 80, 40), BackgroundTransparency = 0.25, Parent = card }, { corner(13) })
-				text({ Size = UDim2.new(1, -10, 0.86, 0), Position = UDim2.new(0, 5, 0.07, 0), Text = "🪙 " .. amount, Parent = tagPill })
+				text({ Size = UDim2.new(1, -10, 0.86, 0), Position = UDim2.new(0, 5, 0.07, 0), Text = "💰 " .. amount, Parent = tagPill })
 				button({ Size = UDim2.new(0.9, 0, 0, 38), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
 					Color = Color3.fromRGB(90, 220, 60), Text = ROBUX .. " " .. product.Robux, Parent = card }, function()
 					promptProduct(product)
@@ -433,7 +433,7 @@ Panels.Weapons = {
 			elseif ownedW then
 				label, color = "Equipar", BLUE
 			else
-				label, color = "🪙 " .. Util.Format(w.Price), s.Coins >= w.Price and GREEN or GRAY
+				label, color = "💰 " .. Util.Format(w.Price), s.Coins >= w.Price and GREEN or GRAY
 			end
 			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 12), Color = color, Text = label, Parent = r }, function()
 				if not equipped then
@@ -705,7 +705,7 @@ Panels.Egg = {
 	render = function(s)
 		local egg = Config.EggById[current.eggId]
 		local lucky = owns(s, "Lucky")
-		panelTitle.Text = "🥚 " .. egg.Name .. "  —  🪙 " .. Util.Format(egg.Price)
+		panelTitle.Text = "🥚 " .. egg.Name .. "  —  💰 " .. Util.Format(egg.Price)
 		listLayout(6)
 		if egg.Zone > s.Zone then
 			text({ Size = UDim2.new(1, -10, 0, 34), Text = "🔒 Desbloquea " .. Config.Zones[egg.Zone].Name .. " para abrir este huevo",
@@ -727,12 +727,12 @@ Panels.Egg = {
 
 		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 56), BackgroundTransparency = 1, LayoutOrder = 30, Parent = panelContent })
 		button({ Size = UDim2.new(0.32, -4, 1, 0), Color = s.Coins >= egg.Price and GREEN or GRAY,
-			Text = "Abrir x1  🪙" .. Util.Format(egg.Price), Parent = bar }, function()
+			Text = "Abrir x1  💰" .. Util.Format(egg.Price), Parent = bar }, function()
 			UI.Hatch(egg.Id, 1)
 		end)
 		button({ Size = UDim2.new(0.32, -4, 1, 0), Position = UDim2.fromScale(0.34, 0),
 			Color = not owns(s, "TripleHatch") and Color3.fromRGB(70, 170, 255) or (s.Coins >= egg.Price * 3 and GREEN or GRAY),
-			Text = owns(s, "TripleHatch") and ("Abrir x3  🪙" .. Util.Format(egg.Price * 3)) or "🔒 Abrir x3 (Pase)", Parent = bar }, function()
+			Text = owns(s, "TripleHatch") and ("Abrir x3  💰" .. Util.Format(egg.Price * 3)) or "🔒 Abrir x3 (Pase)", Parent = bar }, function()
 			if owns(s, "TripleHatch") then
 				UI.Hatch(egg.Id, 3)
 			else
@@ -767,7 +767,7 @@ Panels.Rebirth = {
 		local barBg = new("Frame", { Size = UDim2.new(1, -10, 0, 34), BackgroundColor3 = Color3.fromRGB(20, 20, 30), LayoutOrder = 3, Parent = panelContent }, { corner(17) })
 		local progress = math.clamp(s.Coins / cost, 0, 1)
 		new("Frame", { Size = UDim2.fromScale(progress, 1), BackgroundColor3 = Color3.fromRGB(200, 100, 255), Parent = barBg }, { corner(17) })
-		text({ Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), Text = "🪙 " .. Util.Format(s.Coins) .. " / " .. Util.Format(cost), Parent = barBg })
+		text({ Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), Text = "💰 " .. Util.Format(s.Coins) .. " / " .. Util.Format(cost), Parent = barBg })
 		local holder = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundTransparency = 1, LayoutOrder = 4, Parent = panelContent })
 		button({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromScale(0.2, 0), Color = progress >= 1 and Color3.fromRGB(200, 100, 255) or GRAY,
 			Text = "♻️ ¡RENACER!", Parent = holder }, function()
@@ -804,7 +804,7 @@ Panels.Gifts = {
 			local isNext = ready and d == (streak % #Config.DailyRewards) + 1
 			local box = new("Frame", { Size = UDim2.fromOffset(74, 84), BackgroundColor3 = done and GREEN or (isNext and GOLD or Color3.fromRGB(55, 58, 85)), Parent = days }, { corner(10), stroke(2) })
 			text({ Size = UDim2.new(1, 0, 0.3, 0), Text = "Día " .. d, Parent = box })
-			text({ Size = UDim2.new(1, 0, 0.4, 0), Position = UDim2.fromScale(0, 0.3), Text = d == #Config.DailyRewards and "🔥" or "🪙", Parent = box })
+			text({ Size = UDim2.new(1, 0, 0.4, 0), Position = UDim2.fromScale(0, 0.3), Text = d == #Config.DailyRewards and "🔥" or "💰", Parent = box })
 			text({ Size = UDim2.new(1, 0, 0.28, 0), Position = UDim2.fromScale(0, 0.7),
 				Text = Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, amount)), Parent = box })
 		end
@@ -822,7 +822,7 @@ Panels.Gifts = {
 		section(3, "⏱️ Regalos por tiempo jugado (en esta sesión)")
 		for i, gift in ipairs(Config.PlaytimeGifts) do
 			local r = row(3 + i, 54)
-			local label = gift.Type == "Coins" and ("🪙 " .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, gift.Amount)))
+			local label = gift.Type == "Coins" and ("💰 " .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, gift.Amount)))
 				or ("⚡ Boost x2 " .. Util.FormatTime(gift.Seconds))
 			text({ Size = UDim2.new(0.55, 0, 0.7, 0), Position = UDim2.new(0, 12, 0.15, 0), Text = label,
 				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
@@ -978,7 +978,7 @@ Panels.Quests = {
 			local back = new("Frame", { Size = UDim2.new(1, -210, 0, 16), Position = UDim2.fromOffset(12, 42), BackgroundColor3 = Color3.fromRGB(25, 25, 40), Parent = r }, { corner(8) })
 			new("Frame", { Size = UDim2.fromScale(math.clamp(q.P / q.Goal, 0, 1), 1), BackgroundColor3 = done and GREEN or BLUE, Parent = back }, { corner(8) })
 			text({ Size = UDim2.new(1, -210, 0, 16), Position = UDim2.fromOffset(12, 58), Text = Util.Format(q.P) .. " / " .. Util.Format(q.Goal)
-				.. "   •   🪙 " .. Util.Format(q.Reward), TextColor3 = Color3.fromRGB(200, 210, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+				.. "   •   💰 " .. Util.Format(q.Reward), TextColor3 = Color3.fromRGB(200, 210, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 			local label, color = "🔒 En progreso", GRAY
 			if q.Claimed then
 				label, color = "✅ Reclamada", GRAY
@@ -1196,7 +1196,7 @@ function UI.SetZoneBuy(index)
 		local zone = Config.Zones[index]
 		local s = Client.State
 		local can = s and s.Coins >= zone.Price
-		hud.zoneBuy.Text = "🔓 COMPRAR " .. string.upper(zone.Name) .. "\n🪙 " .. Util.Format(zone.Price)
+		hud.zoneBuy.Text = "🔓 COMPRAR " .. string.upper(zone.Name) .. "\n💰 " .. Util.Format(zone.Price)
 		hud.zoneBuy.BackgroundColor3 = can and GOLD or GRAY
 	end
 end
@@ -1248,11 +1248,12 @@ function UI.Init(client, effects)
 		hud.coins.Text = Util.Format(shownCoins)
 
 		local ratio = math.clamp(s.Orbs / s.Capacity, 0, 1)
-		hud.bag.Text = Util.Format(s.Orbs) .. " / " .. Util.Format(s.Capacity)
-		hud.bagFill.Size = UDim2.new(ratio * (1 - 56 / 222), 0, 0, 5)
 		local full = ratio >= 1
+		hud.bag.Text = full and "¡LLENA! ¡VENDE!" or (Util.Format(s.Orbs) .. " / " .. Util.Format(s.Capacity))
+		hud.bagFill.Size = UDim2.new(0, math.floor(178 * ratio + 0.5), 1, -8)
 		local pulse = full and (0.5 + 0.5 * math.sin(os.clock() * 8)) or 0
-		hud.bagFill.BackgroundColor3 = full and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(90, 220, 255)
+		hud.bagFill.BackgroundColor3 = full and Color3.fromRGB(255, 70, 70):Lerp(Color3.fromRGB(255, 150, 60), pulse)
+			or Color3.fromRGB(70, 170, 255)
 		hud.sell.Size = UDim2.fromOffset(170 + pulse * 16, 64 + pulse * 6)
 		local wait = hud.sellReadyAt - os.clock()
 		if wait > 0 then
@@ -1264,7 +1265,7 @@ function UI.Init(client, effects)
 		end
 
 		hud.mult.Text = Util.FormatMult(s.Multiplier) .. " orbes" .. (s.FriendBoost > 0 and "  👥" or "")
-		hud.rebirth.Text = "Renacimientos: " .. s.Rebirths
+		hud.rebirth.Text = "Renacer: " .. s.Rebirths
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum and hum.MaxHealth > 0 then
 			local frac = math.clamp(hum.Health / hum.MaxHealth, 0, 1)

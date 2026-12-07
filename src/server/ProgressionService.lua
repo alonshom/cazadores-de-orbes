@@ -26,7 +26,7 @@ function P.Upgrade(player, key)
 	end
 	local cost = Config.UpgradeCost(key, level, data.Zone, data.Rebirths)
 	if data.Coins < cost then
-		return fail("Te faltan 🪙 " .. Util.Format(cost - data.Coins))
+		return fail("Te faltan 💰 " .. Util.Format(cost - data.Coins))
 	end
 	data.Coins -= cost
 	data.Upgrades[key] = level + 1
@@ -52,7 +52,7 @@ function P.BuyZone(player, index)
 		return fail("Zona anterior bloqueada")
 	end
 	if data.Coins < zone.Price then
-		Deps.Notify(player, "Te faltan 🪙 " .. Util.Format(zone.Price - data.Coins) .. " para " .. zone.Name, "warn")
+		Deps.Notify(player, "Te faltan 💰 " .. Util.Format(zone.Price - data.Coins) .. " para " .. zone.Name, "warn")
 		return fail("Monedas insuficientes")
 	end
 	data.Coins -= zone.Price
@@ -73,7 +73,7 @@ function P.Rebirth(player)
 	end
 	local cost = Config.Rebirth.Cost(data.Rebirths)
 	if data.Coins < cost then
-		return fail("Necesitas 🪙 " .. Util.Format(cost))
+		return fail("Necesitas 💰 " .. Util.Format(cost))
 	end
 	data.Coins = 0
 	data.Orbs = 0

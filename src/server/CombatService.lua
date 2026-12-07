@@ -414,9 +414,9 @@ local function onDied(victim, position)
 				kData.Coins += bounty
 				kData.TotalCoins += bounty
 				Deps.Effect(killer, "Reward", bounty)
-				Deps.Stats.AddHistory(kData, "🎯 Cobraste la recompensa de " .. victim.DisplayName .. ": 🪙 " .. Util.Format(bounty))
+				Deps.Stats.AddHistory(kData, "🎯 Cobraste la recompensa de " .. victim.DisplayName .. ": 💰 " .. Util.Format(bounty))
 				Deps.Announce("🎯 " .. killer.DisplayName .. " cobró la recompensa de " .. victim.DisplayName
-					.. ": 🪙 " .. Util.Format(bounty), Color3.fromRGB(255, 215, 0))
+					.. ": 💰 " .. Util.Format(bounty), Color3.fromRGB(255, 215, 0))
 			end
 			Deps.MarkDirty(killer)
 		end
@@ -524,7 +524,7 @@ function Combat.UpdateTag(player)
 	gui.InfoLabel.TextColor3 = title.Color
 	if streak >= Config.PvP.BountyStreak then
 		local zone = Config.Zones[data.Zone] or Config.Zones[1]
-		gui.BountyLabel.Text = "🎯 🪙 " .. Util.Format(Config.PvP.BountyCoins * streak * zone.Mult) .. "  🔥" .. streak
+		gui.BountyLabel.Text = "🎯 💰 " .. Util.Format(Config.PvP.BountyCoins * streak * zone.Mult) .. "  🔥" .. streak
 		gui.BountyLabel.TextColor3 = Color3.fromRGB(255, 90, 70)
 		gui.BountyLabel.Visible = true
 	else
@@ -568,7 +568,7 @@ function Combat.BuyWeapon(player, id)
 		return Combat.EquipWeapon(player, id)
 	end
 	if data.Coins < def.Price then
-		return fail("Te faltan 🪙 " .. Util.Format(def.Price - data.Coins))
+		return fail("Te faltan 💰 " .. Util.Format(def.Price - data.Coins))
 	end
 	data.Coins -= def.Price
 	data.Weapons[id] = true

@@ -137,6 +137,49 @@ local function floatText(position, text, color, big)
 	Debris:AddItem(att, 1)
 end
 
+-- El orbe recogido vuela hacia el jugador (se encoge y brilla al llegar)
+local flying = 0
+local function orbToPlayer(pos, color, golden)
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or flying > 40 then
+		return
+	end
+	flying += 1
+	local size = golden and 3.2 or 2.2
+	local orb = Instance.new("Part")
+	orb.Shape = Enum.PartType.Ball
+	orb.Size = Vector3.one * size
+	orb.Material = Enum.Material.Neon
+	orb.Color = color
+	orb.Anchored = true
+	orb.CanCollide = false
+	orb.CanQuery = false
+	orb.CanTouch = false
+	orb.CastShadow = false
+	orb.Position = pos
+	orb.Parent = workspace.CurrentCamera -- solo lo ve este jugador
+	local start = pos
+	local lift = Vector3.new(0, math.random(4, 7), 0) -- sale hacia arriba y cae en curva hacia ti
+	local t0 = os.clock()
+	local dur = 0.32 + math.random() * 0.12
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - t0) / dur)
+		local target = root.Parent and root.Position + Vector3.new(0, 1, 0) or start
+		local e = t * t -- acelera al final (efecto imán)
+		local mid = start:Lerp(target, 0.5) + lift
+		local a, b = start:Lerp(mid, e), mid:Lerp(target, e)
+		orb.Position = a:Lerp(b, e)
+		orb.Size = Vector3.one * size * (1 - 0.7 * e)
+		if t >= 1 then
+			conn:Disconnect()
+			orb:Destroy()
+			flying -= 1
+		end
+	end)
+end
+
 function Effects.Collect(list)
 	local now = os.clock()
 	combo = (now - lastCollect < 1.3) and combo + #list or #list
@@ -144,6 +187,7 @@ function Effects.Collect(list)
 	for _, item in ipairs(list) do
 		local pos, amount, color, golden = item[1], item[2], item[3], item[4]
 		floatText(pos, "+" .. Util.Format(amount), color, golden)
+		orbToPlayer(pos, color, golden)
 	end
 	-- el tono sube con el combo: la recompensa "suena" cada vez mejor
 	Effects.Play("Collect", 1 + math.min(combo, 24) * 0.02)
@@ -156,25 +200,54 @@ function Effects.Collect(list)
 	end
 end
 
+-- Al vender: orbes brillantes salen de la mochila y vuelan en curva hasta tu dinero
+local ORB_COLORS = {}
+for _, def in ipairs(Config.OrbTypes) do
+	table.insert(ORB_COLORS, def.Color)
+end
 local function flyCoins(count)
 	local target = Effects.CoinTarget
 	if not target then
 		return
 	end
 	local camera = workspace.CurrentCamera
-	local center = camera.ViewportSize / 2
-	local dest = target.AbsolutePosition + target.AbsoluteSize / 2
+	local from = Effects.BagTarget and (Effects.BagTarget.AbsolutePosition + Effects.BagTarget.AbsoluteSize / 2) or camera.ViewportSize / 2
+	local dest = target.AbsolutePosition + Vector2.new(24, target.AbsoluteSize.Y / 2)
 	for i = 1, count do
-		local coin = new("TextLabel", {
-			Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
-			Text = "🪙", TextScaled = true,
-			Position = UDim2.fromOffset(center.X + math.random(-120, 120), center.Y + math.random(-80, 80)),
-			Parent = gui,
+		local color = ORB_COLORS[math.random(#ORB_COLORS)]
+		local size = math.random(18, 28)
+		local orb = new("Frame", {
+			Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = color,
+			Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 40, Parent = gui,
+		}, {
+			new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			new("UIStroke", { Thickness = 2, Color = Color3.new(1, 1, 1), Transparency = 0.2 }),
+			new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.75, 0.75, 0.75)) }),
 		})
-		task.delay(i * 0.03, function()
-			tween(coin, 0.55, { Position = UDim2.fromOffset(dest.X, dest.Y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			task.wait(0.55)
-			coin:Destroy()
+		-- brillo exterior
+		new("Frame", { Size = UDim2.fromScale(1.8, 1.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			BackgroundColor3 = color, BackgroundTransparency = 0.7, ZIndex = 39, Parent = orb }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		-- primero "explotan" hacia afuera, luego vuelan en curva a las monedas
+		local burst = from + Vector2.new(math.random(-110, 110), math.random(-40, 120))
+		task.delay(i * 0.025, function()
+			tween(orb, 0.22, { Position = UDim2.fromOffset(burst.X, burst.Y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.wait(0.22 + math.random() * 0.12)
+			local p0 = burst
+			local ctrl = Vector2.new((burst.X + dest.X) / 2 + math.random(60, 160), math.min(burst.Y, dest.Y) - math.random(20, 90))
+			local t0, dur = os.clock(), 0.45
+			while true do
+				local t = math.min(1, (os.clock() - t0) / dur)
+				local e = t * t
+				local a, b = p0:Lerp(ctrl, e), ctrl:Lerp(dest, e)
+				local p = a:Lerp(b, e)
+				orb.Position = UDim2.fromOffset(p.X, p.Y)
+				orb.Size = UDim2.fromOffset(size * (1 - 0.4 * e), size * (1 - 0.4 * e))
+				if t >= 1 then
+					break
+				end
+				RunService.RenderStepped:Wait()
+			end
+			orb:Destroy()
 			local s = target:FindFirstChildOfClass("UIScale")
 			if s then
 				s.Scale = 1.12
@@ -200,13 +273,13 @@ local function bigNumber(text, color)
 end
 
 function Effects.Sell(amount)
-	bigNumber("+" .. Util.Format(amount) .. " 🪙", Color3.fromRGB(255, 220, 70))
+	bigNumber("+" .. Util.Format(amount) .. " 💰", Color3.fromRGB(255, 220, 70))
 	Effects.Play("Sell")
-	flyCoins(12)
+	flyCoins(18)
 end
 
 function Effects.Reward(amount)
-	bigNumber("🎁 +" .. Util.Format(amount) .. " 🪙", Color3.fromRGB(120, 255, 140))
+	bigNumber("🎁 +" .. Util.Format(amount) .. " 💰", Color3.fromRGB(120, 255, 140))
 	Effects.Play("Sell", 1.1)
 	flyCoins(16)
 end

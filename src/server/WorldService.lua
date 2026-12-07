@@ -971,7 +971,7 @@ local function secretGrotto(i, pos, look)
 		data.Coins += amount
 		data.TotalCoins += amount
 		Deps.Effect(player, "Reward", amount)
-		Deps.Stats.AddHistory(data, "🗝️ Encontraste el cofre secreto de " .. Config.Zones[i].Name .. ": +" .. Util.Format(amount) .. " 🪙")
+		Deps.Stats.AddHistory(data, "🗝️ Encontraste el cofre secreto de " .. Config.Zones[i].Name .. ": +" .. Util.Format(amount) .. " 💰")
 		Deps.Quests.Add(player, "Chest", 1)
 		Deps.MarkDirty(player)
 	end)
@@ -1594,7 +1594,7 @@ buildEgg = function(egg, pos, parent)
 		CFrame = CFrame.new(center + Vector3.new(0, 3.6, 0)) })
 	make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = shell })
 	make("Sparkles", { SparkleColor = egg.Color, Parent = top })
-	billboard(shell, egg.Name .. "\n🪙 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(220, 76), Vector3.new(0, 6, 0), 90)
+	billboard(shell, egg.Name .. "\n💰 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(220, 76), Vector3.new(0, 6, 0), 90)
 	local prompt = make("ProximityPrompt", {
 		ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
 		MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = shell,
@@ -1778,11 +1778,11 @@ function World.Build()
 				deco({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Position = pillarPos + Vector3.new(0, 22.5, 0), Color = zone.Color, Material = M.SmoothPlastic, CastShadow = false })
 			end
 			deco({ Size = Vector3.new(2.5, 2.5, 19.5), CFrame = gate.CFrame * CFrame.new(0, 10.5, 0), Color = Color3.fromRGB(150, 145, 140), Material = M.Cobblestone })
-			billboard(gate, "🔒 " .. zone.Name .. "\n🪙 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(300, 100), Vector3.new(0, 15, 0), 160)
+			billboard(gate, "🔒 " .. zone.Name .. "\n💰 " .. Util.Format(zone.Price), Color3.fromRGB(255, 230, 120), Vector2.new(300, 100), Vector3.new(0, 15, 0), 160)
 			local at = make("Attachment", { Parent = gate })
 			at.WorldPosition = gatePos - dir * 3 + Vector3.new(0, 2.5, 0)
 			local prompt = make("ProximityPrompt", {
-				ActionText = "Comprar isla (🪙 " .. Util.Format(zone.Price) .. ")", ObjectText = zone.Name,
+				ActionText = "Comprar isla (💰 " .. Util.Format(zone.Price) .. ")", ObjectText = zone.Name,
 				HoldDuration = 0, MaxActivationDistance = 20, RequiresLineOfSight = false, Parent = at,
 			})
 			prompt.Triggered:Connect(function(player)

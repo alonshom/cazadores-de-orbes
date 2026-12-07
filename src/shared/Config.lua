@@ -386,7 +386,7 @@ Config.GamePasses = {
 
 -- Coins se escala con tu zona y renacimientos (siempre se siente valioso)
 Config.DevProducts = {
-	{ Key = "CoinsS", Id = 0, Icon = "🪙", Name = "Bolsa de monedas", Coins = 500, Robux = 25 },
+	{ Key = "CoinsS", Id = 0, Icon = "💰", Name = "Bolsa de monedas", Coins = 500, Robux = 25 },
 	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3500, Robux = 99 },
 	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 25000, Robux = 399 },
 	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 49 },
