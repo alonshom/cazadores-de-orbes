@@ -11,16 +11,19 @@
 	La RAREZA se nota a simple vista:
 	  Común       → figura simple
 	  Poco común  → + rastro suave
-	  Raro        → + brillo de luz
-	  Épico       → + destellos
-	  Legendario  → + 2 cubitos mágicos girando alrededor
-	  Mítico      → + 3 cubitos + aura
-	  SECRETO     → + 4 cubitos ARCOÍRIS que cambian de color
-	  Dorada      → toda dorada y brillante, con destellos dorados
+	  Raro        → + brillo de luz y algún destello
+	  Épico       → + muchos destellos + anillo de chispitas girando a sus pies
+	  Legendario  → + AUREOLA dorada flotando + 2 cubitos mágicos + polvo
+	                  mágico que sube + luz que late
+	  Mítico      → + aureola doble + ALAS DE LUZ + 3 cubitos + aura +
+	                  estallidos de estrellas
+	  SECRETO     → + todo ARCOÍRIS (aureola con corona, rastro, cubitos)
+	  Dorada      → toda dorada y brillante, con aureola dorada
 	Además, cuanto más rara, más grande.
 
-	Las que caminan van saltando detrás de su dueño (apoyadas en el suelo real,
-	también sobre plataformas); las que vuelan flotan y aletean.
+	ANIMACIONES: caminando mueven las patas al trote; quietas respiran, miran a
+	los lados y dan saltitos de alegría; volando se inclinan hacia adelante,
+	aletean más rápido y se ladean en las curvas.
 ]]
 
 local Players = game:GetService("Players")
@@ -64,7 +67,7 @@ end
 ---------------------------------------------------------------------------
 -- Crea un "kit" para armar una mascota de escala s alrededor de root.
 local function newKit(model, root, s, golden)
-	local kit = { wings = {}, orbiters = {}, model = model, root = root, s = s }
+	local kit = { wings = {}, orbiters = {}, limbs = {}, model = model, root = root, s = s }
 
 	local function part(size, cf, col, mat, transp, attach, shape)
 		local p = Instance.new("Part")
@@ -169,8 +172,14 @@ local function newKit(model, root, s, golden)
 		end
 		table.insert(kit.wings, { weld = weld, edge = edge, tail = tail, side = side })
 	end
+	-- marca una pieza como PATA (se balancea al caminar). gx/gz = lado (-1/1; gz 0 = bípedo),
+	-- (px, topY, pz) = punto de la cadera en unidades de mascota
+	function kit.Limb(p, gx, gz, px, topY, pz)
+		table.insert(kit.limbs, { part = p, gx = gx, gz = gz, pivot = CFrame.new(px * s, topY * s, pz * s) })
+		return p
+	end
 	-- cubito mágico que gira alrededor (rareza)
-	function kit.Orbiter(radius, height, speed, phase, col)
+	function kit.Orbiter(radius, height, speed, phase, col, size)
 		local p = Instance.new("Part")
 		p.Anchored = false
 		p.Massless = true
@@ -178,7 +187,7 @@ local function newKit(model, root, s, golden)
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Size = Vector3.one * 0.32 * s
+		p.Size = Vector3.one * (size or 0.32) * s
 		p.Color = col
 		p.Material = M.Neon
 		p.CFrame = root.CFrame * CFrame.new(radius * s, height * s, 0)
@@ -219,9 +228,9 @@ local function legs4(k, bw, bl, by, lw, lh, col, hoof)
 	for _, x in ipairs({ -1, 1 }) do
 		for _, z in ipairs({ -1, 1 }) do
 			local px, pz = x * (bw / 2 - lw / 2 - 0.04), z * (bl / 2 - lw / 2 - 0.05)
-			k.B(lw, lh, lw, px, by - lh / 2, pz, col)
+			k.Limb(k.B(lw, lh, lw, px, by - lh / 2, pz, col), x, z, px, by, pz)
 			if hoof then
-				k.B(lw + 0.04, 0.14, lw + 0.04, px, by - lh + 0.07, pz, hoof)
+				k.Limb(k.B(lw + 0.04, 0.14, lw + 0.04, px, by - lh + 0.07, pz, hoof), x, z, px, by, pz)
 			end
 		end
 	end
@@ -294,8 +303,8 @@ local function bird(k, o)
 	k.B(0.3, 0.1, 0.22, 0, h * 0.15 - 0.36, -d / 2 - 0.1, darken(o.beak or ORANGE, 0.15))
 	-- patitas
 	for _, x in ipairs({ -1, 1 }) do
-		k.B(0.14, 0.2, 0.14, x * 0.28, -h / 2 - 0.1, 0, o.feet or ORANGE)
-		k.B(0.34, 0.1, 0.42, x * 0.28, -h / 2 - 0.25, -0.08, o.feet or ORANGE)
+		k.Limb(k.B(0.14, 0.2, 0.14, x * 0.28, -h / 2 - 0.1, 0, o.feet or ORANGE), x, 0, x * 0.28, -h / 2, 0)
+		k.Limb(k.B(0.34, 0.1, 0.42, x * 0.28, -h / 2 - 0.25, -0.08, o.feet or ORANGE), x, 0, x * 0.28, -h / 2, 0)
 	end
 	-- alas
 	for _, side in ipairs({ -1, 1 }) do
@@ -1133,6 +1142,14 @@ local FLOAT = {
 	Thunderbird = true, CelestialDragon = true, CandyDragon = true,
 }
 
+local function sparkleColor(golden, order, rarity)
+	return golden and ColorSequence.new(C(255, 220, 80))
+		or (order >= 7 and ColorSequence.new({
+			ColorSequenceKeypoint.new(0, RAINBOW[1]), ColorSequenceKeypoint.new(0.33, RAINBOW[3]),
+			ColorSequenceKeypoint.new(0.66, RAINBOW[5]), ColorSequenceKeypoint.new(1, RAINBOW[6]),
+		}) or ColorSequence.new(rarity.Color))
+end
+
 ---------------------------------------------------------------------------
 -- Armado final + efectos de rareza
 ---------------------------------------------------------------------------
@@ -1170,15 +1187,8 @@ local function makePet(petId, golden, parent, preview)
 		DESIGNS.Bunny(k, def.Color)
 	end
 
-	-- efectos de rareza (los cubitos también se ven en los íconos)
-	local orbits = ({ 0, 0, 0, 0, 2, 3, 4 })[order] or 0
-	for i = 1, orbits do
-		local col = order >= 7 and RAINBOW[(i - 1) % #RAINBOW + 1] or rarity.Color
-		k.Orbiter(1.6, 0.9 + (i % 2) * 0.35, 1.6, (i - 1) * math.pi * 2 / orbits, golden and GOLD or col)
-	end
-
-	-- distancia del centro a la parte más baja (para apoyar las patas en el suelo)
-	local minY = 0
+	-- medidas de la figura (en studs, relativas al centro): suelo, techo y ancho
+	local minY, maxY, maxX, topZ = 0, 0, 0, 0
 	for _, p in ipairs(model:GetChildren()) do
 		if p:IsA("BasePart") and p ~= root and not p:GetAttribute("NoFoot") and p.Transparency < 0.9 then
 			local rel = root.CFrame:ToObjectSpace(p.CFrame)
@@ -1186,15 +1196,130 @@ local function makePet(petId, golden, parent, preview)
 			for _, cx in ipairs({ -1, 1 }) do
 				for _, cy in ipairs({ -1, 1 }) do
 					for _, cz in ipairs({ -1, 1 }) do
-						minY = math.min(minY, (rel * Vector3.new(cx * h.X, cy * h.Y, cz * h.Z)).Y)
+						local v = rel * Vector3.new(cx * h.X, cy * h.Y, cz * h.Z)
+						minY = math.min(minY, v.Y)
+						maxX = math.max(maxX, math.abs(v.X))
+						if v.Y > maxY then
+							maxY, topZ = v.Y, rel.Position.Z
+						end
 					end
 				end
 			end
 		end
 	end
 
+	-- si el diseño no marcó patas, se usan las piezas que tocan el suelo a los costados (pies)
+	if #k.limbs == 0 and not FLOAT[petId] then
+		for _, p in ipairs(model:GetChildren()) do
+			if p:IsA("BasePart") and p ~= root and p.Transparency < 0.9 and p.Size.X < 0.8 * s then
+				local rel = root.CFrame:ToObjectSpace(p.CFrame)
+				local bottom = rel.Position.Y - p.Size.Y / 2
+				if bottom < minY + 0.12 * s and math.abs(rel.Position.X) > 0.12 * s then
+					local gx = rel.Position.X > 0 and 1 or -1
+					table.insert(k.limbs, { part = p, gx = gx, gz = 0,
+						pivot = CFrame.new(rel.Position.X, rel.Position.Y + p.Size.Y / 2, rel.Position.Z) })
+				end
+			end
+		end
+	end
+	-- las patas pasan de soldadura fija a una articulada (para poder moverlas)
+	local limbs = {}
+	for _, l in ipairs(k.limbs) do
+		local wc = l.part:FindFirstChildOfClass("WeldConstraint")
+		if wc and wc.Part0 == root then
+			local rel = root.CFrame:ToObjectSpace(l.part.CFrame)
+			wc:Destroy()
+			local weld = Instance.new("Weld")
+			weld.Part0 = root
+			weld.Part1 = l.part
+			weld.C0 = rel
+			weld.Parent = l.part
+			-- cuadrúpedos: patas en diagonal van juntas (trote); bípedos: izquierda/derecha
+			local sign = l.gz ~= 0 and l.gx * l.gz or l.gx
+			table.insert(limbs, { weld = weld, pivot = l.pivot, base = l.pivot:Inverse() * rel, sign = sign })
+		end
+	end
+
+	-- ===== EFECTOS DE RAREZA (cuanto más rara, más majestuosa) =====
+	-- (las piezas también se ven en los íconos del inventario y al abrir huevos)
+	local rcol = golden and GOLD or rarity.Color
+	local orbits = ({ 0, 0, 0, 0, 2, 3, 4 })[order] or 0
+	for i = 1, orbits do
+		local col = order >= 7 and RAINBOW[(i - 1) % #RAINBOW + 1] or rarity.Color
+		k.Orbiter(1.6, 0.9 + (i % 2) * 0.35, 1.6, (i - 1) * math.pi * 2 / orbits, golden and GOLD or col)
+	end
+	-- Épico+: anillo mágico de chispitas girando a los pies
+	if order >= 4 then
+		local n = order >= 6 and 10 or 6
+		for i = 1, n do
+			k.Orbiter(1.25 + order * 0.05, minY / s + 0.12, -0.9, (i - 1) * math.pi * 2 / n, i % 2 == 0 and lighten(rcol, 0.5) or rcol, 0.16)
+		end
+	end
+	-- Legendario+: aureola redonda flotando sobre la cabeza (gira y sube/baja)
+	local halo
+	if order >= 5 or (golden and order >= 3) then
+		local center = Instance.new("Part")
+		center.Name = "Aureola"
+		center.Size = Vector3.one * 0.1
+		center.Transparency = 1
+		center.Anchored = false
+		center.Massless = true
+		center.CanCollide = false
+		center.CanQuery = false
+		center.CanTouch = false
+		center:SetAttribute("NoFoot", true)
+		local base = CFrame.new(0, maxY + 0.45 * s, topZ)
+		center.CFrame = root.CFrame * base
+		center.Parent = model
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = center
+		weld.C0 = base
+		weld.Parent = center
+		halo = { weld = weld, base = base, parts = {} }
+		local rings = order >= 6 and 2 or 1
+		for ring = 1, rings do
+			local r = (ring == 1 and 0.55 or 0.75) * math.clamp(maxX / s, 0.8, 1.3)
+			local n = ring == 1 and 14 or 18
+			for i = 0, n - 1 do
+				local ang = i / n * math.pi * 2
+				local col = order >= 7 and not golden and RAINBOW[i % #RAINBOW + 1] or (ring == 1 and (order >= 6 and rcol or GOLD) or lighten(rcol, 0.4))
+				local part = k.B(0.16, 0.09, 0.2, math.cos(ang) * r, (ring - 1) * 0.12, math.sin(ang) * r, col, M.Neon, CFrame.Angles(0, -ang, 0), nil, center)
+				part:SetAttribute("NoFoot", true)
+				table.insert(halo.parts, part)
+			end
+		end
+		-- Secreto: una corona de puntas sobre la aureola
+		if order >= 7 then
+			for i = 0, 4 do
+				local ang = i / 5 * math.pi * 2
+				local part = k.B(0.12, 0.3, 0.12, math.cos(ang) * 0.3, 0.2, math.sin(ang) * 0.3, WHITE, M.Neon, CFrame.Angles(0, -ang, 0.3), nil, center)
+				table.insert(halo.parts, part)
+			end
+		end
+	end
+	-- Mítico+: alas de luz (si no tiene alas propias)
+	if order >= 6 and #k.wings == 0 then
+		local before = {}
+		for _, c in ipairs(model:GetChildren()) do
+			before[c] = true
+		end
+		local wc = golden and GOLD or (order >= 7 and C(200, 255, 255) or lighten(rarity.Color, 0.35))
+		for _, side in ipairs({ -1, 1 }) do
+			k.Wing(side, math.max(0.3, maxX / s * 0.7), 0.35, 0.35, {
+				{ 1.4, 0.7, wc }, { 1.1, 0.55, lighten(wc, 0.3) }, { 0.8, 0.45, lighten(wc, 0.55) },
+			}, M.Neon)
+		end
+		for _, c in ipairs(model:GetChildren()) do
+			if not before[c] and c:IsA("BasePart") then
+				c.Transparency = 0.35
+				c:SetAttribute("NoFoot", true)
+			end
+		end
+	end
+
 	local pet = {
-		model = model, root = root, wings = k.wings, orbiters = k.orbiters, s = s,
+		model = model, root = root, wings = k.wings, orbiters = k.orbiters, s = s, limbs = limbs, halo = halo, order = order,
 		phase = math.random() * 10, float = FLOAT[petId] == true, foot = -minY, rainbow = order >= 7 and not golden,
 	}
 	if preview then
@@ -1223,7 +1348,10 @@ local function makePet(petId, golden, parent, preview)
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
 		trail.Lifetime = 0.2 + order * 0.06
-		trail.Color = ColorSequence.new(golden and GOLD or lighten(rarity.Color, 0.3), golden and GOLD or rarity.Color)
+		trail.Color = (order >= 7 and not golden) and ColorSequence.new({
+			ColorSequenceKeypoint.new(0, RAINBOW[1]), ColorSequenceKeypoint.new(0.25, RAINBOW[3]), ColorSequenceKeypoint.new(0.5, RAINBOW[4]),
+			ColorSequenceKeypoint.new(0.75, RAINBOW[5]), ColorSequenceKeypoint.new(1, RAINBOW[6]),
+		}) or ColorSequence.new(golden and GOLD or lighten(rarity.Color, 0.3), golden and GOLD or rarity.Color)
 		trail.Transparency = NumberSequence.new(0.45, 1)
 		trail.LightEmission = 0.8
 		trail.FaceCamera = true
@@ -1236,19 +1364,16 @@ local function makePet(petId, golden, parent, preview)
 		pl.Range = 5 + order
 		pl.Brightness = golden and 1.2 or 0.8
 		pl.Parent = root
+		pet.light = pl
 	end
-	-- destellos (Épico en adelante)
-	if order >= 4 or golden then
+	-- destellos (Raro: pocos; Épico en adelante: muchos)
+	if order >= 3 or golden then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparkle.Color = golden and ColorSequence.new(C(255, 220, 80))
-			or (order >= 7 and ColorSequence.new({
-				ColorSequenceKeypoint.new(0, RAINBOW[1]), ColorSequenceKeypoint.new(0.33, RAINBOW[3]),
-				ColorSequenceKeypoint.new(0.66, RAINBOW[5]), ColorSequenceKeypoint.new(1, RAINBOW[6]),
-			}) or ColorSequence.new(rarity.Color))
+		sparkle.Color = sparkleColor(golden, order, rarity)
 		sparkle.Size = NumberSequence.new(0.35 * s, 0)
 		sparkle.Lifetime = NumberRange.new(0.6, 1)
-		sparkle.Rate = 2 + order * 2
+		sparkle.Rate = order == 3 and not golden and 1.5 or 2 + order * 2
 		sparkle.Speed = NumberRange.new(0.5, 1.5)
 		sparkle.SpreadAngle = Vector2.new(180, 180)
 		sparkle.LightEmission = 1
@@ -1267,6 +1392,41 @@ local function makePet(petId, golden, parent, preview)
 		aura.LightEmission = 1
 		aura.LockedToPart = true
 		aura.Parent = root
+	end
+	-- polvo mágico que sube desde los pies (Legendario en adelante)
+	if order >= 5 or golden then
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(0, minY, 0)
+		att.Parent = root
+		local motes = Instance.new("ParticleEmitter")
+		motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		motes.Color = sparkleColor(golden, order, rarity)
+		motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.22 * s), NumberSequenceKeypoint.new(1, 0) })
+		motes.Lifetime = NumberRange.new(1.2, 1.8)
+		motes.Rate = 4 + (order - 5) * 4
+		motes.Speed = NumberRange.new(1.2, 2.2)
+		motes.SpreadAngle = Vector2.new(25, 25)
+		motes.EmissionDirection = Enum.NormalId.Top
+		motes.Shape = Enum.ParticleEmitterShape.Disc
+		motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		motes.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+		motes.LightEmission = 1
+		motes.Parent = att
+	end
+	-- estrellas que estallan de vez en cuando (Mítico y Secreto)
+	if order >= 6 then
+		local stars = Instance.new("ParticleEmitter")
+		stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		stars.Color = sparkleColor(golden, order, rarity)
+		stars.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 * s), NumberSequenceKeypoint.new(1, 0) })
+		stars.Lifetime = NumberRange.new(0.5, 0.8)
+		stars.Rate = 0
+		stars.Speed = NumberRange.new(5, 8)
+		stars.SpreadAngle = Vector2.new(180, 180)
+		stars.LightEmission = 1
+		stars.Drag = 4
+		stars.Parent = root
+		pet.burst = stars
 	end
 
 	model.Parent = parent or folder
@@ -1369,11 +1529,15 @@ function PetVisuals.Init()
 					-- se reparten en arco detrás del jugador
 					local angle = (i - (n + 1) / 2) * 0.75
 					local pos = (root.CFrame * CFrame.new(math.sin(angle) * 4.3, 0, 3.2 + math.cos(angle) * 1.4)).Position
-					local tilt = 0
+					local tilt, pitch, yawOff = 0, 0, 0
+					local swing = 0 -- ángulo de las patas
 					if pet.float then
-						-- las voladoras flotan a media altura y se mecen
-						pos = Vector3.new(pos.X, root.Position.Y + 1.3 + math.sin(t * 2.5 + pet.phase) * 0.35, pos.Z)
-						tilt = math.sin(t * 2 + pet.phase) * 0.1
+						-- VOLANDO: flotan, se inclinan hacia adelante al avanzar y se ladean en las curvas
+						local bob = math.sin(t * (moving and 4 or 2.5) + pet.phase) * (moving and 0.25 or 0.35)
+						pos = Vector3.new(pos.X, root.Position.Y + 1.3 + bob, pos.Z)
+						pitch = moving and -0.22 or math.sin(t * 1.3 + pet.phase) * 0.05
+						tilt = math.sin(t * 2 + pet.phase) * 0.1 + (pet.turn or 0)
+						swing = math.sin(t * 2 + pet.phase) * 0.25 -- patitas colgando
 					else
 						-- suelo real bajo la mascota (plataformas incluidas)
 						local ground = feetY
@@ -1381,27 +1545,80 @@ function PetVisuals.Init()
 						if hit then
 							ground = hit.Position.Y
 						end
-						-- saltitos (más rápidos si su dueño corre)
-						local speed = moving and 9 or 4.5
-						local hop = math.abs(math.sin(t * speed + pet.phase)) * (moving and 0.9 or 0.35)
-						pos = Vector3.new(pos.X, ground + pet.foot + hop, pos.Z)
-						tilt = moving and math.sin(t * speed + pet.phase) * 0.08 or 0
+						local lift
+						if moving then
+							if #pet.limbs > 0 then
+								-- CAMINANDO: patas al trote, rebote suave y cabeceo
+								local w = t * 11 + pet.phase
+								swing = math.sin(w) * 0.65
+								lift = math.abs(math.sin(w)) * 0.28
+								pitch = math.sin(w * 2) * 0.04
+								tilt = math.sin(w) * 0.05
+							else
+								-- sin patas: van a saltitos
+								local w = t * 9 + pet.phase
+								lift = math.abs(math.sin(w)) * 0.9
+								tilt = math.sin(w) * 0.08
+							end
+						else
+							-- QUIETA: respira, mira a los lados y de vez en cuando da un saltito de alegría
+							lift = (math.sin(t * 2.2 + pet.phase) + 1) * 0.04
+							yawOff = math.sin(t * 0.6 + pet.phase) * 0.35
+							pitch = math.sin(t * 2.2 + pet.phase) * 0.025
+							local c = (t + pet.phase * 3) % 6
+							if c < 0.5 then
+								lift += math.sin(c / 0.5 * math.pi) * 0.7
+								swing = math.sin(c / 0.5 * math.pi) * 0.3
+							end
+						end
+						pos = Vector3.new(pos.X, ground + pet.foot + lift, pos.Z)
 					end
 					local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 					if look.Magnitude < 0.01 then
 						look = Vector3.new(0, 0, -1)
 					end
-					local target = CFrame.lookAt(pos, pos + look.Unit) * CFrame.Angles(0, 0, tilt)
+					-- giro (para ladearse en las curvas cuando vuelan)
+					local yaw = math.atan2(-look.X, -look.Z)
+					if pet.lastYaw then
+						local d = (yaw - pet.lastYaw + math.pi) % (math.pi * 2) - math.pi
+						pet.turn = math.clamp((pet.turn or 0) * 0.9 + d * 4, -0.45, 0.45)
+					end
+					pet.lastYaw = yaw
+					local target = CFrame.lookAt(pos, pos + look.Unit) * CFrame.Angles(0, yawOff, 0) * CFrame.Angles(pitch, 0, tilt)
 					if (pet.root.Position - pos).Magnitude > 40 then
 						pet.root.CFrame = target -- recién creada o teletransporte: aparece directo
 					else
 						pet.root.CFrame = pet.root.CFrame:Lerp(target, math.min(1, dt * 10))
 					end
+					-- patas
+					for _, l in ipairs(pet.limbs) do
+						l.weld.C0 = l.pivot * CFrame.Angles(swing * l.sign, 0, 0) * l.base
+					end
+				end
+				-- aureola: gira despacio y sube/baja; en las Secretas cambia de color
+				local halo = pet.halo
+				if halo then
+					halo.weld.C0 = halo.base * CFrame.new(0, math.sin(t * 2 + pet.phase) * 0.1 * pet.s, 0) * CFrame.Angles(0, t * 1.2, 0)
+					if pet.rainbow then
+						for j, hp in ipairs(halo.parts) do
+							hp.Color = Color3.fromHSV((t * 0.3 + j / #halo.parts) % 1, 0.7, 1)
+						end
+					end
+				end
+				-- luz que late (Legendario en adelante)
+				if pet.light and pet.order >= 5 then
+					pet.light.Brightness = 0.8 + math.sin(t * 3 + pet.phase) * 0.35
+				end
+				-- estallido de estrellas cada pocos segundos (Mítico y Secreto)
+				if pet.burst and t - (pet.lastBurst or 0) > (pet.order >= 7 and 2.5 or 4) then
+					pet.lastBurst = t
+					pet.burst:Emit(pet.order >= 7 and 12 or 7)
 				end
 				-- aleteo (las alas descansan un poco levantadas)
 				for _, w in ipairs(pet.wings) do
 					-- en reposo las alas van levantadas en "V" para que se vean también de lado
-					local flap = (pet.float and 0.8 or 0.45) + math.sin(t * (pet.float and 9 or 16) + pet.phase) * (pet.float and 0.45 or 0.3)
+					local fast = pet.float and moving
+					local flap = (pet.float and 0.8 or 0.45) + math.sin(t * (fast and 13 or pet.float and 8 or 16) + pet.phase) * (fast and 0.6 or pet.float and 0.4 or 0.3)
 					w.weld.C0 = w.edge * CFrame.Angles(0, 0, w.side * flap) * w.tail
 				end
 				-- cubitos que giran

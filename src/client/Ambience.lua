@@ -23,6 +23,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
+local SkyFX = require(script.Parent:WaitForChild("SkyFX"))
+
 local Ambience = {}
 
 local TEX = {
@@ -155,11 +157,11 @@ local SKIES = {
 		Density = 0.42, Haze = 2.6, Glare = 0.4, Cover = 0.7, CloudColor = Color3.fromRGB(110, 90, 90) },
 	Cosmos = { Exposure = -0.15, Sat = -0.12, Clock = 21.6, Ambient = Color3.fromRGB(130, 120, 165), Air = Color3.fromRGB(130, 100, 210), Decay = Color3.fromRGB(45, 25, 90),
 		Density = 0.3, Haze = 1, Glare = 0, Cover = 0, CloudColor = Color3.fromRGB(150, 120, 220) },
-	Forest = { Exposure = 0, Sat = 0, Clock = 16.9, Ambient = Color3.fromRGB(135, 165, 140), Air = Color3.fromRGB(175, 230, 185), Decay = Color3.fromRGB(60, 110, 75),
-		Density = 0.4, Haze = 2.2, Glare = 0.15, Cover = 0.6, CloudColor = Color3.fromRGB(225, 245, 225) },
+	Forest = { Exposure = 0.05, Sat = 0.05, Clock = 17.9, Ambient = Color3.fromRGB(140, 175, 165), Air = Color3.fromRGB(150, 220, 200), Decay = Color3.fromRGB(70, 60, 130),
+		Density = 0.3, Haze = 1.6, Glare = 0.3, Cover = 0.4, Rays = 0.08, CloudColor = Color3.fromRGB(225, 245, 225) },
 	Candy = { Exposure = -0.35, Sat = -0.15, Clock = 13.2, Ambient = Color3.fromRGB(155, 145, 155), Air = Color3.fromRGB(255, 205, 235), Decay = Color3.fromRGB(255, 150, 200),
 		Density = 0.3, Haze = 1.6, Glare = 0.2, Cover = 0.5, CloudColor = Color3.fromRGB(255, 210, 235) },
-	Sky = { Exposure = -0.2, Sat = -0.05, Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
+	Sky = { Exposure = -0.2, Sat = -0.05, Rays = 0.1, Clock = 6.7, Ambient = Color3.fromRGB(200, 185, 175), Air = Color3.fromRGB(255, 222, 170), Decay = Color3.fromRGB(255, 160, 120),
 		Density = 0.26, Haze = 1.3, Glare = 0.9, Cover = 0.45, CloudColor = Color3.fromRGB(255, 225, 200) },
 }
 -- mientras una isla no tenga su música subida, suena la de otra parecida
@@ -307,6 +309,7 @@ local function setSky(theme)
 	-- las islas claras (arena, nieve, dulces) se "queman" con el sol: bajamos la exposición y la saturación
 	tween(Lighting, { ClockTime = def.Clock, OutdoorAmbient = def.Ambient, ExposureCompensation = def.Exposure or 0 })
 	tween(tint, { Saturation = def.Sat or 0 })
+	tween(Lighting:FindFirstChildOfClass("SunRaysEffect"), { Intensity = def.Rays or 0.03 })
 	tween(Lighting:FindFirstChildOfClass("Atmosphere"), { Color = def.Air, Decay = def.Decay, Density = def.Density, Haze = def.Haze, Glare = def.Glare })
 	tween(workspace.Terrain:FindFirstChildOfClass("Clouds"), { Cover = def.Cover, Color = def.CloudColor })
 	local sky = Lighting:FindFirstChildOfClass("Sky")
@@ -324,6 +327,7 @@ local function setTheme(theme)
 	end
 	setMusic(theme)
 	setSky(theme)
+	SkyFX.SetTheme(theme)
 	if currentTheme and emitters[currentTheme] then
 		for _, e in ipairs(emitters[currentTheme]) do
 			e.Enabled = false -- las que ya están en el aire terminan solas (transición suave)
@@ -344,6 +348,7 @@ function Ambience.Init()
 		rateK = 0.5
 	end
 	build()
+	SkyFX.Init()
 	local player = Players.LocalPlayer
 	local lastCheck = 0
 	RunService.RenderStepped:Connect(function()
