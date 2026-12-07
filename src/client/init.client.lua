@@ -15,6 +15,7 @@ local Effects = require(script.Effects)
 local PetVisuals = require(script.PetVisuals)
 local UI = require(script.UI)
 local Ambience = require(script.Ambience)
+local TeleportUI = require(script.TeleportUI)
 
 local Client = { State = nil, StateTime = os.clock() }
 
@@ -71,6 +72,7 @@ Ambience.Init() -- partículas, tinte y música según la isla
 Effects.SetMusicOn = Ambience.SetMusicOn
 UI.Init(Client, Effects)
 PetVisuals.Init()
+TeleportUI.Init(Client, Effects)
 
 Remotes.State.OnClientEvent:Connect(Client.SetState)
 
@@ -144,6 +146,11 @@ end)
 Remotes.Notify.OnClientEvent:Connect(Effects.Toast)
 Remotes.Announce.OnClientEvent:Connect(Effects.Announce)
 Remotes.Effect.OnClientEvent:Connect(Effects.Handle)
+Remotes.Effect.OnClientEvent:Connect(function(kind)
+	if kind == "Teleported" then
+		TeleportUI.Teleported()
+	end
+end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local eggId = prompt:GetAttribute("EggId")

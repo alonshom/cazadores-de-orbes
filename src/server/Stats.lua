@@ -51,8 +51,9 @@ function Stats.FindPet(data, uid)
 end
 
 function Stats.Capacity(player, data)
-	-- crece con tu isla y tus renacimientos (igual que lo que ganas por orbe)
-	local cap = Config.Upgrades.Backpack.Value(data.Upgrades.Backpack) * Config.PriceScale(data.Zone, data.Rebirths)
+	-- v19: crece con tu isla y TODOS tus bonus (mascotas, renacer, pases), igual que lo que
+	-- vale cada orbe: la cantidad de orbes que caben depende solo del nivel de la mochila
+	local cap = Config.Upgrades.Backpack.Value(data.Upgrades.Backpack) * Config.Zones[data.Zone].Mult * Stats.Multiplier(player, data)
 	if Monetization.Owns(player, "BigBackpack") then
 		cap *= 3
 	end
@@ -195,6 +196,7 @@ function Stats.Snapshot(player, data)
 			return nil -- sin cambios: el cliente conserva el que ya tiene
 		end)(),
 		ExtraSlots = data.ExtraSlots,
+		TpCredits = data.TpCredits or 0,
 		ServerTime = os.time(),
 		Quests = Deps.Quests.Snapshot(player, data),
 		Team = Deps.Teams.Snapshot(player),

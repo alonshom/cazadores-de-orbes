@@ -44,11 +44,11 @@ Config.CollectTick = 0.1 -- frecuencia con la que el servidor revisa el imán
 
 Config.OrbTypes = {
 	{ Id = "Common", Name = "Común", Value = 1, Weight = 700, Color = Color3.fromRGB(110, 200, 255), Size = 1.6 },
-	{ Id = "Rare", Name = "Raro", Value = 5, Weight = 220, Color = Color3.fromRGB(120, 255, 140), Size = 2.0 },
-	{ Id = "Epic", Name = "Épico", Value = 25, Weight = 70, Color = Color3.fromRGB(200, 110, 255), Size = 2.4 },
-	{ Id = "Legendary", Name = "Legendario", Value = 150, Weight = 10, Color = Color3.fromRGB(255, 200, 60), Size = 3.0 },
+	{ Id = "Rare", Name = "Raro", Value = 3, Weight = 220, Color = Color3.fromRGB(120, 255, 140), Size = 2.0 },
+	{ Id = "Epic", Name = "Épico", Value = 10, Weight = 70, Color = Color3.fromRGB(200, 110, 255), Size = 2.4 },
+	{ Id = "Legendary", Name = "Legendario", Value = 40, Weight = 10, Color = Color3.fromRGB(255, 200, 60), Size = 3.0 },
 }
-Config.GoldenOrb = { Id = "Golden", Name = "Dorado", Value = 400, Color = Color3.fromRGB(255, 215, 0), Size = 3.4 }
+Config.GoldenOrb = { Id = "Golden", Name = "Dorado", Value = 120, Color = Color3.fromRGB(255, 215, 0), Size = 3.4 }
 
 -- PRECIOS (v16): calculados con una simulación de lo que gana un jugador normal
 -- (~6 monedas/s x multiplicador de la isla x mascotas, gastando ~40% en huevos).
@@ -76,6 +76,11 @@ end
 function Config.SellPadPos(i)
 	return Config.ZoneCenter(i) + Vector3.new(-46, 0, 46)
 end
+-- v19: plataforma de teletransporte (quédate 3 s encima y elige isla)
+function Config.TeleportPadPos(i)
+	return Config.ZoneCenter(i) + Vector3.new(-46, 0, 18)
+end
+Config.Teleport = { StandTime = 3, PadRadius = 6 }
 function Config.EggPos(i, k)
 	return Config.ZoneCenter(i) + Vector3.new(48, 0, -48 + k * 22)
 end
@@ -117,7 +122,8 @@ function Config.IsSafe(pos)
 end
 
 -- Evento global: lluvia de orbes dorados (crea "citas" para volver al juego)
-Config.Event = { Interval = 420, Duration = 45, GoldenPerZone = 12 }
+-- v19: más seguida y los orbes CAEN del cielo en oleadas durante toda la lluvia
+Config.Event = { Interval = 240, Duration = 40, GoldenPerZone = 24, Waves = 8, FallHeight = 70 }
 
 ---------------------------------------------------------------------------
 -- MEJORAS (nivel -> valor, nivel -> costo)
@@ -125,33 +131,35 @@ Config.Event = { Interval = 420, Duration = 45, GoldenPerZone = 12 }
 Config.Upgrades = {
 	Backpack = {
 		Order = 1, Name = "Mochila", Icon = "🎒", Max = 50, Unit = "",
-		Value = function(l) return math.floor(25 * 1.55 ^ l) end,
-		Cost = function(l) return math.floor(40 * 2.05 ^ l) end,
+		-- v19: capacidad en "orbes base"; se multiplica por tu isla y tus bonus
+		-- (así las mascotas no te llenan la mochila con 2 orbes)
+		Value = function(l) return math.floor(60 * 1.22 ^ l) end,
+		Cost = function(l) return math.floor(60 * 1.9 ^ l) end,
 	},
 	Speed = {
 		Order = 2, Name = "Velocidad", Icon = "👟", Max = 12, Unit = "",
 		Value = function(l) return 16 + l * 2 end,
-		Cost = function(l) return math.floor(150 * 2.6 ^ l) end,
+		Cost = function(l) return math.floor(200 * 4.5 ^ l) end,
 	},
 	Magnet = {
 		Order = 3, Name = "Imán", Icon = "🧲", Max = 20, Unit = " studs",
 		Value = function(l) return 7 + l * 1.5 end,
-		Cost = function(l) return math.floor(120 * 2.4 ^ l) end,
+		Cost = function(l) return math.floor(150 * 2.8 ^ l) end,
 	},
 	Health = {
 		Order = 4, Name = "Vida", Icon = "❤️", Max = 20, Unit = " HP",
 		Value = function(l) return 100 + l * 25 end,
-		Cost = function(l) return math.floor(300 * 2.3 ^ l) end,
+		Cost = function(l) return math.floor(250 * 2.67 ^ l) end,
 	},
 }
 
--- Las mejoras cuestan según lo que ganas: precio base x multiplicador de tu isla x renacer.
--- (La mochila también crece igual, así nunca queda chica al cambiar de isla.)
+-- v19: el precio de una mejora depende SOLO de cuántas veces la compraste
+-- (no cambia al pasar de isla ni al renacer). Cada nivel cuesta bastante más que el anterior.
 function Config.PriceScale(zone, rebirths)
 	return Config.Zones[zone].Mult * Config.Rebirth.Mult(rebirths)
 end
-function Config.UpgradeCost(key, level, zone, rebirths)
-	return math.floor(Config.Upgrades[key].Cost(level) * Config.PriceScale(zone, rebirths))
+function Config.UpgradeCost(key, level)
+	return math.floor(Config.Upgrades[key].Cost(level))
 end
 
 ---------------------------------------------------------------------------
@@ -428,23 +436,27 @@ end
 -- MONETIZACIÓN — crea los pases/productos en create.roblox.com y pega los IDs
 ---------------------------------------------------------------------------
 Config.GamePasses = {
+	-- v19: precios revisados (lo que suele cobrar un simulador popular). Ver docs/ROBUX.md
 	DoubleOrbs = { Id = 0, Order = 1, Icon = "💎", Name = "x2 Orbes", Desc = "Duplica TODOS los orbes para siempre.", Robux = 199 },
-	VIP = { Id = 0, Order = 2, Icon = "👑", Name = "VIP", Desc = "+20% orbes, +2 mascotas equipadas, +40 inventario y etiqueta VIP en el chat.", Robux = 349 },
+	VIP = { Id = 0, Order = 2, Icon = "👑", Name = "VIP", Desc = "+20% orbes, +2 mascotas equipadas, +40 inventario y etiqueta VIP en el chat.", Robux = 299 },
 	TripleHatch = { Id = 0, Order = 3, Icon = "🥚", Name = "Abrir x3", Desc = "Abre 3 huevos de golpe.", Robux = 149 },
-	Lucky = { Id = 0, Order = 4, Icon = "🍀", Name = "Súper Suerte", Desc = "x2 probabilidad de mascotas Raras o mejores (las probabilidades mostradas se actualizan).", Robux = 249, AffectsRandom = true },
-	AutoSell = { Id = 0, Order = 5, Icon = "💰", Name = "Auto-Vender", Desc = "Vende solo cuando tu mochila se llena.", Robux = 99 },
-	BigBackpack = { Id = 0, Order = 6, Icon = "🎒", Name = "Mochila Gigante", Desc = "x3 capacidad de mochila.", Robux = 129 },
+	Lucky = { Id = 0, Order = 4, Icon = "🍀", Name = "Súper Suerte", Desc = "x2 probabilidad de mascotas Raras o mejores (las probabilidades mostradas se actualizan).", Robux = 199, AffectsRandom = true },
+	AutoSell = { Id = 0, Order = 5, Icon = "💰", Name = "Auto-Vender", Desc = "Vende solo cuando tu mochila se llena.", Robux = 79 },
+	BigBackpack = { Id = 0, Order = 6, Icon = "🎒", Name = "Mochila Gigante", Desc = "x3 capacidad de mochila.", Robux = 99 },
+	Teleporter = { Id = 0, Order = 7, Icon = "🌀", Name = "Teletransporte", Desc = "Viaja GRATIS entre tus islas desde cualquier plataforma 🌀, para siempre.", Robux = 99 },
 }
 
 -- Coins se escala con tu zona y renacimientos (siempre se siente valioso)
 Config.DevProducts = {
-	{ Key = "CoinsS", Id = 0, Icon = "💰", Name = "Bolsa de monedas", Coins = 500, Robux = 25 },
-	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3500, Robux = 99 },
-	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 25000, Robux = 399 },
-	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 49 },
+	{ Key = "CoinsS", Id = 0, Icon = "💰", Name = "Bolsa de monedas", Coins = 500, Robux = 19 },
+	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3000, Robux = 69 },
+	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 13000, Robux = 249 },
+	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 39 },
 	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
-	{ Key = "Slot1", Id = 0, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 40 },
-	{ Key = "Slot2", Id = 0, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 65 },
+	{ Key = "Slot1", Id = 0, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 49 },
+	{ Key = "Slot2", Id = 0, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 89 },
+	-- Un viaje en la plataforma de teletransporte (si no tienes el pase)
+	{ Key = "TeleportOnce", Id = 0, Icon = "🌀", Name = "Viaje de teletransporte", Teleport = true, Robux = 9 },
 }
 
 ---------------------------------------------------------------------------

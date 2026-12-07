@@ -61,6 +61,15 @@ function M.Unload(player)
 	restricted[player] = nil
 end
 
+function M.Product(key)
+	for _, product in ipairs(Config.DevProducts) do
+		if product.Key == key then
+			return product
+		end
+	end
+	return nil
+end
+
 local function findProduct(id)
 	for _, product in ipairs(Config.DevProducts) do
 		if product.Id == id then
@@ -122,11 +131,16 @@ function M.Init(deps)
 				Deps.Notify(player, "Ya tenías el máximo de casillas: te dimos ⚡ Boost x2", "gold")
 			end
 		end
+		if product.Teleport then
+			Deps.World.OnTeleportPaid(player, data)
+		end
 		if product.BoostSeconds then
 			Deps.Stats.AddBoost(data, product.BoostSeconds)
 			Deps.Notify(player, "⚡ ¡Boost x2 activado!", "gold")
 		end
-		Deps.Effect(player, "Confetti")
+		if not product.Teleport then
+			Deps.Effect(player, "Confetti")
+		end
 
 		table.insert(data.Receipts, info.PurchaseId)
 		if #data.Receipts > 100 then

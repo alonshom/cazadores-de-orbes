@@ -105,6 +105,7 @@ local handlers = {
 	ClaimDaily = Rewards.ClaimDaily,
 	ClaimPlaytime = Rewards.ClaimPlaytime,
 	GoSell = World.GoSell,
+	Teleport = World.Teleport,
 	BuyWeapon = Combat.BuyWeapon,
 	EquipWeapon = Combat.EquipWeapon,
 	Fuse = PetService.Fuse,

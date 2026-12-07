@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -31,6 +32,7 @@ local D = math.min(2.6, (R / 85) ^ 2) -- cuánto más grande es la isla que el d
 local zoneCenter = Config.ZoneCenter
 local padY = {} -- altura real del suelo bajo cada punto de venta
 local buildBridge, buildEgg -- (definidas más abajo)
+local BRIDGES = {} -- { a, b, width } de cada puente (el borde de las islas deja hueco ahí)
 local spawnY = 0
 World.ZoneCenter = zoneCenter
 
@@ -2164,6 +2166,7 @@ buildBridge = function(a, b, width)
 	local T = workspace.Terrain
 	a = Vector3.new(a.X, 0, a.Z)
 	b = Vector3.new(b.X, 0, b.Z)
+	table.insert(BRIDGES, { a, b, width })
 	local len = (b - a).Magnitude
 	local mid = (a + b) / 2
 	local cf = CFrame.lookAt(mid, b)
@@ -2340,6 +2343,64 @@ local function voxelize(root, skip)
 	return count
 end
 
+-- v19: BORDE TRANSPARENTE alrededor de cada isla e islote: un vidrio bajito que se
+-- ve (para saber dónde termina la isla) y un muro invisible más alto que no deja
+-- caer. Deja hueco en cada puente, así nunca tapa el paso.
+local function distToSegment(p, a, b)
+	local ab = b - a
+	local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1)
+	return (p - (a + ab * t)).Magnitude
+end
+
+local function buildEdgeRails()
+	local folder = make("Folder", { Name = "BordesIslas", Parent = workspace })
+	local count = 0
+	for i, zone in ipairs(Config.Zones) do
+		local shapes = Config.ZoneShapes(i)
+		local glow = zone.Color:Lerp(Color3.new(1, 1, 1), 0.45)
+		for si, shape in ipairs(shapes) do
+			local br = shape.R + 8
+			local segs = math.max(16, math.ceil(2 * math.pi * br / 10))
+			local segLen = 2 * math.pi * br / segs + 0.6
+			for n = 0, segs - 1 do
+				local a = (n + 0.5) / segs * math.pi * 2
+				local p = Vector3.new(shape.Pos.X + math.cos(a) * br, 0, shape.Pos.Z + math.sin(a) * br)
+				local open = false
+				-- dentro de otra parte de la misma zona (islas que se tocan)
+				for sj, other in ipairs(shapes) do
+					if sj ~= si and Vector2.new(p.X - other.Pos.X, p.Z - other.Pos.Z).Magnitude < other.R + 10 then
+						open = true
+					end
+				end
+				-- hueco en los puentes
+				if not open then
+					for _, b in ipairs(BRIDGES) do
+						if distToSegment(p, b[1], b[2]) < b[3] / 2 + 5 then
+							open = true
+							break
+						end
+					end
+				end
+				if not open then
+					local cf = CFrame.new(p) * CFrame.Angles(0, -a, 0)
+					-- muro invisible (no se ve, no tapa la cámara)
+					block({ Name = "Borde", Size = Vector3.new(1, 18, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 7.6, 0),
+						Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Parent = folder })
+					-- vidrio bajito y una línea de luz encima: se ve el límite sin estorbar la vista
+					block({ Name = "BordeVidrio", Size = Vector3.new(0.4, 2.6, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y - 0.1, 0),
+						Color = glow, Material = M.Glass, Transparency = 0.55, CanCollide = false, CanQuery = false, CanTouch = false,
+						CastShadow = false, Parent = folder })
+					block({ Name = "BordeLuz", Size = Vector3.new(0.5, 0.25, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 1.3, 0),
+						Color = glow, Material = M.Neon, Transparency = 0.35, CanCollide = false, CanQuery = false, CanTouch = false,
+						CastShadow = false, Parent = folder })
+					count += 1
+				end
+			end
+		end
+	end
+	print("[World] Borde de islas: " .. count .. " tramos")
+end
+
 function World.Build()
 	Map = make("Folder", { Name = "Map", Parent = workspace })
 	Decor = make("Folder", { Name = "Decor", Parent = Map })
@@ -2352,6 +2413,7 @@ function World.Build()
 	Roots = make("Folder", { Name = "Raices", Parent = Map })
 	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
+		reserve(Config.TeleportPadPos(i), 12) -- plataforma de teletransporte: sin árboles ni casas
 		buildIsland(i)
 		-- ISLAS FLOTANTES: raíz de roca colgante bajo la isla y cada islote, y una cascada al vacío
 		local themeName = Config.Zones[i].Theme
@@ -2399,6 +2461,40 @@ function World.Build()
 		billboard(pad, "💰 VENDER", Color3.fromRGB(120, 255, 140), Vector2.new(200, 60), Vector3.new(0, 16, 0), 110)
 		safeZoneMarker(padPos, Config.PvP.SellSafeRadius)
 		-- (la venta se revisa por distancia en el servidor: ver checkSellPads)
+
+		-- v19: PLATAFORMA DE TELETRANSPORTE (el cliente abre el menú tras 3 s encima)
+		do
+			local tpFolder = Map:FindFirstChild("Teletransportes") or make("Folder", { Name = "Teletransportes", Parent = Map })
+			local tp = Config.TeleportPadPos(i)
+			local ty = groundAt(tp.X, tp.Z) or 0
+			tp += Vector3.new(0, ty, 0)
+			local rotZ = CFrame.Angles(0, 0, math.pi / 2)
+			local purple, cyan = Color3.fromRGB(150, 90, 255), Color3.fromRGB(90, 230, 255)
+			local base = block({ Name = "TeleportPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 12, 12),
+				CFrame = CFrame.new(tp + Vector3.new(0, 0.5, 0)) * rotZ, Color = Color3.fromRGB(55, 45, 90), Material = M.Marble, Parent = tpFolder })
+			base:SetAttribute("TeleportPad", i)
+			block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 10.5, 10.5), CFrame = CFrame.new(tp + Vector3.new(0, 1.15, 0)) * rotZ,
+				Color = purple, Material = M.Neon, Transparency = 0.25, CanCollide = false, CastShadow = false, Parent = tpFolder })
+			block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 7, 7), CFrame = CFrame.new(tp + Vector3.new(0, 1.2, 0)) * rotZ,
+				Color = Color3.fromRGB(40, 30, 70), Material = M.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = tpFolder })
+			-- pilares con cristal en la punta
+			for k = 0, 3 do
+				local a = k / 4 * math.pi * 2 + math.pi / 4
+				local pp = tp + Vector3.new(math.cos(a) * 6.6, 0, math.sin(a) * 6.6)
+				block({ Size = Vector3.new(1.2, 6, 1.2), Position = pp + Vector3.new(0, 3, 0), Color = Color3.fromRGB(70, 60, 110), Material = M.Marble, Parent = tpFolder })
+				local gem = block({ Size = Vector3.new(1.3, 1.3, 1.3), CFrame = CFrame.new(pp + Vector3.new(0, 7, 0)) * CFrame.Angles(math.pi / 4, 0, math.pi / 4),
+					Color = cyan, Material = M.Neon, CanCollide = false, CastShadow = false, Parent = tpFolder })
+				make("PointLight", { Color = cyan, Range = 8, Brightness = 1, Parent = gem })
+			end
+			-- columna de luz y chispas que suben
+			local beam = block({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 6.5, 6.5), CFrame = CFrame.new(tp + Vector3.new(0, 5.8, 0)) * rotZ,
+				Color = purple, Material = M.ForceField, Transparency = 0.3, CanCollide = false, CanQuery = false, CanTouch = false,
+				CastShadow = false, Parent = tpFolder })
+			make("ParticleEmitter", { Color = ColorSequence.new(cyan, purple), LightEmission = 1, Rate = 14, Lifetime = NumberRange.new(1.2, 2),
+				Speed = NumberRange.new(3, 6), EmissionDirection = Enum.NormalId.Right, SpreadAngle = Vector2.new(8, 8),
+				Size = NumberSequence.new(0.5, 0), Texture = "rbxasset://textures/particles/sparkles_main.dds", Parent = beam })
+			billboard(base, "🌀 TELETRANSPORTE\nQuédate 3 s encima", Color3.fromRGB(190, 160, 255), Vector2.new(240, 70), Vector3.new(0, 11, 0), 110)
+		end
 
 		-- huevos de esta zona
 		local k = 0
@@ -2510,13 +2606,14 @@ function World.Build()
 	local clouds = make("Folder", { Name = "Nubes", Parent = Map })
 	skyClouds(clouds)
 	local skip = { [Ground] = true }
-	for _, name in ipairs({ "Gates", "Eggs", "Leaderboard", "Nubes" }) do
+	for _, name in ipairs({ "Gates", "Eggs", "Leaderboard", "Nubes", "Teletransportes" }) do
 		local f = Map:FindFirstChild(name)
 		if f then
 			skip[f] = true
 		end
 	end
 	print("[World] Piezas convertidas a estilo bloques: " .. voxelize(Map, skip))
+	buildEdgeRails()
 
 	-- ambiente: día soleado tropical
 	-- tarde soleada: el sol algo más bajo da sombras más largas y con más volumen
@@ -2591,7 +2688,41 @@ local function createOrb(pos, def, info)
 	return orb
 end
 
-local function spawnOrb(zone, def)
+-- v19: el orbe cae desde el cielo con una estela y se puede recoger al aterrizar
+local function dropFromSky(orb, height, time)
+	local info = orbs[orb]
+	if not info then
+		return
+	end
+	local target = orb.Position
+	info.Falling = true
+	orb.Position = target + Vector3.new(rng:NextNumber(-6, 6), height, rng:NextNumber(-6, 6))
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, orb.Size.Y * 0.35, 0)
+	a0.Parent = orb
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -orb.Size.Y * 0.35, 0)
+	a1.Parent = orb
+	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Lifetime = 0.45, LightEmission = 1, FaceCamera = true,
+		Color = ColorSequence.new(info.Color or orb.Color, Color3.new(1, 1, 1)),
+		Transparency = NumberSequence.new(0.1, 1), WidthScale = NumberSequence.new(1, 0), Parent = orb })
+	local tween = TweenService:Create(orb, TweenInfo.new(time or 2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = target })
+	tween.Completed:Connect(function()
+		if not orb.Parent then
+			return
+		end
+		info.Falling = nil
+		trail.Enabled = false
+		-- chispazo al tocar el suelo
+		local burst = make("ParticleEmitter", { Color = ColorSequence.new(info.Color or orb.Color), LightEmission = 1, Rate = 0,
+			Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(10, 18), SpreadAngle = Vector2.new(180, 30),
+			Size = NumberSequence.new(0.6, 0), Texture = "rbxasset://textures/particles/sparkles_main.dds", Parent = a1 })
+		burst:Emit(14)
+	end)
+	tween:Play()
+end
+
+local function spawnOrb(zone, def, fall)
 	local golden = def == Config.GoldenOrb
 	-- elige isla principal o islote (según su tamaño)
 	local shapes = Config.ZoneShapes(zone)
@@ -2615,7 +2746,10 @@ local function spawnOrb(zone, def)
 		local y = groundAt(x, z)
 		-- nunca dentro de una casa, roca o árbol; y flotando sobre el suelo (no medio enterrado)
 		if y and isFree(Vector3.new(x, 0, z), def.Size) then
-			createOrb(Vector3.new(x, y + def.Size / 2 + 1.4, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
+			local orb = createOrb(Vector3.new(x, y + def.Size / 2 + 1.4, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
+			if fall then
+				dropFromSky(orb, fall, rng:NextNumber(1.8, 2.6))
+			end
 			if not golden then
 				zoneCount[zone] += 1
 			end
@@ -2671,6 +2805,96 @@ function World.Sell(player)
 end
 
 -- Botón "Ir a vender": no se puede usar en combate y tiene espera
+-- v19: TELETRANSPORTE desde la plataforma de cualquier isla a otra isla ya desbloqueada.
+-- Gratis con el pase "Teletransporte"; si no, cada viaje es un producto de Robux.
+local pendingTp = {} -- [player] = isla elegida mientras paga
+
+local function nearTeleportPad(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	for i = 1, #Config.Zones do
+		local p = Config.TeleportPadPos(i)
+		if Vector2.new(root.Position.X - p.X, root.Position.Z - p.Z).Magnitude <= Config.Teleport.PadRadius + 6 then
+			return true
+		end
+	end
+	return false
+end
+
+function World.DoTeleport(player, zone)
+	local data = Deps.DataService.Get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not data or not root or zone > data.Zone then
+		return false
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	player.Character:PivotTo(World.HomeCFrame(zone))
+	lastZone[player] = zone
+	Deps.Effect(player, "Teleported", zone)
+	Deps.Notify(player, "🌀 ¡Bienvenido a " .. Config.Zones[zone].Name .. "!", "gold")
+	return true
+end
+
+function World.Teleport(player, zone)
+	local data = Deps.DataService.Get(player)
+	if not data or type(zone) ~= "number" or zone ~= zone then
+		return { ok = false }
+	end
+	zone = math.floor(zone)
+	if zone < 1 or zone > #Config.Zones then
+		return { ok = false, err = "Isla inválida" }
+	end
+	if zone > data.Zone then
+		return { ok = false, err = "🔒 Primero desbloquea esa isla" }
+	end
+	if not nearTeleportPad(player) then
+		return { ok = false, err = "Párate en la plataforma 🌀" }
+	end
+	if Deps.Combat.InCombat(player) then
+		return { ok = false, err = "⚔️ ¡Estás en combate! Huye o pelea primero" }
+	end
+	if Deps.Arena and Deps.Arena.InMatch(player) then
+		return { ok = false, err = "⚔️ ¡Estás peleando en la arena!" }
+	end
+	if Deps.Monetization.Owns(player, "Teleporter") then
+		World.DoTeleport(player, zone)
+		return { ok = true }
+	end
+	if (data.TpCredits or 0) > 0 then
+		data.TpCredits -= 1
+		Deps.MarkDirty(player)
+		World.DoTeleport(player, zone)
+		return { ok = true }
+	end
+	-- pagar un viaje con Robux: el servidor recuerda la isla y viaja al confirmar la compra
+	local product = Deps.Monetization.Product("TeleportOnce")
+	if not product or product.Id == 0 then
+		if RunService:IsStudio() then
+			World.DoTeleport(player, zone)
+			Deps.Notify(player, "(Studio) Viaje gratis: falta pegar el ID de 'TeleportOnce' en Config.lua", "info")
+			return { ok = true }
+		end
+		return { ok = false, err = "Configura el ID del producto 'TeleportOnce' en Config.lua" }
+	end
+	pendingTp[player] = zone
+	game:GetService("MarketplaceService"):PromptProductPurchase(player, product.Id)
+	return { ok = true, paying = true }
+end
+
+-- Lo llama MonetizationService cuando se paga un viaje
+function World.OnTeleportPaid(player, data)
+	local zone = pendingTp[player]
+	pendingTp[player] = nil
+	if zone and World.DoTeleport(player, zone) then
+		return
+	end
+	-- no estaba listo (murió, se fue de la plataforma…): queda guardado para el próximo viaje
+	data.TpCredits = (data.TpCredits or 0) + 1
+	Deps.Notify(player, "🌀 Tienes 1 viaje guardado: úsalo en cualquier plataforma", "gold")
+end
+
 function World.GoSell(player)
 	local data = Deps.DataService.Get(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -2717,7 +2941,7 @@ local function collectFor(player)
 	local mult
 	local fx = {}
 	for orb, info in pairs(orbs) do
-		if (info.Zone == 0 or info.Zone <= data.Zone) and (orb.Position - pos).Magnitude <= radius then
+		if not info.Falling and (info.Zone == 0 or info.Zone <= data.Zone) and (orb.Position - pos).Magnitude <= radius then
 			if data.Orbs >= cap then
 				if Deps.Monetization.Owns(player, "AutoSell") then
 					World.Sell(player)
@@ -2805,12 +3029,25 @@ end
 
 local function orbRain()
 	Deps.Announce("🌟 ¡LLUVIA DE ORBES DORADOS! 🌟 (" .. Config.Event.Duration .. " s)", Color3.fromRGB(255, 215, 0))
-	for zone = 1, #Config.Zones do
-		for _ = 1, Config.Event.GoldenPerZone do
-			spawnOrb(zone, Config.GoldenOrb)
+	-- v19: los orbes CAEN del cielo en oleadas durante toda la lluvia (no aparecen de golpe)
+	local waves = Config.Event.Waves or 1
+	local per = math.max(1, math.ceil(Config.Event.GoldenPerZone / waves))
+	local gap = (Config.Event.Duration - 8) / waves
+	for _ = 1, waves do
+		for zone = 1, #Config.Zones do
+			for _ = 1, per do
+				spawnOrb(zone, Config.GoldenOrb, Config.Event.FallHeight or 70)
+			end
+			-- y algunos orbes normales para que se sienta una lluvia de verdad
+			for _ = 1, per do
+				if zoneCount[zone] < Config.OrbsPerZone + 30 then
+					spawnOrb(zone, randomOrbType(), Config.Event.FallHeight or 70)
+				end
+			end
 		end
+		task.wait(gap)
 	end
-	task.wait(Config.Event.Duration)
+	task.wait(8)
 	for orb, info in pairs(orbs) do
 		if info.Golden then
 			removeOrb(orb)
@@ -2872,6 +3109,7 @@ function World.Init(deps)
 		lastFullWarn[player] = nil
 		lastGoSell[player] = nil
 		lastZone[player] = nil
+		pendingTp[player] = nil
 	end)
 end
 

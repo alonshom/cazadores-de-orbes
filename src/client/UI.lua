@@ -332,7 +332,7 @@ Panels.Shop = {
 		local parts = {}
 		for key, up in pairs(Config.Upgrades) do
 			local lvl = s.Upgrades[key]
-			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)))
+			table.insert(parts, key .. lvl .. tostring(lvl < up.Max and s.Coins >= Config.UpgradeCost(key, lvl)))
 		end
 		table.sort(parts)
 		-- (la isla y los renacimientos cambian los precios)
@@ -359,7 +359,7 @@ Panels.Shop = {
 			text({ Size = UDim2.new(0.5, -70, 0, 24), Position = UDim2.fromOffset(70, 38), Text = nextText,
 				TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
 			if lvl < up.Max then
-				local cost = Config.UpgradeCost(key, lvl, s.Zone, s.Rebirths)
+				local cost = Config.UpgradeCost(key, lvl)
 				button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 10),
 					Color = s.Coins >= cost and GREEN or GRAY, Text = "💰 " .. Util.Format(cost), Parent = r }, function()
 					action("Upgrade", key)
@@ -378,8 +378,8 @@ Panels.Shop = {
 			local TAGS = { nil, { "Buen valor", Color3.fromRGB(60, 150, 255) }, { "Gran valor", ORANGE }, { "Mayor valor", Color3.fromRGB(235, 60, 150) } }
 			local n = 0
 			for _, product in ipairs(Config.DevProducts) do
-				if product.Slots then
-					continue -- las casillas se compran en el panel de Mascotas
+				if product.Slots or product.Teleport then
+					continue -- las casillas se compran en el panel de Mascotas (y los viajes en la plataforma)
 				end
 				n += 1
 				local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(70, 200, 90), LayoutOrder = n, Parent = grid },
