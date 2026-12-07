@@ -241,7 +241,7 @@ local function build()
 	seaPart.CanTouch = false
 	seaPart.CastShadow = false
 	seaPart.Transparency = 1
-	seaPart.Size = Vector3.new(900, 1, 900)
+	seaPart.Size = Vector3.new(800, 1, 800)
 	seaPart.CFrame = CFrame.new(0, -190, 0)
 	seaPart.Parent = folder
 	local function cloudLayer(size, rate, transp)
@@ -265,8 +265,8 @@ local function build()
 		e.Parent = seaPart
 		return e
 	end
-	seaEmitter = cloudLayer(120, 14, 0.15)
-	seaEmitter2 = cloudLayer(70, 10, 0.35)
+	seaEmitter = cloudLayer(150, 16, 0.12)
+	seaEmitter2 = cloudLayer(80, 12, 0.3)
 	-- que el mar de nubes ya esté lleno al entrar
 	seaEmitter:Emit(math.floor(300 * rateK))
 	seaEmitter2:Emit(math.floor(200 * rateK))

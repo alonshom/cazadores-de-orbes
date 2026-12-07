@@ -2115,13 +2115,13 @@ local function waterfall(center, radius, angle, depth, kind)
 	deco({ Size = Vector3.new(9, 0.4, 16), CFrame = cf * CFrame.new(0, FLOOR_Y - 1.2, 7.5), Color = fs.Color, Material = fs.Mat,
 		Transparency = fs.Transp, CanCollide = false, CastShadow = false, Parent = Roots })
 	-- la caída se hace por tramos: cada vez más ancha y más transparente, hasta deshacerse en neblina
-	local segs = 7
+	local segs = 14 -- tramos cortos: el cambio de ancho y transparencia casi no se nota
 	local segLen = len / segs
 	local top = FLOOR_Y - 1.2
 	local fall
 	for n = 1, segs do
 		local f = (n - 1) / (segs - 1)
-		local part = deco({ Size = Vector3.new(9 + f * 6, segLen + 0.1, 1.6), CFrame = cf * CFrame.new(0, top - (n - 0.5) * segLen, 0.8 + f * 1.5),
+		local part = deco({ Size = Vector3.new(9 + f * 6, segLen + 0.6, 1.6), CFrame = cf * CFrame.new(0, top - (n - 0.5) * segLen, 0.8 + f * 1.5),
 			Color = fs.Color:Lerp(fs.Mist, f * 0.5), Material = fs.Mat, Transparency = fs.Transp + (1 - fs.Transp) * (f ^ 1.6) * 0.85,
 			CanCollide = false, CastShadow = false, Parent = Roots })
 		if n == 1 then
@@ -2149,7 +2149,7 @@ local function waterfall(center, radius, angle, depth, kind)
 			Texture = "rbxasset://textures/particles/sparkles_main.dds",
 			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 90, 150)), ColorSequenceKeypoint.new(0.5, rgb(255, 220, 80)),
 				ColorSequenceKeypoint.new(1, rgb(110, 210, 255)) }),
-			Size = NumberSequence.new(1.2, 0.4), Lifetime = NumberRange.new(3, 4), Rate = 14, Speed = NumberRange.new(14, 20),
+			Size = NumberSequence.new(3, 1.5), Lifetime = NumberRange.new(3, 4), Rate = 30, Speed = NumberRange.new(14, 20),
 			EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(15, 15), LightEmission = 0.6, Parent = att,
 		})
 	end
