@@ -443,37 +443,37 @@ Config.Chest = { Cooldown = 900, Reward = 250 }
 
 ---------------------------------------------------------------------------
 -- SONIDOS Y MÚSICA — los audios están en la carpeta "audio" del proyecto (hechos con ElevenLabs).
--- Súbelos a Roblox (Asset Manager > Bulk Import) y pega aquí su "rbxassetid://NUMERO".
+-- Ya están subidos a Roblox. Si cambias uno, súbelo y pega aquí su "rbxassetid://NUMERO".
 -- Mientras estén vacíos ("") ese sonido simplemente no suena.
 ---------------------------------------------------------------------------
 Config.Sounds = {
-	Collect = "", -- audio/Collect.mp3      recoger orbe (sube de tono con el combo)
-	CollectGold = "", -- audio/CollectGold.mp3  recoger orbe dorado
-	Sell = "", -- audio/Sell.mp3         vender
-	Click = "", -- audio/Click.mp3        botones
-	Open = "", -- audio/Open.mp3         abrir un menú
-	Error = "", -- audio/Error.mp3        no alcanza el dinero / acción no válida
-	BagFull = "", -- audio/BagFull.mp3      mochila llena
-	HatchShake = "", -- audio/HatchShake.mp3   huevo temblando
-	Reveal = "", -- audio/Reveal.mp3       huevo abriéndose
-	Rare = "", -- audio/Rare.mp3         mascota legendaria o mejor
-	PetEquip = "", -- audio/PetEquip.mp3     equipar mascota
-	Upgrade = "", -- audio/Upgrade.mp3      mejora comprada
-	Unlock = "", -- audio/Unlock.mp3       zona desbloqueada
-	Rebirth = "", -- audio/Rebirth.mp3      renacer
-	Chest = "", -- audio/Chest.mp3        cofres, recompensas y misiones
-	Swing = "", -- audio/Swing.mp3        golpe de arma
-	Hit = "", -- audio/Hit.mp3          impacto
-	KO = "", -- audio/KO.mp3           derrota
-	Ambience = "", -- audio/Ambience.ogg     olas del mar (en bucle)
+	Collect = "rbxassetid://120492758647168", -- audio/Collect.mp3      recoger orbe (sube de tono con el combo)
+	CollectGold = "rbxassetid://73525102496724", -- audio/CollectGold.mp3  recoger orbe dorado
+	Sell = "rbxassetid://130250372590539", -- audio/Sell.mp3         vender
+	Click = "rbxassetid://115970616972516", -- audio/Click.mp3        botones
+	Open = "rbxassetid://134805516074967", -- audio/Open.mp3         abrir un menú
+	Error = "rbxassetid://105601650673359", -- audio/Error.mp3        no alcanza el dinero / acción no válida
+	BagFull = "rbxassetid://135392847097294", -- audio/BagFull.mp3      mochila llena
+	HatchShake = "rbxassetid://138220296567964", -- audio/HatchShake.mp3   huevo temblando
+	Reveal = "rbxassetid://103176116295577", -- audio/Reveal.mp3       huevo abriéndose
+	Rare = "rbxassetid://96234098174871", -- audio/Rare.mp3         mascota legendaria o mejor
+	PetEquip = "rbxassetid://128279762819881", -- audio/PetEquip.mp3     equipar mascota
+	Upgrade = "rbxassetid://87514086025574", -- audio/Upgrade.mp3      mejora comprada
+	Unlock = "rbxassetid://88606996799925", -- audio/Unlock.mp3       zona desbloqueada
+	Rebirth = "rbxassetid://130567707407682", -- audio/Rebirth.mp3      renacer
+	Chest = "rbxassetid://119502985808421", -- audio/Chest.mp3        cofres, recompensas y misiones
+	Swing = "rbxassetid://132926205972050", -- audio/Swing.mp3        golpe de arma
+	Hit = "rbxassetid://84966119575573", -- audio/Hit.mp3          impacto
+	KO = "rbxassetid://118658503269853", -- audio/KO.mp3           derrota
+	Ambience = "rbxassetid://77716526117047", -- audio/Ambience.ogg     olas del mar (en bucle)
 }
 -- Música de fondo: una canción por isla, cambia suavemente al cruzar de isla
 Config.Music = {
-	Meadow = "", -- audio/MusicPradera.ogg
-	Desert = "", -- audio/MusicDesierto.ogg
-	Ice = "", -- audio/MusicGlaciar.ogg
-	Volcano = "", -- audio/MusicVolcan.ogg
-	Cosmos = "", -- audio/MusicCosmos.ogg
+	Meadow = "rbxassetid://118303257905272", -- audio/MusicPradera.ogg
+	Desert = "rbxassetid://109238790170146", -- audio/MusicDesierto.ogg
+	Ice = "rbxassetid://129823035515662", -- audio/MusicGlaciar.ogg
+	Volcano = "rbxassetid://106393303789343", -- audio/MusicVolcan.ogg
+	Cosmos = "rbxassetid://91059910314950", -- audio/MusicCosmos.ogg
 }
 Config.MusicVolume = 0.28
 Config.SoundVolumes = {

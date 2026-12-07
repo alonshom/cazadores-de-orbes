@@ -607,6 +607,31 @@ end
 
 function Effects.Init()
 	sfxGroup = new("SoundGroup", { Name = "SFX", Volume = 0.8, Parent = SoundService })
+
+	-- precarga de sonidos y música: así no hay retraso la primera vez que suenan
+	task.spawn(function()
+		local toLoad = {}
+		for name, id in pairs(Config.Sounds) do
+			if id ~= "" then
+				if not sounds[name] then
+					-- queda en la caché que usa Effects.Play
+					sounds[name] = new("Sound", { SoundId = id, SoundGroup = sfxGroup })
+				end
+				table.insert(toLoad, sounds[name])
+			end
+		end
+		for _, id in pairs(Config.Music) do
+			if id ~= "" then
+				table.insert(toLoad, new("Sound", { SoundId = id }))
+			end
+		end
+		local ok, err = pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(toLoad)
+		end)
+		if not ok then
+			warn("[Effects] No se pudieron precargar los sonidos:", err)
+		end
+	end)
 	gui = new("ScreenGui", {
 		Name = "Effects", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10,
 		Parent = player:WaitForChild("PlayerGui"),
