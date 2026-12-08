@@ -550,13 +550,13 @@ end
 ---------------------------------------------------------------------------
 Config.GamePasses = {
 	-- v19: precios revisados (lo que suele cobrar un simulador popular). Ver docs/ROBUX.md
-	DoubleOrbs = { Id = 0, Order = 1, Icon = "💎", Name = "x2 Orbes", Desc = "Duplica TODOS los orbes para siempre.", Robux = 199 },
-	VIP = { Id = 0, Order = 2, Icon = "👑", Name = "VIP", Desc = "+20% orbes, +2 mascotas equipadas, +40 inventario y etiqueta VIP en el chat.", Robux = 299 },
-	TripleHatch = { Id = 0, Order = 3, Icon = "🥚", Name = "Abrir x3", Desc = "Abre 3 huevos de golpe.", Robux = 149 },
-	Lucky = { Id = 0, Order = 4, Icon = "🍀", Name = "Súper Suerte", Desc = "x2 probabilidad de mascotas Raras o mejores (las probabilidades mostradas se actualizan).", Robux = 199, AffectsRandom = true },
-	AutoSell = { Id = 0, Order = 5, Icon = "💰", Name = "Auto-Vender", Desc = "Vende solo cuando tu mochila se llena.", Robux = 79 },
-	BigBackpack = { Id = 0, Order = 6, Icon = "🎒", Name = "Mochila Gigante", Desc = "x3 capacidad de mochila.", Robux = 99 },
-	Teleporter = { Id = 0, Order = 7, Icon = "🌀", Name = "Teletransporte", Desc = "Viaja GRATIS entre tus islas desde cualquier plataforma 🌀, para siempre.", Robux = 99 },
+	DoubleOrbs = { Id = 2114827125, Order = 1, Icon = "💎", Name = "x2 Orbes", Desc = "Duplica TODOS los orbes para siempre.", Robux = 199 },
+	VIP = { Id = 2115139148, Order = 2, Icon = "👑", Name = "VIP", Desc = "+20% orbes, +2 mascotas equipadas, +40 inventario y etiqueta VIP en el chat.", Robux = 299 },
+	TripleHatch = { Id = 2114099078, Order = 3, Icon = "🥚", Name = "Abrir x3", Desc = "Abre 3 huevos de golpe.", Robux = 149 },
+	Lucky = { Id = 2114839067, Order = 4, Icon = "🍀", Name = "Súper Suerte", Desc = "x2 probabilidad de mascotas Raras o mejores (las probabilidades mostradas se actualizan).", Robux = 199, AffectsRandom = true },
+	AutoSell = { Id = 2114839068, Order = 5, Icon = "💰", Name = "Auto-Vender", Desc = "Vende solo cuando tu mochila se llena.", Robux = 79 },
+	BigBackpack = { Id = 2115079150, Order = 6, Icon = "🎒", Name = "Mochila Gigante", Desc = "x3 capacidad de mochila.", Robux = 99 },
+	Teleporter = { Id = 2113033225, Order = 7, Icon = "🌀", Name = "Teletransporte", Desc = "Viaja GRATIS entre tus islas desde cualquier plataforma 🌀, para siempre.", Robux = 99 },
 }
 
 -- Coins se escala con tu zona y renacimientos (siempre se siente valioso)
@@ -566,20 +566,20 @@ Config.DevProducts = {
 	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 13000, Robux = 249 },
 	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 39 },
 	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
-	{ Key = "Slot1", Id = 0, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 49 },
-	{ Key = "Slot2", Id = 0, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 89 },
+	{ Key = "Slot1", Id = 3741722745, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 49 },
+	{ Key = "Slot2", Id = 3741722912, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 89 },
 	-- ⭐ Estrellas (para el huevo de skins). Se ocultan donde los ítems aleatorios pagados están restringidos.
-	{ Key = "StarsS", Id = 0, Icon = "⭐", Name = "Puñado de estrellas", Stars = 15, Robux = 35, Random = true },
-	{ Key = "StarsL", Id = 0, Icon = "🌟", Name = "Saco de estrellas", Stars = 80, Robux = 149, Random = true },
+	{ Key = "StarsS", Id = 3741723075, Icon = "⭐", Name = "Puñado de estrellas", Stars = 15, Robux = 35, Random = true },
+	{ Key = "StarsL", Id = 3741723235, Icon = "🌟", Name = "Saco de estrellas", Stars = 80, Robux = 149, Random = true },
 	-- Skins EXCLUSIVAS (no salen en ningún huevo)
-	{ Key = "SkinBlueFire", Id = 0, Icon = "💙", Name = "Skin Fuego Azul", Skin = "BlueFire", Robux = 129 },
-	{ Key = "SkinLivingGalaxy", Id = 0, Icon = "🌌", Name = "Skin Galaxia Viva", Skin = "LivingGalaxy", Robux = 129 },
-	{ Key = "SkinRoyalGhost", Id = 0, Icon = "👑", Name = "Skin Fantasma Real", Skin = "RoyalGhost", Robux = 249 },
+	{ Key = "SkinBlueFire", Id = 3741723432, Icon = "💙", Name = "Skin Fuego Azul", Skin = "BlueFire", Robux = 129 },
+	{ Key = "SkinLivingGalaxy", Id = 3741723654, Icon = "🌌", Name = "Skin Galaxia Viva", Skin = "LivingGalaxy", Robux = 129 },
+	{ Key = "SkinRoyalGhost", Id = 3741723849, Icon = "👑", Name = "Skin Fantasma Real", Skin = "RoyalGhost", Robux = 249 },
 	-- Skins de ARMA exclusivas
-	{ Key = "WSkinBlueDragon", Id = 0, Icon = "💙", Name = "Skin de arma Dragón Azul", WeaponSkin = "BlueDragon", Robux = 99 },
-	{ Key = "WSkinDivineRay", Id = 0, Icon = "⚡", Name = "Skin de arma Rayo Divino", WeaponSkin = "DivineRay", Robux = 179 },
+	{ Key = "WSkinBlueDragon", Id = 3741724052, Icon = "💙", Name = "Skin de arma Dragón Azul", WeaponSkin = "BlueDragon", Robux = 99 },
+	{ Key = "WSkinDivineRay", Id = 3741724283, Icon = "⚡", Name = "Skin de arma Rayo Divino", WeaponSkin = "DivineRay", Robux = 179 },
 	-- Un viaje en la plataforma de teletransporte (si no tienes el pase)
-	{ Key = "TeleportOnce", Id = 0, Icon = "🌀", Name = "Viaje de teletransporte", Teleport = true, Robux = 9 },
+	{ Key = "TeleportOnce", Id = 3741724431, Icon = "🌀", Name = "Viaje de teletransporte", Teleport = true, Robux = 9 },
 }
 
 ---------------------------------------------------------------------------

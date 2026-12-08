@@ -74,6 +74,34 @@ Effects.SetMusicOn = Ambience.SetMusicOn
 UI.Init(Client, Effects)
 PetVisuals.Init()
 TeleportUI.Init(Client, Effects)
+
+-- 💲 Precios REALES desde Roblox (con "precios administrados" Roblox puede cambiar el precio
+-- por país o por pruebas: así el botón muestra lo mismo que la ventana de compra)
+task.spawn(function()
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local changed = false
+	local function fetch(item, infoType)
+		if not item.Id or item.Id == 0 then
+			return
+		end
+		local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, item.Id, infoType)
+		if ok and info and type(info.PriceInRobux) == "number" and info.PriceInRobux > 0 then
+			if item.Robux ~= info.PriceInRobux then
+				item.Robux = info.PriceInRobux
+				changed = true
+			end
+		end
+	end
+	for _, pass in pairs(Config.GamePasses) do
+		fetch(pass, Enum.InfoType.GamePass)
+	end
+	for _, product in ipairs(Config.DevProducts) do
+		fetch(product, Enum.InfoType.Product)
+	end
+	if changed then
+		UI.Refresh(true)
+	end
+end)
 BossFX.Init(Client, Effects)
 
 Remotes.State.OnClientEvent:Connect(Client.SetState)
