@@ -438,15 +438,38 @@ end
 ---------------------------------------------------------------------------
 -- Usar arma y objeto
 ---------------------------------------------------------------------------
+-- punto al que apuntas: ignora tu personaje, mascotas, textos y paredes invisibles
 local function aimPoint()
-	local ok, hit = pcall(function()
-		return mouse.Hit.Position
-	end)
-	if ok and hit then
-		return hit
-	end
 	local cam = workspace.CurrentCamera
-	return cam.CFrame.Position + cam.CFrame.LookVector * 60
+	local ray = cam:ScreenPointToRay(mouse.X, mouse.Y)
+	local exclude = { player.Character, workspace:FindFirstChild("ClientPets"), workspace:FindFirstChild("CompFloats"), cam }
+	local comp = workspace:FindFirstChild("Competitivo")
+	if comp and comp:FindFirstChild("CompEfectos") then
+		table.insert(exclude, comp.CompEfectos)
+	end
+	if workspace:FindFirstChild("CompEfectos") then
+		table.insert(exclude, workspace.CompEfectos)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	for _ = 1, 6 do
+		local list = {}
+		for _, x in ipairs(exclude) do
+			if x then
+				table.insert(list, x)
+			end
+		end
+		params.FilterDescendantsInstances = list
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 400, params)
+		if not hit then
+			break
+		end
+		if hit.Instance.Transparency < 0.95 then
+			return hit.Position
+		end
+		table.insert(exclude, hit.Instance)
+	end
+	return ray.Origin + ray.Direction * 120
 end
 
 function CompUI.UseItem()

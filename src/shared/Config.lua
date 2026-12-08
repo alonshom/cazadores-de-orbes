@@ -778,7 +778,10 @@ Config.Comp = {
 	TeamNames = { "🔴 Rojo", "🔵 Azul" },
 	-- premios (las monedas se escalan con tu isla y renacimientos)
 	WinCoins = 1500, LoseCoins = 400, WinStars = 2, LoseStars = 0,
-	BotDamageMult = 0.8, -- los bots hacen 20% menos de daño a los jugadores
+	BotDamageMult = 0.7, -- los bots hacen 30% menos de daño a los jugadores
+	BotCooldownMult = 1.25, -- y atacan un poco más lento
+	BotReaction = 1.5, -- s que tardan en moverse al empezar la pelea
+	BotMeleeDelay = 0.35, -- s antes del primer golpe cuerpo a cuerpo
 }
 function Config.CompPortalPos()
 	return Config.ZoneCenter(1) + Vector3.new(-46, 0, -26)
@@ -795,7 +798,7 @@ Config.CompWeapons = {
 		Style = "Sword", Color = Color3.fromRGB(205, 210, 220), Desc = "Equilibrada: buen daño y rapidez" },
 	{ Id = "Daggers", Name = "Dagas Sombra", Icon = "🔪", Kind = "Melee", Damage = 11, Cooldown = 0.22, Range = 6.5, Backstab = 2,
 		Style = "Khopesh", Color = Color3.fromRGB(150, 90, 230), Desc = "Rapidísimas. ¡x2 de daño por la ESPALDA!" },
-	{ Id = "Hammer", Name = "Mazo Aturdidor", Icon = "🔨", Kind = "Melee", Damage = 28, Cooldown = 1.2, Range = 9.5, AoE = true, Stun = 0.9, Knockback = 80,
+	{ Id = "Hammer", Name = "Mazo Aturdidor", Icon = "🔨", Kind = "Melee", Damage = 28, Cooldown = 1.2, Range = 9.5, AoE = true, Stun = 0.6, Knockback = 80,
 		Style = "Hammer", Color = Color3.fromRGB(120, 120, 135), Desc = "Lento, golpea en área y ATURDE" },
 	{ Id = "Spear", Name = "Lanza Embestida", Icon = "🔱", Kind = "Melee", Damage = 18, Cooldown = 0.75, Range = 12, Lunge = 16,
 		Style = "Spear", Color = Color3.fromRGB(255, 200, 80), Desc = "Largo alcance y te LANZA hacia adelante" },

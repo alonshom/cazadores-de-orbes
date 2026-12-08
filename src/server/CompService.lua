@@ -357,7 +357,7 @@ local function buildLobby()
 		part({ Name = "Borde", Size = Vector3.new(2, 30, 2 * math.pi * R / 24 + 1), CFrame = CFrame.new(O) * CFrame.Angles(0, a, 0) * CFrame.new(R + 1, 15, 0),
 			Transparency = 1, CanQuery = false, Parent = f })
 	end
-	local sign = part({ Name = "Cartel", Size = Vector3.new(1, 1, 1), Position = O + Vector3.new(0, 10, 0), Transparency = 1, CanCollide = false, CanQuery = false, Parent = f })
+	local sign = part({ Name = "Cartel", Size = Vector3.new(1, 1, 1), Position = O + Vector3.new(0, 17, 0), Transparency = 1, CanCollide = false, CanQuery = false, Parent = f })
 	billboard(sign, "🏆 MODO COMPETITIVO\nPárate en un círculo para jugar", rgb(255, 220, 90), UDim2.fromScale(30, 7), Vector3.zero, 260)
 	lobby = { folder = f, pads = {} }
 	for i, mode in ipairs(C.Modes) do
@@ -758,8 +758,10 @@ local function meleeHit(f, w, aim)
 		if dealt > 0 then
 			local kb = (w.Knockback or 30)
 			knock(e, (h.off.Magnitude > 0 and h.off.Unit or dir) * kb + Vector3.new(0, 18, 0))
-			if w.Stun then
+			if w.Stun and now() > (e.stunImmuneUntil or 0) then
+				-- no se puede aturdir en cadena: después de un aturdimiento, 1,5 s inmune
 				e.stunUntil = now() + w.Stun
+				e.stunImmuneUntil = e.stunUntil + 1.5
 				floatAt(f.match, e.root.Position + Vector3.new(0, 5.5, 0), "💫 ¡Aturdido!", rgb(255, 230, 90))
 			end
 			if f.player then
@@ -815,7 +817,7 @@ local function stepProjectiles(match, dt)
 			local rp = e.root.Position
 			local seg = nextPos - pr.pos
 			local t = math.clamp((rp - pr.pos):Dot(seg) / math.max(seg:Dot(seg), 1e-6), 0, 1)
-			if ((pr.pos + seg * t) - rp).Magnitude <= 3 then
+			if ((pr.pos + seg * t) - rp).Magnitude <= (pr.owner.player and 3.6 or 3) then
 				hitF = e
 				break
 			end
@@ -873,7 +875,7 @@ local function useWeapon(f, aim)
 	if t < (f.cdWeapon or 0) then
 		return false
 	end
-	f.cdWeapon = t + w.Cooldown
+	f.cdWeapon = t + w.Cooldown * (f.bot and (C.BotCooldownMult or 1) or 1)
 	if f.tool then
 		Deps.Combat.SwingVisual(f.tool, { Style = w.Kind == "Projectile" and "Sword" or w.Style })
 	end
@@ -1205,6 +1207,10 @@ local function stepBot(f)
 		end
 		return
 	end
+	if now() < (match.botsWakeAt or 0) then
+		f.hum:MoveTo(f.root.Position)
+		return
+	end
 	local enemies = enemiesOf(f)
 	local target, td
 	for _, e in ipairs(enemies) do
@@ -1256,7 +1262,13 @@ local function stepBot(f)
 	else
 		botMoveTo(f, tp)
 		if td <= w.Range + 1 then
-			useWeapon(f, tp)
+			-- espera un instante antes del primer golpe (no pega apenas llega)
+			f.inRangeAt = f.inRangeAt or now()
+			if now() - f.inRangeAt >= (C.BotMeleeDelay or 0) then
+				useWeapon(f, tp)
+			end
+		else
+			f.inRangeAt = nil
 		end
 	end
 	-- atascado: salta
@@ -1391,6 +1403,7 @@ local function resetForRound(match)
 	end
 	for _, b in pairs(match.map.barriers) do
 		b.CanCollide = true
+		b.CanQuery = true
 		b.Transparency = 0.2
 	end
 end
@@ -1510,6 +1523,7 @@ local function endMatch(match, winner)
 		end
 		for _, b in pairs(match.map.barriers) do
 			b.CanCollide = true
+			b.CanQuery = true
 			b.Transparency = 0.2
 		end
 		match.map.busy = false
@@ -1652,8 +1666,11 @@ local function runMatch(match)
 		end
 		for _, b in pairs(match.map.barriers) do
 			b.CanCollide = false
+			b.CanQuery = false -- abierta: ya no frena flechas ni disparos
 			b.Transparency = 1
 		end
+		-- los bots reaccionan un poco tarde (te da tiempo de salir de tu sala)
+		match.botsWakeAt = now() + (C.BotReaction or 0)
 		match.phase = "Fight"
 		match.roundEnds = now() + C.RoundTime
 		tellMatch(match, "CompFight")
