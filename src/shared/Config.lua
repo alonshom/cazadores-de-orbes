@@ -561,10 +561,10 @@ Config.GamePasses = {
 
 -- Coins se escala con tu zona y renacimientos (siempre se siente valioso)
 Config.DevProducts = {
-	{ Key = "CoinsS", Id = 0, Icon = "💰", Name = "Bolsa de monedas", Coins = 500, Robux = 19 },
-	{ Key = "CoinsM", Id = 0, Icon = "💰", Name = "Cofre de monedas", Coins = 3000, Robux = 69 },
-	{ Key = "CoinsL", Id = 0, Icon = "🏦", Name = "Bóveda de monedas", Coins = 13000, Robux = 249 },
-	{ Key = "Boost30", Id = 0, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 39 },
+	{ Key = "CoinsS", Id = 3741721400, Icon = "💰", Name = "Bolsa de monedas", Coins = 500, Robux = 19 },
+	{ Key = "CoinsM", Id = 3741721622, Icon = "💰", Name = "Cofre de monedas", Coins = 3000, Robux = 69 },
+	{ Key = "CoinsL", Id = 3741722361, Icon = "🏦", Name = "Bóveda de monedas", Coins = 13000, Robux = 249 },
+	{ Key = "Boost30", Id = 3741722561, Icon = "⚡", Name = "Boost x2 (30 min)", BoostSeconds = 1800, Robux = 39 },
 	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
 	{ Key = "Slot1", Id = 3741722745, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 49 },
 	{ Key = "Slot2", Id = 3741722912, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 89 },
