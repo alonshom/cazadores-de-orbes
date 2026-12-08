@@ -529,7 +529,7 @@ Panels.Weapons = {
 			end
 			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 12), Color = color, Text = label, Parent = r }, function()
 				if locked then
-					Effects.Toast("🔒 Desbloquea " .. Config.Zones[w.Zone].Name .. " para comprarla", "info")
+					Effects.Toast("🔒 Necesitas la isla " .. w.Zone, "info")
 				elseif not equipped then
 					action(ownedW and "EquipWeapon" or "BuyWeapon", w.Id)
 				end

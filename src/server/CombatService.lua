@@ -70,7 +70,7 @@ local function attach(handle, p, offset)
 end
 
 -- piezas de skins arcoíris (se animan en el servidor, pocas piezas)
-local rainbowParts = setmetatable({}, { __mode = "k" })
+local rainbowParts = {} -- tabla normal (las débiles con piezas se vacían solas); el bucle quita las que ya no existen
 
 local FX_TEX = {
 	Fire = "rbxasset://textures/particles/fire_main.dds",
@@ -382,9 +382,10 @@ local function buildTool(def, skin)
 		end
 		add({ Size = Vector3.new(0.34, 0.26, 1.3), Color = GOLD, Material = MAT.Metal }, CFrame.new(0, 0.72, 0))
 		local bladeLen = 3.6
-		local steel = def.Wings and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(190, 200, 190)
+		-- hoja del color del arma (dorada / verde), más clara que la runa
+		local steel = def.Color:Lerp(Color3.new(1, 1, 1), 0.25)
 		add({ Size = Vector3.new(0.16, bladeLen, 0.8), Color = steel, Material = MAT.Metal, Reflectance = 0.3 }, CFrame.new(0, 0.85 + bladeLen / 2, 0))
-		add({ Size = Vector3.new(0.18, bladeLen - 0.8, 0.14), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, 0.85 + (bladeLen - 0.8) / 2 + 0.2, 0))
+		add({ Size = Vector3.new(0.18, bladeLen - 0.8, 0.14), Color = def.Color:Lerp(Color3.new(1, 1, 1), 0.6), Material = MAT.Neon }, CFrame.new(0, 0.85 + (bladeLen - 0.8) / 2 + 0.2, 0))
 		tip(0.85 + bladeLen, 0.8, 0.8, 0.16, steel, MAT.Metal)
 
 	elseif def.Style == "Cane" then
@@ -771,10 +772,12 @@ function Combat.GiveWeapon(player)
 	if not backpack then
 		return
 	end
+	local wasHeld = false
 	for _, container in ipairs({ backpack, player.Character }) do
 		if container then
 			for _, item in ipairs(container:GetChildren()) do
 				if item:IsA("Tool") and item:GetAttribute("WeaponId") then
+					wasHeld = wasHeld or container == player.Character
 					item:Destroy()
 				end
 			end
@@ -786,6 +789,11 @@ function Combat.GiveWeapon(player)
 		attack(player, tool, def)
 	end)
 	tool.Parent = backpack
+	-- si tenía el arma en la mano (p. ej. al cambiar de skin o de arma), la nueva queda en la mano
+	local hum = wasHeld and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		hum:EquipTool(tool)
+	end
 end
 
 function Combat.BuyWeapon(player, id)

@@ -876,7 +876,11 @@ local function finish(b, defeated)
 				Deps.Stats.AddHistory(data, (b.super and "👑 " or "") .. def.Icon .. " Venciste a " .. def.Name .. (p == top and "  (¡MVP!)" or ""))
 				if p == top then
 					data.Stars = (data.Stars or 0) + (b.super and 5 or 1) -- premio extra del MVP
-					Deps.Notify(p, "🏅 ¡Fuiste el MVP! +" .. (b.super and 5 or 1) .. " ⭐", "gold")
+					task.delay(3, function() -- después del cartel de victoria, para que no se apilen
+						if p.Parent then
+							Deps.Notify(p, "🏅 ¡Fuiste el MVP! +" .. (b.super and 5 or 1) .. " ⭐", "gold")
+						end
+					end)
 				end
 				Deps.MarkDirty(p)
 			end
