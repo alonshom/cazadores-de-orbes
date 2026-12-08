@@ -619,11 +619,24 @@ local armToken = setmetatable({}, { __mode = "k" })
 local function playArm(model, style)
 	local keys = ARM_KEYS[style]
 	local arm = typeof(model) == "Instance" and model:FindFirstChild("RightUpperArm")
-	local motor = arm and arm:FindFirstChild("RightShoulder")
-	if not keys or not motor or not motor:IsA("Motor6D") then
+	local joint = arm and arm:FindFirstChild("RightShoulder")
+	if not keys or not joint then
 		return
 	end
-	armBase[motor] = armBase[motor] or motor.C0
+	-- Motor6D (articulación clásica) → se mueve C0
+	-- AnimationConstraint (articulación nueva de Roblox) → se mueve el Attachment0 del hombro
+	local motor
+	if joint:IsA("Motor6D") then
+		motor = { obj = joint, get = function() return joint.C0 end, set = function(cf) joint.C0 = cf end }
+	elseif joint:IsA("AnimationConstraint") and joint.Attachment0 then
+		local att = joint.Attachment0
+		motor = { obj = att, get = function() return att.CFrame end, set = function(cf) att.CFrame = cf end }
+	else
+		return
+	end
+	local setC0 = motor.set
+	motor = motor.obj
+	armBase[motor] = armBase[motor] or (joint:IsA("Motor6D") and joint.C0 or joint.Attachment0.CFrame)
 	local base = armBase[motor]
 	local token = {}
 	armToken[motor] = token
@@ -644,7 +657,7 @@ local function playArm(model, style)
 			a = k
 		end
 		if not b then
-			motor.C0 = base
+			setC0(base)
 			armToken[motor] = nil
 			conn:Disconnect()
 			return
@@ -655,7 +668,7 @@ local function playArm(model, style)
 		local function lerp(i)
 			return a[i] + (b[i] - a[i]) * u
 		end
-		motor.C0 = CFrame.new(0, 0, lerp(5)) * base * CFrame.Angles(math.rad(lerp(2)), math.rad(lerp(3)), math.rad(lerp(4)))
+		setC0(CFrame.new(0, 0, lerp(5)) * base * CFrame.Angles(math.rad(lerp(2)), math.rad(lerp(3)), math.rad(lerp(4))))
 	end)
 end
 
@@ -828,6 +841,7 @@ function CompUI.Handle(kind, ...)
 		big("⚔️ ¡PELEA!", rgb(255, 120, 80), 1.2)
 		Effects.Play("Unlock")
 	elseif kind == "CompRoundEnd" then
+		matchPhase = "RoundEnd"
 		local winner = ...
 		local myTeam = player:GetAttribute("CompTeam")
 		if winner then
@@ -841,7 +855,8 @@ function CompUI.Handle(kind, ...)
 		local by = ...
 		big(by and ("☠️ " .. by .. " te sacó") or "☠️ Quedaste fuera", rgb(255, 120, 120), 2.2)
 		task.delay(2.3, function()
-			if inMatch then
+			-- solo si la ronda sigue (si ya terminó, taparía la pantalla final)
+			if inMatch and matchPhase == "Fight" then
 				Effects.Toast("👀 Mira la ronda desde el balcón", "info")
 			end
 		end)
@@ -856,6 +871,7 @@ function CompUI.Handle(kind, ...)
 			itemCooldown = math.max(cd, 0.01)
 		end
 	elseif kind == "CompEnd" then
+		matchPhase = "End"
 		showEnd(...)
 		myItem = nil
 	end

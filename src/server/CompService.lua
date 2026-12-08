@@ -666,7 +666,7 @@ local function stepBoomerang(match, pr, dt)
 	if not pr.returning then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { match.map.folder }
+		params.FilterDescendantsInstances = { match.map.folder, workspace.Terrain }
 		local hit = workspace:Raycast(pr.pos, nextPos - pr.pos, params)
 		pr.traveled += step
 		if hit or pr.traveled >= w.Range then
@@ -1097,7 +1097,7 @@ local function blockedAhead(map, from, goal)
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { map.folder }
+	params.FilterDescendantsInstances = { map.folder, workspace.Terrain }
 	local dist = math.min(d.Magnitude, 12)
 	return workspace:Raycast(from - Vector3.new(0, 0.5, 0), d.Unit * dist, params) ~= nil
 end
@@ -1426,6 +1426,7 @@ local function restorePlayer(f)
 	player.DevEnableMouseLock = true
 	player:SetAttribute("CompState", "Lobby")
 	player:SetAttribute("CompTeam", nil)
+	player:SetAttribute("CompArena", nil)
 	state[player] = "Lobby"
 	fighterOf[player] = nil
 	if data then
@@ -1504,6 +1505,7 @@ local function endMatch(match, winner)
 			wall:Destroy()
 		end
 		match.map.folder:Destroy()
+		CompMaps.Clear(match.map)
 		arenaSlots[match.map.k] = nil
 		matches[match] = nil
 	end)
@@ -1793,6 +1795,7 @@ local function startMatch(pad, players)
 		state[p] = "Match"
 		p:SetAttribute("CompState", "Match")
 		p:SetAttribute("CompTeam", f.team)
+		p:SetAttribute("CompArena", map.def.Island)
 		prepareBody(f)
 		removeTools(p.Character, p:FindFirstChildOfClass("Backpack"))
 		Deps.Effect(p, "CompLobby", false)
@@ -1818,6 +1821,9 @@ local function startMatch(pad, players)
 		local sh = arm and arm:FindFirstChild("RightShoulder")
 		if sh and sh:IsA("Motor6D") then
 			sh.C0 = sh.C0 * CFrame.Angles(math.rad(80), 0, 0)
+		elseif sh and sh:IsA("AnimationConstraint") and sh.Attachment0 then
+			-- articulaciones nuevas de Roblox: se gira el punto de unión del hombro
+			sh.Attachment0.CFrame = sh.Attachment0.CFrame * CFrame.Angles(math.rad(80), 0, 0)
 		end
 	end
 	task.spawn(function()

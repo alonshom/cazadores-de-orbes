@@ -1,5 +1,8 @@
 --[[
-	CompMaps — construye las ARENAS del modo competitivo (estilo "dioramas de bloques").
+	CompMaps — construye las ARENAS del modo competitivo.
+	v24.1: las arenas del suelo usan TERRENO de Roblox (pasto con hojitas, arena, nieve, roca…),
+	colinas redondas alrededor, lagunas de agua de verdad, caminos pintados, rocas y troncos
+	redondos, detallitos (flores, hongos de luz, caramelos…) y AURORAS en el cielo.
 
 	• 8 temas: Pradera, Desierto, Glaciar, Volcán, Cósmico, Dulces, Bosque Encantado y Celestial.
 	• Todas siguen el mismo plano (justo para los dos equipos, simétrico en espejo):
@@ -98,6 +101,37 @@ local THEMES = {
 	},
 }
 
+-- TERRENO de verdad (no bloques) para las arenas en el suelo:
+-- floor: piso · hill: colinas de alrededor · rock: rocas de las colinas · path: caminos
+-- bank: orilla de la laguna · pool: "Water" (agua de terreno) o una parte hundida (lava/chocolate)
+-- small: detallitos sin colisión que se reparten por el piso (flores, piedritas, chispas…)
+local TERRAIN = {
+	Pradera = { floor = M.Grass, hill = M.LeafyGrass, rock = M.Rock, path = M.Sand, bank = M.Sand, pool = "Water", small = "Flores" },
+	Desierto = { floor = M.Sand, hill = M.Sandstone, rock = M.Sandstone, path = M.Pavement, bank = M.Grass, pool = "Water", small = "Piedras" },
+	Glaciar = { floor = M.Snow, hill = M.Snow, rock = M.Glacier, path = M.Glacier, bank = M.Glacier, pool = "Water", small = "Nieve" },
+	Volcan = { floor = M.Basalt, hill = M.Rock, rock = M.Basalt, path = M.Rock, bank = M.CrackedLava, pool = "Part", small = "Brasas" },
+	Dulces = { floor = M.Salt, hill = M.Salt, rock = M.Limestone, path = M.Sandstone, bank = M.Limestone, pool = "Part", small = "Caramelos" },
+	Bosque = { floor = M.LeafyGrass, hill = M.Grass, rock = M.Rock, path = M.Cobblestone, bank = M.Rock, pool = "Water", small = "Hongos" },
+}
+-- colores de materiales que el mundo no usa (solo las arenas): Salt = glaseado rosa, Limestone = chocolate
+local function paintTerrain()
+	local t = workspace.Terrain
+	t:SetMaterialColor(M.Salt, rgb(255, 196, 222))
+	t:SetMaterialColor(M.Limestone, rgb(120, 72, 45))
+	t:SetMaterialColor(M.CrackedLava, rgb(255, 110, 40))
+end
+
+-- borra el terreno de una arena (al terminar la partida)
+function CompMaps.Clear(map)
+	if not map or not map.terrainBox then
+		return
+	end
+	local b = map.terrainBox
+	pcall(function()
+		workspace.Terrain:FillBlock(b.cf, b.size, M.Air)
+	end)
+end
+
 ---------------------------------------------------------------------------
 -- Construir
 ---------------------------------------------------------------------------
@@ -144,13 +178,20 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		end
 		return part(props)
 	end
+	-- bola; si el tamaño no es parejo, es un óvalo (malla de esfera estirada)
 	local function ball(name, pos, size, color, mat, extra)
-		local props = { Name = name, Shape = Enum.PartType.Ball, Size = typeof(size) == "number" and Vector3.one * size or size, Position = pos,
+		local sz = typeof(size) == "number" and Vector3.one * size or size
+		local oval = sz.X ~= sz.Y or sz.Y ~= sz.Z
+		local props = { Name = name, Shape = oval and Enum.PartType.Block or Enum.PartType.Ball, Size = sz, Position = pos,
 			Color = color, Material = mat }
 		for k, v in pairs(extra or {}) do
 			props[k] = v
 		end
-		return part(props)
+		local p = part(props)
+		if oval then
+			make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Parent = p })
+		end
+		return p
 	end
 	-- rampa (cuña) que SUBE hacia "dir", desde el suelo (baseY) hasta baseY + h
 	local function ramp(name, foot, dir, width, h, len, color, mat)
@@ -198,7 +239,11 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 					local sx, sz = (u2 - u1) * hx, (v2 - v1) * hz
 					local c = P((u1 + u2) / 2, (v1 + v2) / 2)
 					box("Isla", Vector3.new(sx, 2, sz), c - Vector3.new(0, 1, 0), G[1], G[2])
-					box("Isla base", Vector3.new(sx - 2, 5, sz - 2), c - Vector3.new(0, 4.5, 0), D[1], D[2], { CanCollide = false, CanQuery = false })
+					box("Isla base", Vector3.new(sx - 2, 3, sz - 2), c - Vector3.new(0, 3.5, 0), D[1], D[2], { CanCollide = false, CanQuery = false })
+					-- panza redonda de la isla flotante (roca / nube) para que no parezca un ladrillo
+					local ph = math.min(sx, sz) * 0.45 + 4
+					ball("Isla panza", c - Vector3.new(0, ph / 2 + 1.5, 0), Vector3.new(sx * 0.95, ph, sz * 0.95), D[1]:Lerp(Color3.new(0, 0, 0), 0.1),
+						D[2], { CanCollide = false, CanQuery = false })
 					box("Borde isla", Vector3.new(sx + 0.2, 0.3, sz + 0.2), c - Vector3.new(0, 0.25, 0), ACC, M.Neon,
 						{ CanCollide = false, CanQuery = false })
 				end
@@ -217,25 +262,30 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 			end
 		end
 	else
-		-- capas de tierra: se ve como un "diorama" apoyado en el suelo
-		box("Piso", Vector3.new(L, 1.4, W), P(0, 0, -0.7), G[1], G[2])
-		box("Tierra", Vector3.new(L, 6, W), P(0, 0, -4.4), D[1], D[2])
-		-- baldosas suaves (cuadrícula de bloques)
-		local tile = 12
-		local nx, nz = math.floor(L / tile), math.floor(W / tile)
-		for i = 0, nx - 1 do
-			for j = 0, nz - 1 do
-				if (i + j) % 2 == 0 then
-					local x = -L / 2 + tile * (i + 0.5) + (L - nx * tile) / 2
-					local z = -W / 2 + tile * (j + 0.5) + (W - nz * tile) / 2
-					box("Baldosa", Vector3.new(tile, 0.06, tile), O + Vector3.new(x, 0.02, z), G[1]:Lerp(Color3.new(0, 0, 0), 0.06), G[2],
-						{ CanCollide = false, CanQuery = false })
-				end
+		-- piso de TERRENO con colinas suaves alrededor (pasto con hojitas, arena, nieve…)
+		local T = TERRAIN[def.Id] or TERRAIN.Pradera
+		map.terrain = T
+		paintTerrain()
+		local terr = workspace.Terrain
+		local EX = 70 -- cuánto terreno hay fuera de la arena
+		map.terrainBox = { cf = CFrame.new(P(0, 0, 20)), size = Vector3.new(L + EX * 2 + 40, 80, W + EX * 2 + 40) }
+		CompMaps.Clear(map)
+		terr:FillBlock(CFrame.new(P(0, 0, -8)), Vector3.new(L + EX * 2, 16, W + EX * 2), T.floor)
+		-- colinas: un anillo de lomas redondas (más altas cuanto más lejos)
+		local rng = Random.new(slotIndex * 97 + #def.Id)
+		local ring = math.floor((L + W) / 9)
+		for i = 1, ring do
+			local a = (i / ring) * math.pi * 2 + rng:NextNumber(-0.08, 0.08)
+			local far = rng:NextNumber(22, 46)
+			local px = math.cos(a) * (hx + far)
+			local pz = math.sin(a) * (hz + far)
+			local r = rng:NextNumber(14, 24) + far * 0.25
+			local pos = O + Vector3.new(px, -r * 0.55 + far * 0.12, pz)
+			terr:FillBall(pos, r, T.hill)
+			if i % 3 == 0 then
+				terr:FillBall(pos + Vector3.new(rng:NextNumber(-6, 6), r * 0.5, rng:NextNumber(-6, 6)), r * 0.35, T.rock)
 			end
 		end
-		-- terreno de alrededor
-		local out = th.outer or G
-		box("Terreno", Vector3.new(L + 320, 4, W + 320), P(0, 0, -5), out[1], out[2])
 	end
 
 	-----------------------------------------------------------------------
@@ -296,9 +346,12 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 			box("Vidrio", Vector3.new(0.3, 5, CW), Vector3.new(cx + s * (CD / 2 + 0.2), fy + H + 3.5, cz), rgb(210, 235, 255), M.Glass, { Transparency = 0.8 })
 		end
 		flag(Vector3.new(cx - face * (CD / 2 - 1.5), fy + H + 1, cz + CW / 2 - 1.5), 9, team)
-		-- piso del color del equipo
-		box("Piso equipo", Vector3.new(CD - 2.4, 0.2, CW - 2.4), Vector3.new(cx, fy + 0.1, cz), team, M.SmoothPlastic,
-			{ Transparency = 0.45, CanCollide = false })
+		-- piso del castillo (plano, para aparecer bien parado) y alfombra del equipo
+		if not th.sky then
+			box("Suelo castillo", Vector3.new(CD, 1, CW), Vector3.new(cx, fy - 0.4, cz), wallC:Lerp(rgb(120, 110, 100), 0.6), mat)
+		end
+		box("Piso equipo", Vector3.new(CD - 4, 0.2, CW - 6), Vector3.new(cx, fy + 0.2, cz), team, M.Fabric,
+			{ CanCollide = false })
 		local barrier = box("Barrera", Vector3.new(0.8, H - 2.5, CW - 6.8), Vector3.new(cx + face * (CD / 2 - 0.8), fy + (H - 2.5) / 2, cz), team,
 			M.ForceField, { Transparency = 0.2 })
 		map.barriers[side] = barrier
@@ -392,6 +445,12 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 			return
 		end
 		local mid = (a + b) / 2
+		if map.terrain then
+			-- camino pintado en el terreno (mismo alto que el piso)
+			workspace.Terrain:FillBlock(CFrame.lookAt(Vector3.new(mid.X, O.Y - 2, mid.Z), Vector3.new(b.X, O.Y - 2, b.Z)),
+				Vector3.new(6, 4, d.Magnitude + 6), map.terrain.path)
+			return
+		end
 		box("Camino", Vector3.new(6, 0.12, d.Magnitude + 6), CFrame.lookAt(Vector3.new(mid.X, O.Y + 0.06, mid.Z), Vector3.new(b.X, O.Y + 0.06, b.Z)),
 			th.path[1], th.path[2], { CanCollide = false, CanQuery = false })
 	end
@@ -409,9 +468,33 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		local px, pz = math.clamp(L * 0.2, 18, 32), math.clamp(W * 0.24, 16, 26)
 		local hzd = th.hazard
 		if hzd and not th.sky then
-			box("Orilla", Vector3.new(px + 2.4, 0.3, pz + 2.4), c + Vector3.new(0, 0.05, 0), COVER[1], COVER[2], { CanCollide = false, CanQuery = false })
-			local surf = box(hzd.kind, Vector3.new(px, 0.3, pz), c + Vector3.new(0, 0.12, 0), hzd.color, hzd.mat,
-				{ Transparency = hzd.transp or 0, CanCollide = false, CanQuery = false })
+			local T = map.terrain
+			local terr = workspace.Terrain
+			-- laguna hundida: se cava el pozo y se rellena de agua de verdad (o lava / chocolate)
+			terr:FillBlock(CFrame.new(c + Vector3.new(0, 1, 0)), Vector3.new(px, 6, pz), M.Air)
+			terr:FillBlock(CFrame.new(c - Vector3.new(0, 4, 0)), Vector3.new(px, 4, pz), T.bank)
+			local surf
+			if T.pool == "Water" then
+				terr:FillBlock(CFrame.new(c - Vector3.new(0, 1.2, 0)), Vector3.new(px, 1.6, pz), M.Water)
+				surf = box(hzd.kind, Vector3.new(px, 0.2, pz), c - Vector3.new(0, 0.6, 0), hzd.color, M.SmoothPlastic,
+					{ Transparency = 1, CanCollide = false, CanQuery = false })
+			else
+				surf = box(hzd.kind, Vector3.new(px, 1, pz), c - Vector3.new(0, 1.2, 0), hzd.color, hzd.mat,
+					{ Transparency = hzd.transp or 0, CanCollide = false, CanQuery = false })
+			end
+			-- orillas redondeadas a lo largo (no tapan las rampas del puente)
+			local nb = math.floor(px / 5)
+			for i = 0, nb do
+				local x = -px / 2 + (i / nb) * px
+				for _, sz in ipairs({ -1, 1 }) do
+					terr:FillBall(c + Vector3.new(x, -1.2, sz * (pz / 2 + 0.6)), 2.6 + (i % 2) * 0.6, T.bank)
+				end
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					terr:FillBall(c + Vector3.new(sx * px / 2, -1, sz * (pz / 2)), 3.2, T.bank)
+				end
+			end
 			if hzd.dps then
 				make("PointLight", { Color = hzd.color, Range = 22, Brightness = 2, Parent = surf })
 				make("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds",
@@ -466,12 +549,45 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 	end
 	local function stack(u, v)
 		local c = P(u, v)
+		if not th.sky then
+			-- rocas redondas (no ladrillos): 3 piedras de distinto tamaño, con musgo / nieve / brillo arriba
+			local rc = COVER[1]
+			local mat = COVER[2]
+			ball("Roca", c + Vector3.new(-1.6, 2.2, 0), Vector3.new(6.4, 5.4, 6), rc, mat)
+			ball("Roca", c + Vector3.new(2.2, 1.7, 0.8), Vector3.new(5, 4.2, 4.6), rc:Lerp(WHITE, 0.08), mat)
+			ball("Roca", c + Vector3.new(-0.6, 4.8, 0.3), Vector3.new(4, 3.4, 3.8), rc:Lerp(Color3.new(0, 0, 0), 0.08), mat)
+			local cap = ({ Pradera = { rgb(95, 175, 70), M.Grass }, Bosque = { rgb(80, 160, 80), M.Grass }, Glaciar = { WHITE, M.Snow },
+				Volcan = { rgb(255, 110, 40), M.Neon }, Dulces = { rgb(255, 240, 245), M.SmoothPlastic },
+				Desierto = { rgb(240, 215, 160), M.Sand } })[def.Id]
+			if cap then
+				ball("Musgo", c + Vector3.new(-0.6, 6.1, 0.3), Vector3.new(3.4, 1.2, 3.2), cap[1], cap[2], { CanCollide = false })
+			end
+			return
+		end
 		box("Bloque", Vector3.new(4, 4, 4), c + Vector3.new(-2, 2, 0), COVER[1], COVER[2])
 		box("Bloque", Vector3.new(4, 4, 4), c + Vector3.new(2, 2, 0.6), COVER2[1], COVER2[2])
 		box("Bloque", Vector3.new(4, 3, 4), c + Vector3.new(-1, 5.5, 0.3), COVER[1]:Lerp(WHITE, 0.1), COVER[2])
 	end
 	local function crate(u, v)
 		local c = P(u, v)
+		if not th.sky then
+			-- troncos / fardos / barriles acostados (redondos) en vez de cajas
+			local lc = ({ Pradera = { rgb(228, 198, 110), M.Fabric }, Desierto = { rgb(150, 100, 60), M.WoodPlanks },
+				Glaciar = { rgb(175, 215, 245), M.Ice }, Volcan = { rgb(58, 48, 48), M.Basalt },
+				Dulces = { rgb(255, 150, 200), M.SmoothPlastic }, Bosque = { rgb(112, 80, 50), M.Wood } })[def.Id] or COVER2
+			local function log(pos, r, len, col)
+				box("Tronco", Vector3.new(len, r * 2, r * 2), pos, col, lc[2], { Shape = Enum.PartType.Cylinder })
+				-- tapas de otro color (anillos del tronco / crema del rollo)
+				for _, e in ipairs({ -1, 1 }) do
+					box("Tapa", Vector3.new(0.15, r * 1.7, r * 1.7), pos + Vector3.new(e * len / 2, 0, 0), col:Lerp(WHITE, 0.35), M.SmoothPlastic,
+						{ Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false })
+				end
+			end
+			log(c + Vector3.new(0, 1.8, -1.9), 1.8, 7, lc[1])
+			log(c + Vector3.new(0, 1.8, 1.9), 1.8, 7, lc[1]:Lerp(Color3.new(0, 0, 0), 0.1))
+			log(c + Vector3.new(0.4, 4.8, 0), 1.6, 6, lc[1]:Lerp(WHITE, 0.08))
+			return
+		end
 		box("Caja", Vector3.new(3.6, 3.6, 3.6), c + Vector3.new(0, 1.8, 0), COVER2[1], COVER2[2])
 		box("Caja", Vector3.new(2.6, 2.6, 2.6), CFrame.new(c + Vector3.new(0.4, 4.9, 0.2)) * CFrame.Angles(0, 0.5, 0), COVER[1], COVER[2])
 	end
@@ -515,9 +631,16 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 	local function deco(pos, sc, n)
 		local id = def.Id
 		if id == "Pradera" then
-			box("Tronco", Vector3.new(1.6, 6, 1.6) * sc, pos + Vector3.new(0, 3 * sc, 0), rgb(120, 80, 50), M.Wood)
-			box("Hojas", Vector3.new(6, 4.5, 6) * sc, pos + Vector3.new(0, 7.5 * sc, 0), rgb(70, 160, 60), M.Grass)
-			box("Hojas", Vector3.new(4, 3, 4) * sc, pos + Vector3.new(0, 10.5 * sc, 0), rgb(90, 185, 70), M.Grass)
+			-- árbol redondo y "esponjoso" (copa de varias bolas) con frutitas
+			cyl("Tronco", pos + Vector3.new(0, 3 * sc, 0), 0.9 * sc, 6 * sc, rgb(120, 80, 50), M.Wood)
+			ball("Copa", pos + Vector3.new(0, 7.6 * sc, 0), 6.4 * sc, rgb(80, 170, 65), M.Grass)
+			ball("Copa", pos + Vector3.new(1.9 * sc, 7 * sc, 0.8 * sc), 4.4 * sc, rgb(95, 185, 70), M.Grass, { CanCollide = false })
+			ball("Copa", pos + Vector3.new(-1.6 * sc, 8.6 * sc, -0.9 * sc), 4.2 * sc, rgb(105, 195, 80), M.Grass, { CanCollide = false })
+			for k = 1, 3 do
+				local a = k * 2.1 + n
+				ball("Fruta", pos + Vector3.new(math.cos(a) * 2.9 * sc, (6.6 + k * 0.5) * sc, math.sin(a) * 2.9 * sc), 0.7 * sc,
+					n % 2 == 0 and rgb(255, 80, 80) or rgb(255, 200, 70), M.SmoothPlastic, { CanCollide = false })
+			end
 		elseif id == "Desierto" then
 			if n % 2 == 0 then
 				box("Cactus", Vector3.new(1.8, 7, 1.8) * sc, pos + Vector3.new(0, 3.5 * sc, 0), rgb(80, 160, 80), M.Grass)
@@ -597,9 +720,107 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 	if not th.sky then
 		for i = 1, 16 do
 			local a = (i / 16) * math.pi * 2
-			local pos = P(math.cos(a) * (1 + 40 / hx), math.sin(a) * (1 + 40 / hz))
-			pos = Vector3.new(pos.X, O.Y - 3, pos.Z)
+			local pos = P(math.cos(a) * (1 + 30 / hx), math.sin(a) * (1 + 30 / hz))
+			-- se apoya arriba de la colina que haya ahí
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Include
+			rp.FilterDescendantsInstances = { workspace.Terrain }
+			local hit = workspace:Raycast(Vector3.new(pos.X, O.Y + 60, pos.Z), Vector3.new(0, -90, 0), rp)
+			pos = Vector3.new(pos.X, (hit and hit.Position.Y or O.Y) - 0.6, pos.Z)
 			deco(pos, 2.2, i)
+		end
+	end
+
+	-----------------------------------------------------------------------
+	-- Detallitos por el piso (sin colisión): flores, piedritas, nieve, brasas, caramelos, hongos de luz
+	-----------------------------------------------------------------------
+	local function inBlocked(x, z)
+		-- no adentro de los castillos, ni del centro, ni de las lagunas
+		if math.abs(x) > hx - CD - 4 and math.abs(z - (x > 0 and -1 or 1) * 0.42 * hz) < CW / 2 + 2 then
+			return true
+		end
+		if math.abs(x) < S / 2 + 9 and math.abs(z) < S / 2 + 9 then
+			return true
+		end
+		for _, h in ipairs(map.hazards) do
+			if h.hx and math.abs(O.X + x - h.pos.X) < h.hx + 2 and math.abs(O.Z + z - h.pos.Z) < h.hz + 3 then
+				return true
+			end
+		end
+		return false
+	end
+	local SMALL = map.terrain and map.terrain.small
+	if SMALL then
+		local rng2 = Random.new(slotIndex * 31 + 7)
+		local count = math.floor(L * W / 260)
+		local placed = 0
+		for _ = 1, count * 3 do
+			if placed >= count then
+				break
+			end
+			local x, z = rng2:NextNumber(-hx + 3, hx - 3), rng2:NextNumber(-hz + 3, hz - 3)
+			if not inBlocked(x, z) then
+				placed += 1
+				local p0 = O + Vector3.new(x, 0, z)
+				local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+				if SMALL == "Flores" then
+					local col = ({ rgb(255, 120, 170), rgb(255, 230, 90), WHITE, rgb(170, 140, 255), rgb(255, 150, 80) })[placed % 5 + 1]
+					cyl("Tallo", p0 + Vector3.new(0, 0.5, 0), 0.08, 1, rgb(70, 150, 60), M.Grass, nc)
+					ball("Flor", p0 + Vector3.new(0, 1.05, 0), Vector3.new(0.7, 0.35, 0.7), col, M.SmoothPlastic, nc)
+					ball("Centro", p0 + Vector3.new(0, 1.2, 0), 0.25, rgb(255, 210, 60), M.SmoothPlastic, nc)
+				elseif SMALL == "Piedras" then
+					ball("Piedrita", p0 + Vector3.new(0, 0.2, 0), Vector3.new(1.3, 0.7, 1), rgb(200, 160, 110), M.Sandstone, nc)
+					if placed % 3 == 0 then
+						ball("Arbusto", p0 + Vector3.new(1, 0.4, 0), Vector3.new(1.6, 1, 1.6), rgb(150, 150, 80), M.Grass, nc)
+					end
+				elseif SMALL == "Nieve" then
+					ball("Montoncito", p0, Vector3.new(2.4, 1.2, 2), WHITE, M.Snow, nc)
+					if placed % 3 == 0 then
+						box("Cristalito", Vector3.new(0.5, 1.6, 0.5), CFrame.new(p0 + Vector3.new(0.6, 0.7, 0)) * CFrame.Angles(0.2, placed, 0.15),
+							rgb(170, 225, 255), M.Ice, { CanCollide = false, CanQuery = false, Transparency = 0.2 })
+					end
+				elseif SMALL == "Brasas" then
+					ball("Brasa", p0 + Vector3.new(0, 0.15, 0), Vector3.new(0.9, 0.5, 0.8), rgb(255, 110 + (placed % 3) * 30, 30), M.Neon, nc)
+				elseif SMALL == "Caramelos" then
+					local col = ({ rgb(255, 90, 150), rgb(120, 200, 255), rgb(255, 210, 70), rgb(140, 230, 120), rgb(190, 120, 255) })[placed % 5 + 1]
+					ball("Caramelo", p0 + Vector3.new(0, 0.35, 0), Vector3.new(1.2, 0.7, 0.7), col, M.SmoothPlastic, nc)
+				elseif SMALL == "Hongos" then
+					local col = ({ rgb(120, 230, 255), rgb(190, 130, 255), rgb(140, 255, 170) })[placed % 3 + 1]
+					cyl("Pie", p0 + Vector3.new(0, 0.35, 0), 0.15, 0.7, rgb(240, 235, 220), M.SmoothPlastic, nc)
+					ball("Sombrerito", p0 + Vector3.new(0, 0.75, 0), Vector3.new(0.9, 0.45, 0.9), col, M.Neon, nc)
+				end
+			end
+		end
+	end
+
+	-----------------------------------------------------------------------
+	-- AURORAS sobre la arena: cintas de luz suaves que se mueven en el cielo
+	-----------------------------------------------------------------------
+	local AUR = ({
+		Pradera = { { rgb(140, 255, 170), rgb(120, 200, 255) }, { rgb(255, 170, 220), rgb(170, 150, 255) } },
+		Desierto = { { rgb(255, 200, 120), rgb(255, 140, 170) }, { rgb(255, 230, 150), rgb(255, 170, 100) } },
+		Glaciar = { { rgb(80, 255, 170), rgb(90, 200, 255) }, { rgb(140, 120, 255), rgb(90, 255, 220) }, { rgb(90, 220, 255), rgb(180, 255, 200) } },
+		Volcan = { { rgb(255, 120, 40), rgb(255, 60, 90) }, { rgb(255, 190, 60), rgb(255, 90, 40) } },
+		Cosmico = { { rgb(150, 90, 255), rgb(80, 160, 255) }, { rgb(255, 110, 220), rgb(140, 90, 255) }, { rgb(80, 255, 230), rgb(150, 90, 255) } },
+		Dulces = { { rgb(255, 140, 210), rgb(140, 220, 255) }, { rgb(255, 220, 120), rgb(255, 130, 190) } },
+		Bosque = { { rgb(90, 255, 140), rgb(60, 230, 220) }, { rgb(60, 220, 255), rgb(150, 110, 255) }, { rgb(170, 255, 120), rgb(90, 255, 200) } },
+		Celestial = { { rgb(255, 220, 130), rgb(255, 170, 110) }, { rgb(255, 245, 190), rgb(190, 220, 255) } },
+	})[def.Id]
+	if AUR then
+		local holder = box("Aurora", Vector3.one, P(0, 0, 0), WHITE, M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false })
+		for i, cols in ipairs(AUR) do
+			local side = i % 2 == 1 and 1 or -1
+			local a0 = make("Attachment", { Position = Vector3.new(-L * 0.9, 55 + i * 9, side * (W * 0.55 + i * 14)), Parent = holder })
+			local a1 = make("Attachment", { Position = Vector3.new(L * 0.9, 62 + i * 6, side * (W * 0.45 + i * 10)), Parent = holder })
+			make("Beam", {
+				Attachment0 = a0, Attachment1 = a1, Texture = "rbxasset://textures/particles/smoke_main.dds",
+				TextureMode = Enum.TextureMode.Stretch, TextureLength = 1, TextureSpeed = 0.12 + i * 0.03,
+				Color = ColorSequence.new(cols[1], cols[2]),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.35),
+					NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+				Width0 = 34 + i * 6, Width1 = 46, CurveSize0 = 40 * side, CurveSize1 = -30 * side,
+				LightEmission = 1, LightInfluence = 0, Brightness = 6, Segments = 40, FaceCamera = true, Parent = holder,
+			})
 		end
 	end
 

@@ -408,8 +408,10 @@ function Ambience.Init()
 		local now = os.clock()
 		if now - lastCheck > 0.5 then
 			lastCheck = now
+			-- en una arena del competitivo: cielo, auroras y música del tema de esa arena
+			local arena = player:GetAttribute("CompArena")
 			local zone = Config.Zones[zoneAt(pos.X)]
-			setTheme(zone and zone.Theme or "Meadow")
+			setTheme(arena or (zone and zone.Theme) or "Meadow")
 		end
 	end)
 end

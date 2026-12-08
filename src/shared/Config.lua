@@ -819,7 +819,7 @@ Config.CompWeapons = {
 		MaxRange = 130, Style = "Blaster", Color = Color3.fromRGB(90, 230, 255), Neon = true, Desc = "RÁFAGA de 3 disparos láser muy rápidos" },
 	{ Id = "LifeStaff", Name = "Báculo de Vida", Icon = "💚", Kind = "Projectile", Damage = 11, Cooldown = 0.7, Speed = 110, MaxRange = 100,
 		LifeSteal = 5, AllyHeal = 14, Style = "Staff", Color = Color3.fromRGB(110, 255, 140), Neon = true, Desc = "Te CURA al pegar y cura a tus aliados" },
-	{ Id = "Confetti", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 6, Pellets = 6, Spread = 11, Cooldown = 1.0, Speed = 140,
+	{ Id = "Confetti", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 7, Pellets = 6, Spread = 9, Cooldown = 1.0, Speed = 140,
 		MaxRange = 45, Style = "Cannon", Color = Color3.fromRGB(255, 120, 200), BotRange = { 5, 15 }, Desc = "Escopeta de confeti: ¡MUY fuerte de cerca!" },
 }
 Config.CompWeaponById = {}
@@ -876,14 +876,15 @@ Config.CompPetStats = {
 -- 🗺️ Mapas de arena
 -- (se construyen en CompMaps.lua: castillos, torre de vigía, plataforma central, puentes y coberturas)
 Config.CompMaps = {
-	{ Id = "Pradera", Name = "Arena Pradera", Icon = "🌿" },
-	{ Id = "Desierto", Name = "Fortaleza del Desierto", Icon = "🏜️" },
-	{ Id = "Glaciar", Name = "Glaciar Helado", Icon = "❄️" },
-	{ Id = "Volcan", Name = "Cráter Volcánico", Icon = "🌋" },
-	{ Id = "Cosmico", Name = "Estación Cósmica", Icon = "🌌" },
-	{ Id = "Dulces", Name = "Reino Dulce", Icon = "🍭" },
-	{ Id = "Bosque", Name = "Bosque Encantado", Icon = "🍄" },
-	{ Id = "Celestial", Name = "Templo Celestial", Icon = "☁️" },
+	-- Island: el cielo, las auroras y la música son los de esa isla
+	{ Id = "Pradera", Name = "Arena Pradera", Icon = "🌿", Island = "Meadow" },
+	{ Id = "Desierto", Name = "Fortaleza del Desierto", Icon = "🏜️", Island = "Desert" },
+	{ Id = "Glaciar", Name = "Glaciar Helado", Icon = "❄️", Island = "Ice" },
+	{ Id = "Volcan", Name = "Cráter Volcánico", Icon = "🌋", Island = "Volcano" },
+	{ Id = "Cosmico", Name = "Estación Cósmica", Icon = "🌌", Island = "Cosmos" },
+	{ Id = "Dulces", Name = "Reino Dulce", Icon = "🍭", Island = "Candy" },
+	{ Id = "Bosque", Name = "Bosque Encantado", Icon = "🍄", Island = "Forest" },
+	{ Id = "Celestial", Name = "Templo Celestial", Icon = "☁️", Island = "Sky" },
 }
 
 return Config
