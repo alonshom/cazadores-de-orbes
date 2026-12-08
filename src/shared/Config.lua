@@ -346,9 +346,9 @@ local rgb = Color3.fromRGB
 Config.Skins = {
 	-- Pradera
 	Mint = { Name = "Menta", Icon = "🌿", Rarity = "Common", Tint = rgb(150, 240, 190) },
-	Bubblegum = { Name = "Chicle", Icon = "🩷", Rarity = "Uncommon", Tint = rgb(255, 150, 210) },
+	Bubblegum = { Name = "Chicle", Icon = "💗", Rarity = "Uncommon", Tint = rgb(255, 150, 210) },
 	Honey = { Name = "Miel", Icon = "🍯", Rarity = "Rare", Tint = rgb(255, 195, 60), Mat = "SmoothPlastic", Fx = "Sparkle", FxColor = rgb(255, 230, 90) },
-	Lotus = { Name = "Flor de Loto", Icon = "🪷", Rarity = "Epic", Tint = rgb(255, 210, 235), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(255, 140, 200) },
+	Lotus = { Name = "Flor de Loto", Icon = "🌸", Rarity = "Epic", Tint = rgb(255, 210, 235), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(255, 140, 200) },
 	-- Desierto
 	Sandstone = { Name = "Arenisca", Icon = "🏜️", Rarity = "Common", Tint = rgb(225, 185, 120), Mat = "Sandstone" },
 	Turquoise = { Name = "Turquesa", Icon = "🔷", Rarity = "Uncommon", Tint = rgb(60, 210, 200) },

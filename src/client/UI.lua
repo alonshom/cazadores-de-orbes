@@ -274,7 +274,7 @@ end
 ---------------------------------------------------------------------------
 local function buildPanel()
 	panel = new("Frame", { Size = UDim2.fromOffset(600, 420), AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52), BackgroundColor3 = DARK, Visible = false, Parent = gui },
+		Position = UDim2.new(0.5, 0, 0.5, -30), BackgroundColor3 = DARK, Visible = false, Parent = gui },
 		{ corner(18), stroke(4) })
 	new("UIScale", { Parent = panel })
 	-- cabecera naranja con degradado
@@ -746,6 +746,7 @@ Panels.Pets = {
 				if skinMode then
 					if selectedSkin == "REMOVE" then
 						action("RemoveSkin", pet.U)
+						selectedSkin = nil
 					elseif selectedSkin then
 						action("ApplySkin", pet.U, selectedSkin)
 						selectedSkin = (inv[selectedSkin] or 0) > 1 and selectedSkin or nil
@@ -1413,7 +1414,7 @@ function UI.Init(client, effects)
 		end
 		uiScale.Scale = math.clamp(size.Y / 720, 0.42, 1.2)
 		-- el panel se agranda por separado para que en celular se lea bien
-		local fit = math.min(size.Y * 0.86 / 420, size.X * 0.62 / 600, 1.3)
+		local fit = math.min((size.Y - 150) / 420, size.X * 0.62 / 600, 1.3)
 		UI.PanelScale = fit / uiScale.Scale
 		local ps = panel:FindFirstChildOfClass("UIScale")
 		if panel.Visible and ps then

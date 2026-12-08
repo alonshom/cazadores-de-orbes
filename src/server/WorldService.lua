@@ -2261,7 +2261,7 @@ buildEgg = function(egg, pos, parent)
 	make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = shell })
 	make("Sparkles", { SparkleColor = egg.Color, Parent = top })
 	billboard(shell, egg.Stars and ("🎨 " .. egg.Name .. "\n⭐ " .. egg.Stars) or (egg.Name .. "\n💰 " .. Util.Format(egg.Price)),
-		egg.Stars and Color3.fromRGB(255, 230, 120) or Color3.new(1, 1, 1), Vector2.new(egg.Stars and 260 or 220, 76), Vector3.new(0, 6, 0), 90)
+		egg.Stars and Color3.fromRGB(255, 230, 120) or Color3.new(1, 1, 1), egg.Stars and Vector2.new(420, 130) or Vector2.new(220, 76), Vector3.new(0, egg.Stars and 8 or 6, 0), egg.Stars and 160 or 90)
 	local prompt = make("ProximityPrompt", {
 		ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
 		MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = shell,
