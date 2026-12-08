@@ -1130,6 +1130,26 @@ local function step(b, dt)
 		flames.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5 * b.rig.s), NumberSequenceKeypoint.new(1, 0) })
 		flames.Transparency = NumberSequence.new(0.2, 1)
 		flames.Parent = b.root
+		-- (el centro queda tapado por el cuerpo: las llamas salen de las 4 piezas más grandes)
+		local parts = {}
+		for _, p in ipairs(b.rig.model:GetDescendants()) do
+			if p:IsA("BasePart") and p ~= b.root then
+				table.insert(parts, p)
+			end
+		end
+		table.sort(parts, function(x, y)
+			return x.Size.X * x.Size.Y * x.Size.Z > y.Size.X * y.Size.Y * y.Size.Z
+		end)
+		for k = 1, math.min(4, #parts) do
+			local e = flames:Clone()
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+			e.Rate = 35
+			e.Parent = parts[k]
+			local f = fire:Clone()
+			f.Size = math.clamp(parts[k].Size.Magnitude * 0.8, 5, 25)
+			f.Parent = parts[k]
+		end
 		Deps.EffectAll("BossRage", b.zone, b.pos, b.def.Accent)
 		Deps.Announce("😡 ¡" .. b.def.Name .. " SE ENFURECIÓ! ¡Cuidado!", rgb(255, 70, 70))
 		summon(b, b.super and 4 or 3)

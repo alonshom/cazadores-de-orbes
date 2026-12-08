@@ -151,13 +151,14 @@ end
 -- Tarjeta del jefe (costado derecho, sobre el botón VENDER)
 ---------------------------------------------------------------------------
 local function buildCard()
-	stack = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 0.42, -40), Size = UDim2.fromOffset(250, 160),
+	-- bajo el botón de música (arriba la tapaba la lista de jugadores de Roblox)
+	stack = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0.42, 104), Size = UDim2.fromOffset(250, 160),
 		BackgroundTransparency = 1, Parent = gui }, {
-		new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	superPill = new("Frame", { Size = UDim2.fromOffset(220, 32), BackgroundColor3 = Color3.fromRGB(70, 50, 10), BackgroundTransparency = 0.25,
-		LayoutOrder = 1, Visible = false, Parent = stack }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		LayoutOrder = 3, Visible = false, Parent = stack }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(255, 200, 60) }) })
 	label({ Name = "T", Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), Text = "", TextColor3 = Color3.fromRGB(255, 225, 110), Parent = superPill })
 
@@ -166,7 +167,7 @@ local function buildCard()
 	label({ Name = "T", Size = UDim2.new(1, -12, 1, -6), Position = UDim2.fromOffset(6, 3), Text = "", Parent = farLine })
 
 	card = new("Frame", { Size = UDim2.fromOffset(250, 66), BackgroundColor3 = Color3.fromRGB(35, 20, 30), BackgroundTransparency = 0.2,
-		LayoutOrder = 3, Visible = false, Parent = stack }, { new("UICorner", { CornerRadius = UDim.new(0, 12) }),
+		LayoutOrder = 1, Visible = false, Parent = stack }, { new("UICorner", { CornerRadius = UDim.new(0, 12) }),
 		new("UIStroke", { Name = "Borde", Thickness = 2.5, Color = Color3.fromRGB(255, 90, 90) }) })
 	cardName = label({ Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 3), Text = "", TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	local back = new("Frame", { Size = UDim2.new(1, -12, 0, 14), Position = UDim2.fromOffset(6, 29), BackgroundColor3 = Color3.fromRGB(60, 30, 35),
