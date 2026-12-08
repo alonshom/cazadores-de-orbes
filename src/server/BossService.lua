@@ -24,7 +24,8 @@ local M = Enum.Material
 local B = Config.Boss
 local rng = Random.new()
 
-local Folder -- workspace.Jefes
+local Folder -- workspace.Jefes (solo modelos de jefes y secuaces)
+local FxFolder -- workspace.JefesEfectos (círculos, rocas, pilares…)
 local actives = {} -- [zone] = boss
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -388,7 +389,7 @@ function MINION.Penguin(rig)
 	a({ Shape = BALL, Size = V(2.2, 3, 1), Color = rgb(250, 250, 255) }, CF(0, -0.2, -1.2))
 	a({ Size = V(0.8, 0.5, 1), Color = rgb(255, 160, 40) }, CF(0, 0.9, -1.8))
 	eyes(rig, 1.3, -1.35, 0.55, 0.45, rgb(120, 220, 255))
-	a({ Shape = CYL, Size = V(1.2, 2.2, 2.2), Color = rgb(150, 220, 255), Material = M.Ice }, CF(0, 2.2, 0) * UP)
+	a({ Shape = CYL, Size = V(0.5, 1.4, 1.4), Color = rgb(150, 220, 255), Material = M.Ice }, CF(0, 2, 0) * UP)
 	for _, side in ipairs({ -1, 1 }) do
 		a({ Size = V(0.4, 2, 1), Color = rgb(35, 40, 55) }, CF(side * 1.6, 0, 0), "Flap", V(side * 1.4, 0.8, 0), { Side = side })
 	end
@@ -404,13 +405,14 @@ function MINION.Imp(rig)
 end
 function MINION.Ufo(rig)
 	local a = rig.add
-	a({ Shape = CYL, Size = V(0.9, 4.6, 4.6), Color = rgb(170, 175, 190), Material = M.Metal }, CF(0, 0, 0) * UP, "Spin", V(0, 0, 0), { Speed = 3 })
-	a({ Shape = BALL, Size = V(2.4, 1.8, 2.4), Color = rgb(150, 255, 200), Material = M.Glass, Transparency = 0.3 }, CF(0, 0.7, 0))
-	a({ Shape = BALL, Size = Vector3.one * 1.1, Color = rgb(110, 230, 110) }, CF(0, 0.7, 0))
-	for k = 0, 5 do
-		local ang = k / 6 * math.pi * 2
-		a({ Shape = BALL, Size = Vector3.one * 0.5, Color = k % 2 == 0 and rgb(255, 80, 200) or rgb(80, 240, 255), Material = M.Neon },
-			CF(math.cos(ang) * 2.2, -0.1, math.sin(ang) * 2.2), "Spin", V(0, 0, 0), { Speed = 3 })
+	a({ Shape = CYL, Size = V(1.3, 7.4, 7.4), Color = rgb(170, 175, 190), Material = M.Metal }, CF(0, 0, 0) * UP, "Spin", V(0, 0, 0), { Speed = 3 })
+	a({ Shape = BALL, Size = V(3.8, 2.8, 3.8), Color = rgb(150, 255, 200), Material = M.Glass, Transparency = 0.3 }, CF(0, 1.1, 0))
+	a({ Shape = BALL, Size = Vector3.one * 1.8, Color = rgb(110, 230, 110) }, CF(0, 1.1, 0))
+	eyes(rig, 1.3, -0.85, 0.4, 0.45, rgb(20, 20, 20))
+	for k = 0, 7 do
+		local ang = k / 8 * math.pi * 2
+		a({ Shape = BALL, Size = Vector3.one * 0.8, Color = k % 2 == 0 and rgb(255, 80, 200) or rgb(80, 240, 255), Material = M.Neon },
+			CF(math.cos(ang) * 3.5, -0.1, math.sin(ang) * 3.5), "Spin", V(0, 0, 0), { Speed = 3 })
 	end
 end
 function MINION.Wisp(rig)
@@ -501,7 +503,7 @@ local function decorate(rig, def, super)
 	-- barra de vida sobre la cabeza
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Vida"
-	gui.Size = UDim2.fromOffset(300, 64)
+	gui.Size = UDim2.fromOffset(320, 72)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, rig.hit * 0.5 + 10 * rig.s, 0)
 	gui.MaxDistance = 400
 	gui.AlwaysOnTop = true
@@ -509,19 +511,20 @@ local function decorate(rig, def, super)
 	gui.Parent = root
 	local label = Instance.new("TextLabel")
 	label.Name = "Nombre"
-	label.Size = UDim2.new(1, 0, 0.5, 0)
+	label.Size = UDim2.fromOffset(320, 38)
 	label.BackgroundTransparency = 1
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = rgb(20, 10, 20)
+	label.ZIndex = 3
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = super and rgb(255, 220, 80) or rgb(255, 255, 255)
 	label.Text = (super and "👑 SÚPER " or "") .. def.Icon .. " " .. def.Name
 	label.Parent = gui
-	local st = Instance.new("UIStroke")
-	st.Thickness = 3
-	st.Parent = label
 	local back = Instance.new("Frame")
-	back.Size = UDim2.new(1, 0, 0.36, 0)
-	back.Position = UDim2.fromScale(0, 0.58)
+	back.Size = UDim2.fromOffset(300, 22)
+	back.Position = UDim2.fromOffset(10, 44)
 	back.BackgroundColor3 = rgb(40, 20, 25)
 	back.Parent = gui
 	local c1 = Instance.new("UICorner")
@@ -592,6 +595,22 @@ local function onIsland(zone, pos, margin)
 	return Vector2.new(pos.X - c.X, pos.Z - c.Z).Magnitude < Config.IslandRadius - (margin or 15)
 end
 
+-- ¿está (con su tamaño) dentro de una zona segura? Los jefes no entran ni la pisan
+local function nearSafe(pos, margin)
+	local flat = Vector3.new(pos.X, 0, pos.Z)
+	local spawn = Config.SpawnPos()
+	if (flat - Vector3.new(spawn.X, 0, spawn.Z)).Magnitude <= Config.PvP.SpawnSafeRadius + margin then
+		return true
+	end
+	for i = 1, #Config.Zones do
+		local sp = Config.SellPadPos(i)
+		if (flat - Vector3.new(sp.X, 0, sp.Z)).Magnitude <= Config.PvP.SellSafeRadius + margin then
+			return true
+		end
+	end
+	return Config.IsSafe(pos)
+end
+
 local function hurt(t, damage, from, source, push)
 	if Config.IsSafe(t.root.Position) then
 		return
@@ -615,7 +634,7 @@ local function tempPart(props, life)
 	for k, v in pairs(props) do
 		p[k] = v
 	end
-	p.Parent = Folder
+	p.Parent = FxFolder
 	if life then
 		task.delay(life, function()
 			p:Destroy()
@@ -895,10 +914,26 @@ local function spawnBoss(zone, super)
 	end
 	local def = Config.Bosses[zone]
 	local s = super and B.SuperScale or 1
-	local ride = ({ Golem = 9.6, Scorpion = 3.4, Yeti = 8, Dragon = 6.6, Eye = 14, Ent = 10, Gummy = 9, Seraph = 13 })[def.Kind] or 8
+	local ride = ({ Golem = 9.6, Scorpion = 5.6, Yeti = 8, Dragon = 6.6, Eye = 14, Ent = 10, Gummy = 9, Seraph = 13 })[def.Kind] or 8
 	local rig = newRig(def.Name, 14, s, ride)
 	BUILD[def.Kind](rig, def)
+	if super then
+		-- súper jefe: todo el cuerpo bañado en oro (se nota incluso de noche)
+		for _, p in ipairs(rig.model:GetDescendants()) do
+			if p:IsA("BasePart") and p ~= rig.root and p.Material ~= M.Neon then
+				p.Color = p.Color:Lerp(rgb(255, 205, 70), 0.45)
+				if p.Material ~= M.Glass then
+					p.Material = M.Metal
+					p.Reflectance = 0.15
+				end
+			end
+		end
+	end
 	local bar, hl, aura = decorate(rig, def, super)
+	if super then
+		hl.FillColor = rgb(255, 215, 80)
+		hl.FillTransparency = 0.8
+	end
 	local here = 0
 	for _ in ipairs(playersOn(zone)) do
 		here += 1
@@ -946,15 +981,16 @@ local function announceAndSpawn(zone, super)
 	else
 		Deps.Announce(def.Icon .. " ¡" .. def.Name .. " está llegando a " .. zoneName .. "! ⚔️", rgb(255, 110, 90))
 	end
-	-- aviso a quienes ya son muy fuertes para este jefe
+	task.wait(B.Warning)
+	spawnBoss(zone, super)
+	-- aviso (después de que cae, para no tapar el letrero) a quienes ya son muy fuertes para este jefe
+	task.wait(3.5)
 	for _, t in ipairs(playersOn(zone)) do
 		local data = Deps.DataService.Get(t.player)
 		if data and data.Zone > zone + B.StarZoneGap then
 			Deps.Notify(t.player, "⭐ Este jefe es muy fácil para ti: sus estrellas son para los de esta isla (los orbes sí puedes)", "info")
 		end
 	end
-	task.wait(B.Warning)
-	spawnBoss(zone, super)
 end
 
 ---------------------------------------------------------------------------
@@ -1017,7 +1053,7 @@ local function stepMinions(b, dt)
 			local to = (nearest.root.Position - m.pos) * Vector3.new(1, 0, 1)
 			if to.Magnitude > 3 then
 				local nextPos = m.pos + to.Unit * 14 * (b.rage and 1.25 or 1) * dt
-				if onIsland(b.zone, nextPos, 12) and not Config.IsSafe(nextPos) then
+				if onIsland(b.zone, nextPos, 12) and not nearSafe(nextPos, 3) then
 					local gy = Deps.World.GroundAt(nextPos.X, nextPos.Z)
 					if gy then
 						m.pos = Vector3.new(nextPos.X, gy + m.rig.ride, nextPos.Z)
@@ -1079,6 +1115,21 @@ local function step(b, dt)
 		fire.Color = b.def.Accent
 		fire.SecondaryColor = rgb(255, 60, 40)
 		fire.Parent = b.root
+		-- llamas bien visibles alrededor de todo el cuerpo
+		local flames = Instance.new("ParticleEmitter")
+		flames.Name = "Furia"
+		flames.Texture = "rbxasset://textures/particles/fire_main.dds"
+		flames.Color = ColorSequence.new(rgb(255, 200, 60), rgb(255, 40, 20))
+		flames.LightEmission = 0.8
+		flames.Rate = 60
+		flames.Lifetime = NumberRange.new(0.6, 1.1)
+		flames.Speed = NumberRange.new(3, 7)
+		flames.Acceleration = Vector3.new(0, 14, 0)
+		flames.SpreadAngle = Vector2.new(180, 180)
+		flames.Shape = Enum.ParticleEmitterShape.Sphere
+		flames.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5 * b.rig.s), NumberSequenceKeypoint.new(1, 0) })
+		flames.Transparency = NumberSequence.new(0.2, 1)
+		flames.Parent = b.root
 		Deps.EffectAll("BossRage", b.zone, b.pos, b.def.Accent)
 		Deps.Announce("😡 ¡" .. b.def.Name .. " SE ENFURECIÓ! ¡Cuidado!", rgb(255, 70, 70))
 		summon(b, b.super and 4 or 3)
@@ -1108,7 +1159,7 @@ local function step(b, dt)
 		local to = (nearest.root.Position - b.pos) * Vector3.new(1, 0, 1)
 		if to.Magnitude > b.rig.hit / 2 + 4 then
 			local nextPos = b.pos + to.Unit * speed * dt
-			if onIsland(b.zone, nextPos, 15) and not Config.IsSafe(nextPos) then
+			if onIsland(b.zone, nextPos, 15) and not nearSafe(nextPos, b.rig.hit / 2 + 4) then
 				local gy = Deps.World.GroundAt(nextPos.X, nextPos.Z)
 				if gy then
 					b.ground = gy
@@ -1148,6 +1199,21 @@ function Boss.Init(deps)
 	Folder = Instance.new("Folder")
 	Folder.Name = "Jefes"
 	Folder.Parent = workspace
+	FxFolder = Instance.new("Folder")
+	FxFolder.Name = "JefesEfectos"
+	FxFolder.Parent = workspace
+
+	-- Para PROBAR en Studio (barra de comandos, modo Servidor):
+	--   game.ServerStorage.ProbarJefe:Fire(1)        -> jefe de la isla 1
+	--   game.ServerStorage.ProbarJefe:Fire(4, true)  -> SÚPER jefe de la isla 4
+	if RunService:IsStudio() then
+		local test = Instance.new("BindableEvent")
+		test.Name = "ProbarJefe"
+		test.Parent = game:GetService("ServerStorage")
+		test.Event:Connect(function(zone, super)
+			Boss.Spawn(zone, super)
+		end)
+	end
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -1202,9 +1268,7 @@ function Boss.Init(deps)
 	end)
 end
 
--- Para probar en Studio (barra de comandos del servidor):
---   require(game.ServerScriptService.Server.BossService).Spawn(1)        -- jefe de la isla 1
---   require(game.ServerScriptService.Server.BossService).Spawn(4, true)  -- SÚPER jefe de la isla 4
+-- (para probar: ver "ProbarJefe" en Boss.Init)
 function Boss.Spawn(zone, super)
 	task.spawn(announceAndSpawn, zone or 1, super == true)
 end

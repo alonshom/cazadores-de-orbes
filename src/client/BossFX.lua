@@ -189,7 +189,7 @@ local function updateCard()
 	local unlocked = Client.State and Client.State.Zone or 1
 	if folder then
 		for _, model in ipairs(folder:GetChildren()) do
-			local root = model.PrimaryPart
+			local root = model:IsA("Model") and model.PrimaryPart
 			if root and root:GetAttribute("Boss") then
 				local z = root:GetAttribute("Zone")
 				if z == zone then

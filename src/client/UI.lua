@@ -1262,7 +1262,7 @@ function UI.Init(client, effects)
 			shownCoins = s.Coins
 		end
 		hud.coins.Text = Util.Format(shownCoins)
-		hud.stars.Text = Util.Format(s.Stars or 0) .. " estrellas"
+		hud.stars.Text = Util.Format(s.Stars or 0)
 
 		local ratio = math.clamp(s.Orbs / s.Capacity, 0, 1)
 		local full = ratio >= 1

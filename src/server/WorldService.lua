@@ -2687,7 +2687,7 @@ local function createOrb(pos, def, info)
 		-- ⭐ estrella: núcleo brillante + estrella grande que siempre mira a la cámara
 		orb.Transparency = 0.35
 		make("PointLight", { Color = Color3.fromRGB(255, 225, 90), Range = 14, Brightness = 2, Parent = orb })
-		local gui = make("BillboardGui", { Size = UDim2.fromScale(4.2, 4.2), LightInfluence = 0, MaxDistance = 220, Parent = orb })
+		local gui = make("BillboardGui", { Size = UDim2.fromScale(5.5, 5.5), LightInfluence = 0, MaxDistance = 260, Parent = orb })
 		local star = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "⭐", TextScaled = true,
 			Font = Enum.Font.FredokaOne, Parent = gui })
 		star:SetAttribute("SpinStar", true)
@@ -2735,7 +2735,7 @@ local function dropFromSky(orb, height, time)
 	tween:Play()
 end
 
-local STAR_DEF = { Size = 1.6, Color = Color3.fromRGB(255, 220, 80) } -- ⭐ estrella (moneda de skins)
+local STAR_DEF = { Size = 2.4, Color = Color3.fromRGB(255, 220, 80) } -- ⭐ estrella (moneda de skins)
 
 local function spawnOrb(zone, def, fall)
 	local golden = def == Config.GoldenOrb

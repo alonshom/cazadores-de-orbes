@@ -528,7 +528,7 @@ Config.Bosses = {
 		Color = Color3.fromRGB(255, 90, 140), Accent = Color3.fromRGB(255, 230, 90),
 		Minion = { Name = "Osito de Goma", Kind = "Bear", HP = 750, Damage = 22 } },
 	{ Name = "Serafín Dorado", Icon = "👼", Kind = "Seraph", HP = 12000, Damage = 75, Attack = "Light",
-		Color = Color3.fromRGB(255, 215, 110), Accent = Color3.fromRGB(255, 250, 210),
+		Color = Color3.fromRGB(240, 180, 60), Accent = Color3.fromRGB(255, 190, 50),
 		Minion = { Name = "Querubín Guardián", Kind = "Cherub", HP = 1000, Damage = 26 } },
 }
 
