@@ -1112,7 +1112,7 @@ local function step(b, dt)
 		local fire = Instance.new("Fire")
 		fire.Size = 10 * b.rig.s
 		fire.Heat = 10
-		fire.Color = b.def.Accent
+		fire.Color = rgb(255, 120, 20)
 		fire.SecondaryColor = rgb(255, 60, 40)
 		fire.Parent = b.root
 		-- llamas bien visibles alrededor de todo el cuerpo

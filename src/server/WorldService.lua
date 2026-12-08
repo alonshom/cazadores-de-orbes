@@ -2260,12 +2260,20 @@ buildEgg = function(egg, pos, parent)
 		CFrame = CFrame.new(center + Vector3.new(0, 3.6, 0)) })
 	make("PointLight", { Color = egg.Color, Range = 16, Brightness = 2, Parent = shell })
 	make("Sparkles", { SparkleColor = egg.Color, Parent = top })
-	billboard(shell, egg.Name .. "\n💰 " .. Util.Format(egg.Price), Color3.new(1, 1, 1), Vector2.new(220, 76), Vector3.new(0, 6, 0), 90)
+	billboard(shell, egg.Stars and ("🎨 " .. egg.Name .. "\n⭐ " .. egg.Stars) or (egg.Name .. "\n💰 " .. Util.Format(egg.Price)),
+		egg.Stars and Color3.fromRGB(255, 230, 120) or Color3.new(1, 1, 1), Vector2.new(egg.Stars and 260 or 220, 76), Vector3.new(0, 6, 0), 90)
 	local prompt = make("ProximityPrompt", {
 		ActionText = "Abrir", ObjectText = egg.Name, HoldDuration = 0,
 		MaxActivationDistance = 14, RequiresLineOfSight = false, Parent = shell,
 	})
-	prompt:SetAttribute("EggId", egg.Id)
+	prompt:SetAttribute(egg.Stars and "SkinEggId" or "EggId", egg.Id)
+	if egg.Stars then
+		-- huevo de skins: brillo arcoíris y estrellitas
+		make("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", LightEmission = 1, Rate = 10,
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 230, 90)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 160, 255)) }), Lifetime = NumberRange.new(1, 1.6), Speed = NumberRange.new(1, 3),
+			SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.6, 0), Parent = shell })
+	end
 	return shell
 end
 
@@ -2414,6 +2422,7 @@ function World.Build()
 	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
 		reserve(Config.TeleportPadPos(i), 12) -- plataforma de teletransporte: sin árboles ni casas
+		reserve(Config.SkinEggPos(i), 14) -- huevo de skins
 		buildIsland(i)
 		-- ISLAS FLOTANTES: raíz de roca colgante bajo la isla y cada islote, y una cascada al vacío
 		local themeName = Config.Zones[i].Theme
@@ -2504,6 +2513,12 @@ function World.Build()
 				reserve(pos, 18) -- sin árboles pegados al huevo (tapaban la cámara)
 				k += 1
 				buildEgg(egg, pos, eggs)
+			end
+		end
+		-- v21: huevo de skins de esta isla (se paga con ⭐)
+		for _, egg in ipairs(Config.SkinEggs) do
+			if egg.Zone == i then
+				buildEgg(egg, Config.SkinEggPos(i), eggs)
 			end
 		end
 

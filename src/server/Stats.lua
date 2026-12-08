@@ -97,7 +97,7 @@ function Stats.PetBoost(data)
 	for _, uid in ipairs(data.Equipped) do
 		local pet = Stats.FindPet(data, uid)
 		if pet and Config.Pets[pet.I] then
-			boost += Config.PetValue(pet.I, pet.G)
+			boost += Config.PetValue(pet.I, pet.G, pet.S)
 		end
 	end
 	return boost
@@ -155,7 +155,7 @@ function Stats.UpdatePetAttribute(player, data)
 	for _, uid in ipairs(data.Equipped) do
 		local pet = Stats.FindPet(data, uid)
 		if pet then
-			table.insert(ids, pet.I .. (pet.G and "*" or "")) -- "*" = dorada
+			table.insert(ids, pet.I .. (pet.G and "*" or "") .. (pet.S and ("|" .. pet.S) or "")) -- "*" = dorada, "|x" = skin
 		end
 	end
 	player:SetAttribute("Pets", table.concat(ids, ","))
@@ -198,6 +198,7 @@ function Stats.Snapshot(player, data)
 		ExtraSlots = data.ExtraSlots,
 		TpCredits = data.TpCredits or 0,
 		Stars = data.Stars or 0,
+		SkinInv = data.SkinInv or {},
 		ServerTime = os.time(),
 		Quests = Deps.Quests.Snapshot(player, data),
 		Team = Deps.Teams.Snapshot(player),

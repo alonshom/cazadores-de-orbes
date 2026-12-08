@@ -51,6 +51,14 @@ local function rarityOf(petId)
 	return def and Config.Rarities[def.Rarity] or Config.Rarities.Common
 end
 
+-- la skin de una mascota que se va (borrada o fusionada) vuelve al inventario
+local function refundSkin(data, pet)
+	if pet and pet.S then
+		data.SkinInv[pet.S] = (data.SkinInv[pet.S] or 0) + 1
+		pet.S = nil
+	end
+end
+
 local function equipNewIfFree(player, data, uid)
 	if #data.Equipped < Deps.Stats.MaxEquipped(player) then
 		table.insert(data.Equipped, uid)
@@ -139,7 +147,7 @@ function PetService.Equip(player, uid)
 		local pet = Config.Pets[Deps.Stats.FindPet(data, uid).I]
 		local owned = Deps.Stats.FindPet(data, uid)
 		Deps.Notify(player, pet.Icon .. " " .. pet.Name .. (owned.G and " DORADA" or "") .. " equipada: "
-			.. Util.Boost(Config.PetValue(owned.I, owned.G))
+			.. Util.Boost(Config.PetValue(owned.I, owned.G, owned.S))
 			.. " orbes  •  Total de tus mascotas: " .. Util.Boost((Deps.Stats.PetBoost(data) - 1)) .. "", "info")
 	end
 	Deps.Stats.UpdatePetAttribute(player, data)
@@ -154,7 +162,7 @@ function PetService.EquipBest(player)
 	end
 	local sorted = table.clone(data.Pets)
 	table.sort(sorted, function(a, b)
-		return Config.PetValue(a.I, a.G) > Config.PetValue(b.I, b.G)
+		return Config.PetValue(a.I, a.G, a.S) > Config.PetValue(b.I, b.G, b.S)
 	end)
 	data.Equipped = {}
 	for i = 1, math.min(#sorted, Deps.Stats.MaxEquipped(player)) do
@@ -174,6 +182,7 @@ function PetService.Delete(player, uid)
 	if not idx then
 		return fail("Mascota inválida")
 	end
+	refundSkin(data, data.Pets[idx])
 	table.remove(data.Pets, idx)
 	local eq = table.find(data.Equipped, uid)
 	if eq then
@@ -193,6 +202,7 @@ function PetService.DeleteWeak(player)
 	local kept, removed = {}, 0
 	for _, pet in ipairs(data.Pets) do
 		if Config.Pets[pet.I] and rarityOf(pet.I).Order <= 2 and not pet.G and not table.find(data.Equipped, pet.U) then
+			refundSkin(data, pet)
 			removed += 1
 		else
 			table.insert(kept, pet)
@@ -227,6 +237,7 @@ function PetService.Fuse(player, petId)
 	local wasEquipped = false
 	for k = 1, Config.FuseCount do
 		local pet = matches[k]
+		refundSkin(data, pet)
 		local _, idx = Deps.Stats.FindPet(data, pet.U)
 		table.remove(data.Pets, idx)
 		local eq = table.find(data.Equipped, pet.U)
@@ -246,6 +257,86 @@ function PetService.Fuse(player, petId)
 	Deps.Quests.Add(player, "Fuse", 1)
 	Deps.Effect(player, "Confetti")
 	Deps.Notify(player, "✨ ¡" .. def.Icon .. " " .. def.Name .. " DORADA! " .. Util.Boost(Config.PetValue(petId, true)) .. " orbes", "gold")
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+---------------------------------------------------------------------------
+-- v21: SKINS
+---------------------------------------------------------------------------
+function PetService.HatchSkin(player, eggId)
+	local data = Deps.DataService.Get(player)
+	local egg = type(eggId) == "string" and Config.SkinEggById[eggId]
+	if not data or not egg then
+		return fail("Huevo inválido")
+	end
+	if egg.Zone > data.Zone then
+		return fail("Desbloquea " .. Config.Zones[egg.Zone].Name .. " primero")
+	end
+	if (data.Stars or 0) < egg.Stars then
+		return fail("Te faltan ⭐ " .. (egg.Stars - (data.Stars or 0)) .. "  (las dan los JEFES y la lluvia de orbes)")
+	end
+	data.Stars -= egg.Stars
+	local total = 0
+	for _, e in ipairs(egg.Skins) do
+		total += e.Chance
+	end
+	local r = rng:NextNumber(0, total)
+	local skinId = egg.Skins[#egg.Skins].Skin
+	for _, e in ipairs(egg.Skins) do
+		r -= e.Chance
+		if r <= 0 then
+			skinId = e.Skin
+			break
+		end
+	end
+	data.SkinInv[skinId] = (data.SkinInv[skinId] or 0) + 1
+	local sk = Config.Skins[skinId]
+	local rarity = Config.Rarities[sk.Rarity]
+	Deps.Stats.AddHistory(data, "🎨 " .. egg.Name .. ": skin " .. sk.Icon .. " " .. sk.Name .. " (" .. rarity.Name .. ")")
+	if rarity.Order >= 5 then
+		Deps.Announce("🎨 " .. player.DisplayName .. " sacó la skin " .. sk.Icon .. " " .. sk.Name .. " (" .. rarity.Name .. ")!", rarity.Color)
+	end
+	Deps.MarkDirty(player)
+	return { ok = true, skin = skinId }
+end
+
+function PetService.ApplySkin(player, uid, skinId)
+	local data = Deps.DataService.Get(player)
+	local pet = data and type(uid) == "number" and Deps.Stats.FindPet(data, uid)
+	if not pet or type(skinId) ~= "string" or not Config.Skins[skinId] then
+		return fail("Skin inválida")
+	end
+	if (data.SkinInv[skinId] or 0) <= 0 then
+		return fail("No tienes esa skin")
+	end
+	if pet.S == skinId then
+		return fail("Ya tiene esa skin")
+	end
+	refundSkin(data, pet) -- la que tenía vuelve al inventario
+	data.SkinInv[skinId] -= 1
+	if data.SkinInv[skinId] <= 0 then
+		data.SkinInv[skinId] = nil
+	end
+	pet.S = skinId
+	local sk = Config.Skins[skinId]
+	Deps.Notify(player, "🎨 ¡" .. Config.Pets[pet.I].Name .. " ahora tiene la skin " .. sk.Icon .. " " .. sk.Name .. "!", "gold")
+	Deps.Stats.UpdatePetAttribute(player, data)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+function PetService.RemoveSkin(player, uid)
+	local data = Deps.DataService.Get(player)
+	local pet = data and type(uid) == "number" and Deps.Stats.FindPet(data, uid)
+	if not pet then
+		return fail("Mascota inválida")
+	end
+	if not pet.S then
+		return fail("Esa mascota no tiene skin")
+	end
+	refundSkin(data, pet)
 	Deps.Stats.UpdatePetAttribute(player, data)
 	Deps.MarkDirty(player)
 	return { ok = true }

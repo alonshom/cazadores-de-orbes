@@ -111,6 +111,26 @@ local function newKit(model, root, s, golden)
 		return part(Vector3.new(0.14, 0.34, 0.34), CFrame.new(px * s, (y + 0.07) * s, pz * s) * CFrame.Angles(0, 0, math.rad(90)),
 			col, nil, nil, nil, Enum.PartType.Cylinder)
 	end
+	-- perla redonda (diámetro d)
+	function kit.Ball(d, px, py, pz, col, mat, attach, transp)
+		return part(Vector3.one * d, CFrame.new(px * s, py * s, pz * s), col, mat or M.Neon, transp, attach, Enum.PartType.Ball)
+	end
+	-- destello de 4 puntas (dos rombos cruzados) pegado a "attach"
+	function kit.Sparkle(size, col, attach, offset)
+		local parts = {}
+		for _, rot in ipairs({ CFrame.Angles(0, 0, math.rad(45)), CFrame.Angles(0, math.rad(90), math.rad(45)) }) do
+			local p = part(Vector3.new(size * 0.32, size * 0.32, 0.03), (offset or CFrame.identity) * rot, col, M.Neon, nil, attach)
+			p:SetAttribute("NoFoot", true)
+			table.insert(parts, p)
+		end
+		for _, rot in ipairs({ CFrame.identity, CFrame.Angles(0, math.rad(90), 0) }) do
+			local p = part(Vector3.new(size, 0.05, 0.05), (offset or CFrame.identity) * rot, col, M.Neon, nil, attach)
+			p:SetAttribute("NoFoot", true)
+			local q = part(Vector3.new(0.05, size, 0.05), (offset or CFrame.identity) * rot, col, M.Neon, nil, attach)
+			q:SetAttribute("NoFoot", true)
+		end
+		return parts
+	end
 	-- fila de studs sobre una cara superior de ancho w y fondo d
 	function kit.Studs(cx, y, cz, w, d, col)
 		local nx = math.max(1, math.floor(w / 0.45 + 0.5))
@@ -178,8 +198,8 @@ local function newKit(model, root, s, golden)
 		table.insert(kit.limbs, { part = p, gx = gx, gz = gz, pivot = CFrame.new(px * s, topY * s, pz * s) })
 		return p
 	end
-	-- cubito mágico que gira alrededor (rareza)
-	function kit.Orbiter(radius, height, speed, phase, col, size)
+	-- perla (o destello) mágica que gira alrededor (rareza). star = true: destello de 4 puntas
+	function kit.Orbiter(radius, height, speed, phase, col, size, star)
 		local p = Instance.new("Part")
 		p.Anchored = false
 		p.Massless = true
@@ -187,11 +207,15 @@ local function newKit(model, root, s, golden)
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Size = Vector3.one * (size or 0.32) * s
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * (size or 0.32) * (star and 0.55 or 1) * s
 		p.Color = col
 		p.Material = M.Neon
 		p.CFrame = root.CFrame * CFrame.new(radius * s, height * s, 0)
 		p.Parent = model
+		if star then
+			kit.Sparkle((size or 0.32) * 2.2, col, p)
+		end
 		p:SetAttribute("NoFoot", true)
 		local weld = Instance.new("Weld")
 		weld.Part0 = root
@@ -200,7 +224,7 @@ local function newKit(model, root, s, golden)
 		weld.Parent = p
 		table.insert(kit.orbiters, { weld = weld, r = radius * s, h = height * s, speed = speed, phase = phase, part = p })
 	end
-	-- aureola REDONDA: un círculo de cubitos (en vez de un cuadrado)
+	-- aureola REDONDA: un anillo de perlas brillantes
 	function kit.Halo(cy, cz, radius, n, cols, mat)
 		kit.hasHalo = true -- (así no se le agrega otra aureola por rareza)
 		if typeof(cols) == "Color3" then
@@ -208,7 +232,7 @@ local function newKit(model, root, s, golden)
 		end
 		for i = 0, n - 1 do
 			local a = i / n * math.pi * 2
-			kit.B(0.17, 0.1, 0.2, math.cos(a) * radius, cy, cz + math.sin(a) * radius, cols[i % #cols + 1], mat or M.Neon, CFrame.Angles(0, -a, 0))
+			kit.Ball(0.17, math.cos(a) * radius, cy, cz + math.sin(a) * radius, cols[i % #cols + 1], mat or M.Neon)
 		end
 	end
 	-- fuego de verdad (solo en el mundo, no en los íconos)
@@ -1155,7 +1179,36 @@ end
 -- Armado final + efectos de rareza
 ---------------------------------------------------------------------------
 -- preview = true: versión para íconos (ViewportFrame), sin luces, fuego ni rastro
-local function makePet(petId, golden, parent, preview)
+-- v21: SKIN — cambia color/material del cuerpo (no los ojos ni los adornos de rareza)
+local function applySkin(model, root, s, skinId)
+	local sk = skinId and Config.Skins[skinId]
+	if not sk then
+		return nil
+	end
+	local mat = sk.Mat and Enum.Material[sk.Mat]
+	local painted = {}
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= root and p.Transparency < 0.9 and not p:GetAttribute("NoFoot") then
+			local thin = math.min(p.Size.X, p.Size.Y, p.Size.Z) <= 0.07 * s -- ojos, brillos y boca: se quedan igual
+			if not thin then
+				if sk.Tint then
+					p.Color = p.Color:Lerp(sk.Tint, p.Material == M.Neon and 0.5 or 0.8)
+				end
+				if mat and p.Material ~= M.Neon then
+					p.Material = mat
+					p.Reflectance = sk.Mat == "Metal" and 0.2 or 0
+					if sk.Mat == "Glass" then
+						p.Transparency = math.max(p.Transparency, 0.15)
+					end
+				end
+				table.insert(painted, p)
+			end
+		end
+	end
+	return painted
+end
+
+local function makePet(petId, golden, parent, preview, skinId)
 	local def = Config.Pets[petId]
 	local design = DESIGNS[petId]
 	if not def then
@@ -1247,7 +1300,7 @@ local function makePet(petId, golden, parent, preview)
 	local orbits = ({ 0, 0, 0, 0, 2, 3, 4 })[order] or 0
 	for i = 1, orbits do
 		local col = order >= 7 and RAINBOW[(i - 1) % #RAINBOW + 1] or rarity.Color
-		k.Orbiter(1.6, 0.9 + (i % 2) * 0.35, 1.6, (i - 1) * math.pi * 2 / orbits, golden and GOLD or col)
+		k.Orbiter(1.6, 0.9 + (i % 2) * 0.35, 1.6, (i - 1) * math.pi * 2 / orbits, golden and GOLD or col, 0.32, true)
 	end
 	-- Épico+: anillo mágico de chispitas girando a los pies
 	if order >= 4 then
@@ -1281,11 +1334,11 @@ local function makePet(petId, golden, parent, preview)
 		local rings = k.hasHalo and 0 or (order >= 6 and 2 or 1) -- (si el diseño ya trae aureola, solo se pone la corona)
 		for ring = 1, rings do
 			local r = (ring == 1 and 0.55 or 0.75) * math.clamp(maxX / s, 0.8, 1.3)
-			local n = ring == 1 and 14 or 18
+			local n = ring == 1 and 20 or 26
 			for i = 0, n - 1 do
 				local ang = i / n * math.pi * 2
 				local col = order >= 7 and not golden and RAINBOW[i % #RAINBOW + 1] or (ring == 1 and GOLD or lighten(rcol, 0.25))
-				local part = k.B(0.16, 0.09, 0.2, math.cos(ang) * r, (ring - 1) * 0.12, math.sin(ang) * r, col, M.Neon, CFrame.Angles(0, -ang, 0), nil, center)
+				local part = k.Ball(0.15, math.cos(ang) * r, (ring - 1) * 0.12, math.sin(ang) * r, col, M.Neon, center)
 				part:SetAttribute("NoFoot", true)
 				table.insert(halo.parts, part)
 			end
@@ -1294,8 +1347,10 @@ local function makePet(petId, golden, parent, preview)
 		if order >= 7 then
 			for i = 0, 4 do
 				local ang = i / 5 * math.pi * 2
-				local part = k.B(0.12, 0.3, 0.12, math.cos(ang) * 0.3, 0.2, math.sin(ang) * 0.3, WHITE, M.Neon, CFrame.Angles(0, -ang, 0.3), nil, center)
+				local part = k.B(0.07, 0.3, 0.07, math.cos(ang) * 0.3, 0.2, math.sin(ang) * 0.3, WHITE, M.Neon, CFrame.Angles(0, -ang, 0.3), nil, center)
 				table.insert(halo.parts, part)
+				local tip = k.Ball(0.13, math.cos(ang) * 0.36, 0.36, math.sin(ang) * 0.36, RAINBOW[i % #RAINBOW + 1], M.Neon, center)
+				table.insert(halo.parts, tip)
 			end
 		end
 	end
@@ -1319,14 +1374,23 @@ local function makePet(petId, golden, parent, preview)
 		end
 	end
 
+	local painted = applySkin(model, root, s, skinId)
+	local skin = skinId and Config.Skins[skinId]
 	local pet = {
 		model = model, root = root, wings = k.wings, orbiters = k.orbiters, s = s, limbs = limbs, halo = halo, order = order,
 		phase = math.random() * 10, float = FLOAT[petId] == true, foot = -minY, rainbow = order >= 7 and not golden,
+		skinParts = skin and skin.Rainbow and painted or nil,
 	}
+	if skin and skin.Rainbow and painted then
+		for j, p in ipairs(painted) do
+			p.Color = Color3.fromHSV((j * 0.07) % 1, 0.6, 1)
+		end
+	end
 	if preview then
 		model.Parent = parent
 		return pet
 	end
+	-- (el efecto de la skin se agrega abajo, solo en el mundo)
 
 	for _, f in ipairs(k.fires or {}) do
 		local fire = Instance.new("Fire")
@@ -1430,6 +1494,38 @@ local function makePet(petId, golden, parent, preview)
 		pet.burst = stars
 	end
 
+	-- efecto de la skin
+	if skin and skin.Fx then
+		local col = skin.FxColor or C(255, 255, 255)
+		local seq = skin.Rainbow and ColorSequence.new({
+			ColorSequenceKeypoint.new(0, RAINBOW[1]), ColorSequenceKeypoint.new(0.33, RAINBOW[3]), ColorSequenceKeypoint.new(0.66, RAINBOW[5]),
+			ColorSequenceKeypoint.new(1, RAINBOW[6]) }) or ColorSequence.new(col)
+		if skin.Fx == "Fire" then
+			local fire = Instance.new("Fire")
+			fire.Size = 3 * s
+			fire.Heat = 5
+			fire.Color = col
+			fire.SecondaryColor = col:Lerp(WHITE, 0.5)
+			fire.Parent = root
+		else
+			local e = Instance.new("ParticleEmitter")
+			e.Color = seq
+			e.LightEmission = skin.Fx == "Smoke" and 0.4 or 1
+			e.Texture = skin.Fx == "Smoke" and "rbxasset://textures/particles/smoke_main.dds" or "rbxasset://textures/particles/sparkles_main.dds"
+			e.Size = skin.Fx == "Smoke" and NumberSequence.new(1.2 * s, 2 * s) or NumberSequence.new(0.4 * s, 0)
+			e.Transparency = skin.Fx == "Smoke" and NumberSequence.new(0.6, 1) or NumberSequence.new(0)
+			e.Lifetime = NumberRange.new(0.8, 1.4)
+			e.Rate = skin.Fx == "Smoke" and 5 or 8
+			e.Speed = NumberRange.new(0.5, 1.5)
+			e.SpreadAngle = Vector2.new(180, 180)
+			if skin.Fx == "Snow" then
+				e.Acceleration = Vector3.new(0, -3, 0)
+				e.Color = ColorSequence.new(WHITE)
+			end
+			e.Parent = root
+		end
+	end
+
 	model.Parent = parent or folder
 	return pet
 end
@@ -1440,9 +1536,10 @@ local function rebuild(player)
 	records[player] = rec
 	local ids = player:GetAttribute("Pets") or ""
 	for entry in string.gmatch(ids, "[^,]+") do
-		local golden = string.sub(entry, -1) == "*"
-		local id = golden and string.sub(entry, 1, -2) or entry
-		local pet = makePet(id, golden)
+		local base, skinId = string.match(entry, "^([^|]+)|?(.*)$")
+		local golden = string.sub(base, -1) == "*"
+		local id = golden and string.sub(base, 1, -2) or base
+		local pet = makePet(id, golden, nil, nil, skinId ~= "" and skinId or nil)
 		if pet then
 			table.insert(rec.pets, pet)
 		end
@@ -1458,7 +1555,7 @@ end
 
 -- Ícono 3D de una mascota: un ViewportFrame que llena "parent".
 -- Se usa en las tarjetas de Mascotas, el Índice y al abrir huevos.
-function PetVisuals.Preview(parent, petId, golden, props)
+function PetVisuals.Preview(parent, petId, golden, props, skinId)
 	local vp = Instance.new("ViewportFrame")
 	vp.Name = "PetPreview"
 	vp.BackgroundTransparency = 1
@@ -1469,7 +1566,7 @@ function PetVisuals.Preview(parent, petId, golden, props)
 	for key, v in pairs(props or {}) do
 		vp[key] = v
 	end
-	local pet = makePet(petId, golden, vp, true)
+	local pet = makePet(petId, golden, vp, true, skinId)
 	if not pet then
 		vp:Destroy()
 		return nil
@@ -1622,7 +1719,13 @@ function PetVisuals.Init()
 					local flap = (pet.float and 0.8 or 0.45) + math.sin(t * (fast and 13 or pet.float and 8 or 16) + pet.phase) * (fast and 0.6 or pet.float and 0.4 or 0.3)
 					w.weld.C0 = w.edge * CFrame.Angles(0, 0, w.side * flap) * w.tail
 				end
-				-- cubitos que giran
+				-- skin arcoíris: los colores van cambiando
+				if pet.skinParts then
+					for j, sp in ipairs(pet.skinParts) do
+						sp.Color = Color3.fromHSV((t * 0.2 + j * 0.07) % 1, 0.6, 1)
+					end
+				end
+				-- perlas y destellos que giran
 				for j, o in ipairs(pet.orbiters) do
 					o.weld.C0 = CFrame.Angles(0, t * o.speed + o.phase, 0) * CFrame.new(o.r, o.h + math.sin(t * 3 + j) * 0.12 * pet.s, 0)
 						* CFrame.Angles(t * 2, t * 3, 0)

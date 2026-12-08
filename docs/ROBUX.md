@@ -55,6 +55,11 @@ Un producto se puede comprar **muchas veces**.
 | Slot1 | +1 casilla de mascota | 49 | +1 mascota equipada para siempre |
 | Slot2 | +2 casillas de mascota | 89 | +2 mascotas equipadas para siempre |
 | TeleportOnce | Viaje de teletransporte | 9 | Un viaje desde la plataforma 🌀 |
+| StarsS | Puñado de estrellas | 35 | 15 ⭐ (para el huevo de skins) |
+| StarsL | Saco de estrellas | 149 | 80 ⭐ |
+| SkinBlueFire | Skin Fuego Azul | 129 | Skin exclusiva Mítica |
+| SkinLivingGalaxy | Skin Galaxia Viva | 129 | Skin exclusiva Mítica |
+| SkinRoyalGhost | Skin Fantasma Real | 249 | Skin exclusiva Secreta |
 
 ## Paso 3: Pegar los IDs en el juego
 

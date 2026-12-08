@@ -131,6 +131,15 @@ function M.Init(deps)
 				Deps.Notify(player, "Ya tenías el máximo de casillas: te dimos ⚡ Boost x2", "gold")
 			end
 		end
+		if product.Stars then
+			data.Stars = (data.Stars or 0) + product.Stars
+			Deps.Notify(player, "⭐ ¡+" .. product.Stars .. " estrellas!", "gold")
+		end
+		if product.Skin then
+			data.SkinInv[product.Skin] = (data.SkinInv[product.Skin] or 0) + 1
+			local sk = Config.Skins[product.Skin]
+			Deps.Notify(player, "🎨 ¡Skin " .. sk.Icon .. " " .. sk.Name .. " agregada! Póntela en 🐾 Mascotas", "gold")
+		end
 		if product.Teleport then
 			Deps.World.OnTeleportPaid(player, data)
 		end

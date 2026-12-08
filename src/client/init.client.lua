@@ -161,6 +161,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if eggId then
 		UI.OpenEgg(eggId)
 	end
+	local skinEggId = prompt:GetAttribute("SkinEggId")
+	if skinEggId then
+		UI.OpenSkinEgg(skinEggId)
+	end
 end)
 
 -- Estado inicial (por si el servidor lo envió antes de que cargáramos)

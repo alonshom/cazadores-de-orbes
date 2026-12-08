@@ -369,7 +369,7 @@ Panels.Shop = {
 			end
 		end
 		if not s.RandomRestricted then
-			section(10, "💰 Paquetes de monedas")
+			section(10, "💰 Monedas, ⭐ estrellas y 🎨 skins exclusivas")
 			-- tarjetas en cuadrícula con etiqueta de valor (como las tiendas de los simuladores)
 			local grid = new("Frame", { Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 				LayoutOrder = 11, Parent = panelContent }, {
@@ -384,7 +384,8 @@ Panels.Shop = {
 					continue -- las casillas se compran en el panel de Mascotas (y los viajes en la plataforma)
 				end
 				n += 1
-				local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(70, 200, 90), LayoutOrder = n, Parent = grid },
+				local special = product.Stars or product.Skin
+				local card = new("Frame", { BackgroundColor3 = special and Color3.fromRGB(150, 90, 230) or Color3.fromRGB(70, 200, 90), LayoutOrder = n, Parent = grid },
 					{ corner(16), stroke(3), shade(0.35) })
 				-- rayos de fondo
 				new("Frame", { Size = UDim2.fromScale(0.9, 0.62), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04),
@@ -394,11 +395,13 @@ Panels.Shop = {
 				})
 				text({ Size = UDim2.fromScale(0.62, 0.42), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12),
 					Text = product.Icon, StrokeThickness = 0, Parent = card })
-				local amount = product.Coins and ("+" .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
+				local amount = product.Coins and ("💰 +" .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
+					or product.Stars and ("⭐ +" .. product.Stars)
+					or product.Skin and (Config.Skins[product.Skin].Name .. " (" .. Config.Rarities[Config.Skins[product.Skin].Rarity].Name .. ")")
 					or product.Name
 				local tagPill = new("Frame", { Size = UDim2.new(0.9, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56),
 					BackgroundColor3 = Color3.fromRGB(30, 80, 40), BackgroundTransparency = 0.25, Parent = card }, { corner(13) })
-				text({ Size = UDim2.new(1, -10, 0.86, 0), Position = UDim2.new(0, 5, 0.07, 0), Text = "💰 " .. amount, Parent = tagPill })
+				text({ Size = UDim2.new(1, -10, 0.86, 0), Position = UDim2.new(0, 5, 0.07, 0), Text = amount, Parent = tagPill })
 				button({ Size = UDim2.new(0.9, 0, 0, 38), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
 					Color = Color3.fromRGB(90, 220, 60), Text = ROBUX .. " " .. product.Robux, Parent = card }, function()
 					promptProduct(product)
@@ -465,6 +468,22 @@ Panels.Weapons = {
 local deleteMode = false
 local guideMode = false
 local fuseMode = false
+local skinMode = false -- v21: poner/quitar skins
+local selectedSkin = nil -- id de skin elegida, o "REMOVE"
+
+local function skinSig(s)
+	local parts = {}
+	for id, n in pairs(s.SkinInv or {}) do
+		table.insert(parts, id .. n)
+	end
+	for _, pet in ipairs(s.Pets) do
+		if pet.S then
+			table.insert(parts, pet.U .. pet.S)
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
 
 local function renderFuse(s)
 	local counts = {}
@@ -564,7 +583,7 @@ Panels.Pets = {
 	sig = function(s)
 		return #s.Pets .. ":" .. table.concat(s.Equipped, ",") .. ":" .. s.MaxEquipped .. tostring(deleteMode) .. tostring(guideMode)
 			.. tostring(fuseMode) .. ":" .. (s.Pets[#s.Pets] and s.Pets[#s.Pets].U or 0)
-			.. ":" .. tostring(s.ExtraSlots)
+			.. ":" .. tostring(s.ExtraSlots) .. tostring(skinMode) .. tostring(selectedSkin) .. skinSig(s)
 	end,
 	render = function(s)
 		panelTitle.Text = "🐾 Mascotas  " .. #s.Equipped .. "/" .. s.MaxEquipped .. " equipadas  •  " .. #s.Pets .. "/" .. s.MaxPets
@@ -643,8 +662,61 @@ Panels.Pets = {
 				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = slotRow })
 		end
 
+		-- 🎨 SKINS: elige una de tu inventario y toca una mascota para ponérsela
+		local inv = s.SkinInv or {}
+		local owned = {}
+		local totalSkins = 0
+		for id, n in pairs(inv) do
+			if n > 0 and Config.Skins[id] then
+				table.insert(owned, id)
+				totalSkins += n
+			end
+		end
+		table.sort(owned, function(a, b)
+			return Config.Rarities[Config.Skins[a].Rarity].Order > Config.Rarities[Config.Skins[b].Rarity].Order
+		end)
+		local skinRow = row(3, skinMode and 112 or 54, Color3.fromRGB(80, 50, 110))
+		button({ Size = UDim2.new(0.3, -8, 0, 42), Position = UDim2.fromOffset(6, 6), Color = skinMode and GOLD or Color3.fromRGB(170, 90, 255),
+			Text = skinMode and "↩️ Listo" or ("🎨 Skins (" .. totalSkins .. ")"), Parent = skinRow }, function()
+			skinMode = not skinMode
+			selectedSkin = nil
+			deleteMode = false
+			UI.Refresh(true)
+		end)
+		if not skinMode then
+			text({ Size = UDim2.new(0.68, -10, 0, 36), Position = UDim2.new(0.31, 0, 0, 9), TextXAlignment = Enum.TextXAlignment.Left,
+				Text = "Las skins salen del 🥚 Huevo de Skins de cada isla (se paga con ⭐)", Parent = skinRow })
+		else
+			text({ Size = UDim2.new(0.68, -10, 0, 36), Position = UDim2.new(0.31, 0, 0, 9), TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = Color3.fromRGB(255, 230, 140),
+				Text = selectedSkin and "👉 Ahora toca una mascota" or "1) Elige una skin  2) toca una mascota", Parent = skinRow })
+			local list = new("ScrollingFrame", { Size = UDim2.new(1, -12, 0, 54), Position = UDim2.fromOffset(6, 52), BackgroundTransparency = 1,
+				BorderSizePixel = 0, ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X,
+				CanvasSize = UDim2.new(), Parent = skinRow }, {
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local function chip(order, label, color, key)
+				local b = button({ Size = UDim2.fromOffset(150, 46), LayoutOrder = order, Color = selectedSkin == key and GOLD or color,
+					Text = label, Parent = list }, function()
+					selectedSkin = selectedSkin ~= key and key or nil
+					UI.Refresh(true)
+				end)
+				return b
+			end
+			chip(0, "❌ Quitar skin", Color3.fromRGB(120, 60, 70), "REMOVE")
+			if #owned == 0 then
+				text({ Size = UDim2.fromOffset(320, 46), LayoutOrder = 1, Text = "Aún no tienes skins: ¡abre un Huevo de Skins!", Parent = list })
+			end
+			for k, id in ipairs(owned) do
+				local sk = Config.Skins[id]
+				local rc = Config.Rarities[sk.Rarity]
+				local b = chip(k, sk.Icon .. " " .. sk.Name .. " x" .. inv[id], rc.Color:Lerp(Color3.new(0, 0, 0), 0.35), id)
+				b:FindFirstChildOfClass("UIStroke").Color = rc.Color
+			end
+		end
+
 		local grid = new("Frame", { Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
-			LayoutOrder = 3, Parent = panelContent }, {
+			LayoutOrder = 4, Parent = panelContent }, {
 			new("UIGridLayout", { CellSize = UDim2.fromOffset(104, 120), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = panelContent })
@@ -661,17 +733,26 @@ Panels.Pets = {
 			if ea ~= eb then
 				return ea
 			end
-			return Config.PetValue(a.I, a.G) > Config.PetValue(b.I, b.G)
+			return Config.PetValue(a.I, a.G, a.S) > Config.PetValue(b.I, b.G, b.S)
 		end)
 		if #sorted == 0 then
-			text({ Size = UDim2.new(1, -10, 0, 40), Text = "Aún no tienes mascotas: ¡abre un huevo! 🥚", LayoutOrder = 4, Parent = panelContent })
+			text({ Size = UDim2.new(1, -10, 0, 40), Text = "Aún no tienes mascotas: ¡abre un huevo! 🥚", LayoutOrder = 5, Parent = panelContent })
 		end
 		for i, pet in ipairs(sorted) do
 			local def = Config.Pets[pet.I]
 			local rarity = Config.Rarities[def.Rarity]
 			local equipped = table.find(s.Equipped, pet.U) ~= nil
 			local card = button({ Size = UDim2.fromOffset(104, 120), LayoutOrder = i, Color = Color3.fromRGB(50, 54, 80), Parent = grid }, function()
-				if deleteMode then
+				if skinMode then
+					if selectedSkin == "REMOVE" then
+						action("RemoveSkin", pet.U)
+					elseif selectedSkin then
+						action("ApplySkin", pet.U, selectedSkin)
+						selectedSkin = (inv[selectedSkin] or 0) > 1 and selectedSkin or nil
+					else
+						Effects.Toast("Primero elige una skin arriba 🎨", "info")
+					end
+				elseif deleteMode then
 					if equipped then
 						Effects.Toast("Desequípala antes de borrarla", "warn")
 					else
@@ -690,18 +771,22 @@ Panels.Pets = {
 			border.Transparency = 0
 			-- ícono 3D de la mascota (si falla, queda el emoji)
 			local look = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundTransparency = 1, Parent = card })
-			if not PetVisuals.Preview(look, pet.I, pet.G) then
+			if not PetVisuals.Preview(look, pet.I, pet.G, nil, pet.S) then
 				text({ Size = UDim2.fromScale(1, 1), Text = def.Icon, Parent = look })
 			end
 			text({ Size = UDim2.new(1, 0, 0.18, 0), Position = UDim2.fromScale(0, 0.5), Text = (pet.G and "✨" or "") .. def.Name,
 				TextColor3 = pet.G and Color3.fromRGB(255, 220, 90) or nil, Parent = card })
 			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.68), Text = rarity.Name, TextColor3 = rarity.Color, Parent = card })
 			local perk = perkText(def.Rarity)
-			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "" .. Util.Boost(Config.PetValue(pet.I, pet.G)) .. ""
+			text({ Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.84), Text = "" .. Util.Boost(Config.PetValue(pet.I, pet.G, pet.S)) .. ""
 				.. (perk ~= "" and (" " .. perk) or ""),
 				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = card })
 			if equipped then
 				text({ Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(2, 2), Text = "✅", Parent = card })
+			end
+			if pet.S and Config.Skins[pet.S] then
+				local sk = Config.Skins[pet.S]
+				text({ Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -28, 0, 2), Text = sk.Icon, Parent = card })
 			end
 		end
 	end,
@@ -759,6 +844,89 @@ Panels.Egg = {
 			Text = autoHatch and "⏹️ Parar auto" or "🔄 Auto abrir", Parent = bar }, function()
 			autoHatch = not autoHatch
 			UI.Refresh(true)
+		end)
+	end,
+}
+
+---------------------------------------------------------------------------
+-- Panel: Huevo de SKINS (se paga con ⭐; probabilidades siempre visibles)
+---------------------------------------------------------------------------
+local function bestPet(s)
+	local best
+	for _, uid in ipairs(s.Equipped) do
+		for _, pet in ipairs(s.Pets) do
+			if pet.U == uid and Config.Pets[pet.I] and (not best or Config.PetValue(pet.I, pet.G) > Config.PetValue(best.I, best.G)) then
+				best = pet
+			end
+		end
+	end
+	return best or { I = "Bunny" }
+end
+
+-- Revelación: tu mejor mascota ya con la skin puesta
+local function revealSkin(skinId)
+	local sk = Config.Skins[skinId]
+	local rc = Config.Rarities[sk.Rarity]
+	local s = Client.State
+	local overlay = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 60,
+		Parent = gui })
+	local card = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 420),
+		BackgroundColor3 = rc.Color:Lerp(Color3.new(0, 0, 0), 0.55), ZIndex = 61, Parent = overlay }, { corner(20), stroke(4) })
+	card:FindFirstChildOfClass("UIStroke").Color = rc.Color
+	local look = new("Frame", { Size = UDim2.new(1, -20, 0, 250), Position = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 62, Parent = card })
+	local pet = s and bestPet(s) or { I = "Bunny" }
+	PetVisuals.Preview(look, pet.I, pet.G, { ZIndex = 62 }, skinId)
+	text({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 262), Text = sk.Icon .. " " .. sk.Name, ZIndex = 62, Parent = card })
+	text({ Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 306), Text = rc.Name .. "  •  +" .. math.floor(Config.SkinBonus[sk.Rarity] * 100) .. "% a la mascota",
+		TextColor3 = rc.Color, ZIndex = 62, Parent = card })
+	local ok = button({ Size = UDim2.new(1, -40, 0, 52), Position = UDim2.new(0, 20, 1, -66), Color = GREEN, Text = "¡Genial! (póntela en 🐾 Mascotas)",
+		Parent = card }, function()
+		overlay:Destroy()
+	end)
+	ok.ZIndex = 63
+	local scale = new("UIScale", { Scale = 0.3, Parent = card })
+	tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	Effects.Play(rc.Order >= 5 and "Rare" or "Reveal")
+	if rc.Order >= 4 then
+		Effects.Confetti()
+	end
+end
+
+Panels.SkinEgg = {
+	title = "🎨 Huevo de Skins",
+	sig = function(s)
+		return tostring(s.Stars or 0) .. s.Zone .. skinSig(s)
+	end,
+	render = function(s)
+		local egg = Config.SkinEggById[current.eggId]
+		panelTitle.Text = "🎨 " .. egg.Name .. "  —  ⭐ " .. egg.Stars
+		listLayout(6)
+		if egg.Zone > s.Zone then
+			text({ Size = UDim2.new(1, -10, 0, 34), Text = "🔒 Desbloquea " .. Config.Zones[egg.Zone].Name .. " para abrir este huevo",
+				TextColor3 = Color3.fromRGB(255, 120, 100), LayoutOrder = 0, Parent = panelContent })
+		end
+		text({ Size = UDim2.new(1, -10, 0, 44), LayoutOrder = 1, TextColor3 = Color3.fromRGB(220, 220, 240),
+			Text = "Una skin cambia el color y el brillo de UNA mascota y le da un bonus extra de orbes.\n⭐ Las estrellas salen de los JEFES y de la lluvia de orbes.",
+			Parent = panelContent })
+		section(2, "Probabilidades")
+		for i, entry in ipairs(egg.Skins) do
+			local sk = Config.Skins[entry.Skin]
+			local rc = Config.Rarities[sk.Rarity]
+			local r = row(2 + i, 44)
+			text({ Size = UDim2.new(0.6, 0, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0),
+				Text = sk.Icon .. " " .. sk.Name .. "  (+" .. math.floor(Config.SkinBonus[sk.Rarity] * 100) .. "%)" .. (sk.Fx and "  ✨" or ""),
+				TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+			text({ Size = UDim2.new(0.38, 0, 0.8, 0), Position = UDim2.new(0.6, 0, 0.1, 0), Text = rc.Name .. "  " .. string.format("%g%%", entry.Chance),
+				TextColor3 = rc.Color, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
+		end
+		local bar = new("Frame", { Size = UDim2.new(1, -10, 0, 56), BackgroundTransparency = 1, LayoutOrder = 30, Parent = panelContent })
+		local can = (s.Stars or 0) >= egg.Stars and egg.Zone <= s.Zone
+		button({ Size = UDim2.new(0.5, -4, 1, 0), Position = UDim2.fromScale(0.25, 0), Color = can and Color3.fromRGB(170, 90, 255) or GRAY,
+			Text = "Abrir  ⭐ " .. egg.Stars .. "   (tienes " .. (s.Stars or 0) .. ")", Parent = bar }, function()
+			local res = action("HatchSkin", egg.Id)
+			if res and res.ok then
+				revealSkin(res.skin)
+			end
 		end)
 	end,
 }
@@ -1148,6 +1316,12 @@ function UI.Open(name, eggId)
 	scale.Scale = 0.6 * UI.PanelScale
 	tween(scale, 0.25, { Scale = UI.PanelScale }, Enum.EasingStyle.Back)
 	UI.Refresh(true)
+end
+
+function UI.OpenSkinEgg(eggId)
+	if not current or current.eggId ~= eggId then
+		UI.Open("SkinEgg", eggId)
+	end
 end
 
 function UI.OpenEgg(eggId)

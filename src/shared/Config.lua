@@ -324,13 +324,90 @@ Config.Pets = {
 Config.FuseCount = 5
 Config.GoldenMult = 2.5
 
--- Valor real de una mascota (normal o dorada)
-function Config.PetValue(petId, golden)
+-- Valor real de una mascota (normal o dorada, con o sin skin)
+function Config.PetValue(petId, golden, skinId)
 	local def = Config.Pets[petId]
 	if not def then
 		return 0
 	end
-	return def.Boost * (golden and Config.GoldenMult or 1)
+	local skin = skinId and Config.Skins[skinId]
+	return def.Boost * (golden and Config.GoldenMult or 1) * (1 + (skin and Config.SkinBonus[skin.Rarity] or 0))
+end
+
+---------------------------------------------------------------------------
+-- v21: SKINS DE MASCOTAS. Se ganan en el HUEVO DE SKINS de cada isla (se paga con ⭐
+-- estrellas de los jefes y de la lluvia). Una skin se le PONE a una mascota: cambia su
+-- color/material, le da un efecto y un pequeño bonus extra de orbes. Si sacas la skin o
+-- borras la mascota, la skin vuelve a tu inventario. Las más exclusivas: tienda Robux.
+---------------------------------------------------------------------------
+Config.SkinBonus = { Common = 0.03, Uncommon = 0.05, Rare = 0.08, Epic = 0.12, Legendary = 0.2, Mythic = 0.35, Secret = 0.6 }
+local rgb = Color3.fromRGB
+-- Tint = color nuevo · Mat = material · Fx = efecto (Sparkle, Fire, Smoke, Snow) · FxColor · Rainbow = colores que cambian
+Config.Skins = {
+	-- Pradera
+	Mint = { Name = "Menta", Icon = "🌿", Rarity = "Common", Tint = rgb(150, 240, 190) },
+	Bubblegum = { Name = "Chicle", Icon = "🩷", Rarity = "Uncommon", Tint = rgb(255, 150, 210) },
+	Honey = { Name = "Miel", Icon = "🍯", Rarity = "Rare", Tint = rgb(255, 195, 60), Mat = "SmoothPlastic", Fx = "Sparkle", FxColor = rgb(255, 230, 90) },
+	Lotus = { Name = "Flor de Loto", Icon = "🪷", Rarity = "Epic", Tint = rgb(255, 210, 235), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(255, 140, 200) },
+	-- Desierto
+	Sandstone = { Name = "Arenisca", Icon = "🏜️", Rarity = "Common", Tint = rgb(225, 185, 120), Mat = "Sandstone" },
+	Turquoise = { Name = "Turquesa", Icon = "🔷", Rarity = "Uncommon", Tint = rgb(60, 210, 200) },
+	Pharaoh = { Name = "Faraón", Icon = "🏺", Rarity = "Rare", Tint = rgb(255, 200, 70), Mat = "Metal", Fx = "Sparkle", FxColor = rgb(80, 160, 255) },
+	Mirage = { Name = "Espejismo", Icon = "🌅", Rarity = "Epic", Tint = rgb(255, 150, 80), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(255, 200, 120) },
+	-- Glaciar
+	Snow = { Name = "Nieve", Icon = "⛄", Rarity = "Common", Tint = rgb(245, 250, 255), Fx = "Snow" },
+	Frost = { Name = "Escarcha", Icon = "🧊", Rarity = "Uncommon", Tint = rgb(170, 220, 255), Mat = "Ice" },
+	Aurora = { Name = "Aurora", Icon = "🌌", Rarity = "Rare", Tint = rgb(90, 230, 190), Fx = "Sparkle", FxColor = rgb(190, 120, 255) },
+	CrystalSkin = { Name = "Cristal", Icon = "💎", Rarity = "Epic", Tint = rgb(130, 240, 255), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(200, 255, 255) },
+	-- Volcán
+	Ash = { Name = "Ceniza", Icon = "🌫️", Rarity = "Common", Tint = rgb(120, 115, 115), Mat = "Slate" },
+	Ember = { Name = "Brasa", Icon = "🔥", Rarity = "Uncommon", Tint = rgb(255, 120, 40), Fx = "Fire", FxColor = rgb(255, 120, 20) },
+	Obsidian = { Name = "Obsidiana", Icon = "🖤", Rarity = "Rare", Tint = rgb(35, 25, 45), Mat = "Glass", Fx = "Sparkle", FxColor = rgb(255, 60, 60) },
+	Inferno = { Name = "Infierno", Icon = "☄️", Rarity = "Legendary", Tint = rgb(255, 90, 20), Mat = "Neon", Fx = "Fire", FxColor = rgb(255, 160, 30) },
+	-- Cosmos
+	NebulaPink = { Name = "Nebulosa Rosa", Icon = "🌸", Rarity = "Uncommon", Tint = rgb(240, 120, 220) },
+	Starlight = { Name = "Luz de Estrellas", Icon = "✨", Rarity = "Rare", Tint = rgb(235, 235, 255), Fx = "Sparkle", FxColor = rgb(255, 255, 200) },
+	Galaxy = { Name = "Galaxia", Icon = "🌠", Rarity = "Epic", Tint = rgb(70, 40, 140), Fx = "Sparkle", FxColor = rgb(150, 200, 255) },
+	VoidSkin = { Name = "Vacío", Icon = "🕳️", Rarity = "Legendary", Tint = rgb(15, 10, 25), Mat = "Neon", Fx = "Smoke", FxColor = rgb(170, 80, 255) },
+	-- Bosque
+	Moss = { Name = "Musgo", Icon = "🍀", Rarity = "Uncommon", Tint = rgb(90, 170, 80), Mat = "Grass" },
+	Firefly = { Name = "Luciérnaga", Icon = "💫", Rarity = "Rare", Tint = rgb(60, 90, 60), Fx = "Sparkle", FxColor = rgb(230, 255, 90) },
+	Spirit = { Name = "Espíritu", Icon = "👻", Rarity = "Epic", Tint = rgb(150, 255, 200), Mat = "ForceField", Fx = "Smoke", FxColor = rgb(150, 255, 200) },
+	Ancient = { Name = "Ancestral", Icon = "🌳", Rarity = "Legendary", Tint = rgb(130, 90, 55), Mat = "Wood", Fx = "Sparkle", FxColor = rgb(170, 255, 90) },
+	-- Dulce
+	CandySkin = { Name = "Caramelo", Icon = "🍬", Rarity = "Uncommon", Tint = rgb(255, 120, 170) },
+	Chocolate = { Name = "Chocolate", Icon = "🍫", Rarity = "Rare", Tint = rgb(110, 65, 40), Fx = "Sparkle", FxColor = rgb(255, 230, 200) },
+	Gummy = { Name = "Gomita", Icon = "🍭", Rarity = "Epic", Tint = rgb(255, 70, 90), Mat = "Glass" },
+	Sprinkles = { Name = "Chispitas", Icon = "🌈", Rarity = "Legendary", Rainbow = true, Fx = "Sparkle" },
+	-- Celestial
+	Cloud = { Name = "Nube", Icon = "☁️", Rarity = "Rare", Tint = rgb(250, 252, 255), Fx = "Smoke", FxColor = rgb(255, 255, 255) },
+	Angel = { Name = "Ángel", Icon = "😇", Rarity = "Epic", Tint = rgb(255, 250, 235), Fx = "Sparkle", FxColor = rgb(255, 220, 90) },
+	DivineGold = { Name = "Oro Divino", Icon = "👑", Rarity = "Legendary", Tint = rgb(255, 205, 60), Mat = "Metal", Fx = "Sparkle", FxColor = rgb(255, 240, 150) },
+	Prism = { Name = "Prisma Celestial", Icon = "🔮", Rarity = "Mythic", Rainbow = true, Mat = "Neon", Fx = "Sparkle" },
+	-- EXCLUSIVAS de la tienda (Robux): no salen en huevos
+	BlueFire = { Name = "Fuego Azul", Icon = "💙", Rarity = "Mythic", Tint = rgb(60, 140, 255), Mat = "Neon", Fx = "Fire", FxColor = rgb(80, 160, 255), Exclusive = true },
+	LivingGalaxy = { Name = "Galaxia Viva", Icon = "🌌", Rarity = "Mythic", Rainbow = true, Tint = rgb(60, 30, 130), Fx = "Sparkle", Exclusive = true },
+	RoyalGhost = { Name = "Fantasma Real", Icon = "👑", Rarity = "Secret", Tint = rgb(190, 140, 255), Mat = "ForceField", Fx = "Smoke", FxColor = rgb(200, 150, 255), Exclusive = true },
+}
+-- Un huevo de skins por isla (precio en ⭐). Probabilidades siempre visibles.
+Config.SkinEggs = {
+	{ Id = "SkinMeadow", Zone = 1, Stars = 8, Skins = { { Skin = "Mint", Chance = 55 }, { Skin = "Bubblegum", Chance = 30 }, { Skin = "Honey", Chance = 12 }, { Skin = "Lotus", Chance = 3 } } },
+	{ Id = "SkinDesert", Zone = 2, Stars = 10, Skins = { { Skin = "Sandstone", Chance = 55 }, { Skin = "Turquoise", Chance = 30 }, { Skin = "Pharaoh", Chance = 12 }, { Skin = "Mirage", Chance = 3 } } },
+	{ Id = "SkinIce", Zone = 3, Stars = 12, Skins = { { Skin = "Snow", Chance = 55 }, { Skin = "Frost", Chance = 30 }, { Skin = "Aurora", Chance = 12 }, { Skin = "CrystalSkin", Chance = 3 } } },
+	{ Id = "SkinVolcano", Zone = 4, Stars = 15, Skins = { { Skin = "Ash", Chance = 55 }, { Skin = "Ember", Chance = 31 }, { Skin = "Obsidian", Chance = 12 }, { Skin = "Inferno", Chance = 2 } } },
+	{ Id = "SkinCosmos", Zone = 5, Stars = 20, Skins = { { Skin = "NebulaPink", Chance = 58 }, { Skin = "Starlight", Chance = 30 }, { Skin = "Galaxy", Chance = 10 }, { Skin = "VoidSkin", Chance = 2 } } },
+	{ Id = "SkinForest", Zone = 6, Stars = 25, Skins = { { Skin = "Moss", Chance = 58 }, { Skin = "Firefly", Chance = 30 }, { Skin = "Spirit", Chance = 10 }, { Skin = "Ancient", Chance = 2 } } },
+	{ Id = "SkinCandy", Zone = 7, Stars = 30, Skins = { { Skin = "CandySkin", Chance = 58 }, { Skin = "Chocolate", Chance = 30 }, { Skin = "Gummy", Chance = 10 }, { Skin = "Sprinkles", Chance = 2 } } },
+	{ Id = "SkinSky", Zone = 8, Stars = 40, Skins = { { Skin = "Cloud", Chance = 60 }, { Skin = "Angel", Chance = 30 }, { Skin = "DivineGold", Chance = 9 }, { Skin = "Prism", Chance = 1 } } },
+}
+Config.SkinEggById = {}
+for _, egg in ipairs(Config.SkinEggs) do
+	egg.Name = "Huevo de Skins " .. Config.Zones[egg.Zone].Name
+	egg.Color = Config.Zones[egg.Zone].Color
+	Config.SkinEggById[egg.Id] = egg
+end
+function Config.SkinEggPos(i)
+	return Config.ZoneCenter(i) + Vector3.new(48, 0, 48)
 end
 
 -- Los huevos se compran SOLO con monedas del juego. Las probabilidades se
@@ -457,6 +534,13 @@ Config.DevProducts = {
 	-- Casillas de mascota (permanentes). Se muestran en el panel de Mascotas.
 	{ Key = "Slot1", Id = 0, Icon = "🐾", Name = "+1 casilla de mascota", Slots = 1, Robux = 49 },
 	{ Key = "Slot2", Id = 0, Icon = "🐾", Name = "+2 casillas de mascota", Slots = 2, Robux = 89 },
+	-- ⭐ Estrellas (para el huevo de skins). Se ocultan donde los ítems aleatorios pagados están restringidos.
+	{ Key = "StarsS", Id = 0, Icon = "⭐", Name = "Puñado de estrellas", Stars = 15, Robux = 35, Random = true },
+	{ Key = "StarsL", Id = 0, Icon = "🌟", Name = "Saco de estrellas", Stars = 80, Robux = 149, Random = true },
+	-- Skins EXCLUSIVAS (no salen en ningún huevo)
+	{ Key = "SkinBlueFire", Id = 0, Icon = "💙", Name = "Skin Fuego Azul", Skin = "BlueFire", Robux = 129 },
+	{ Key = "SkinLivingGalaxy", Id = 0, Icon = "🌌", Name = "Skin Galaxia Viva", Skin = "LivingGalaxy", Robux = 129 },
+	{ Key = "SkinRoyalGhost", Id = 0, Icon = "👑", Name = "Skin Fantasma Real", Skin = "RoyalGhost", Robux = 249 },
 	-- Un viaje en la plataforma de teletransporte (si no tienes el pase)
 	{ Key = "TeleportOnce", Id = 0, Icon = "🌀", Name = "Viaje de teletransporte", Teleport = true, Robux = 9 },
 }
