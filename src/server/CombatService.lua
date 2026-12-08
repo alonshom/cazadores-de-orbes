@@ -425,13 +425,47 @@ local function buildTool(def, skin)
 				CFrame.new(0, 2.6, side * 0.32) * CFrame.Angles(side * 0.6, 0, 0))
 		end
 		ball(Vector3.new(0, 2.6, 0), 0.28, Color3.fromRGB(60, 200, 90), MAT.SmoothPlastic)
+
+	elseif def.Style == "Boomerang" then
+		-- Bumerán lunar: dos brazos en "V" con franjas brillantes y una gema en el codo
+		for _, side in ipairs({ -1, 1 }) do
+			add({ Size = Vector3.new(0.24, 2.1, 0.6), Color = def.Color, Material = MAT.SmoothPlastic },
+				CFrame.new(0, 0.85, side * 0.5) * CFrame.Angles(side * 0.55, 0, 0))
+			add({ Size = Vector3.new(0.26, 1.4, 0.16), Color = Color3.fromRGB(120, 200, 255), Material = MAT.Neon },
+				CFrame.new(0, 0.95, side * 0.55) * CFrame.Angles(side * 0.55, 0, 0))
+		end
+		ball(Vector3.new(0, 1.85, 0), 0.5, Color3.fromRGB(120, 200, 255), MAT.Neon)
+		cyl(1.85, 0.1, 0.75, GOLD, MAT.Metal)
+
+	elseif def.Style == "Blaster" then
+		-- Blaster espacial: mango, cuerpo con aletas, cañón y punta de energía
+		grip(-0.6, 0.3, 0.3, Color3.fromRGB(45, 45, 60), def.Color)
+		add({ Size = Vector3.new(0.55, 2.2, 0.8), Color = Color3.fromRGB(235, 238, 245), Material = MAT.SmoothPlastic }, CFrame.new(0, 1.25, -0.25))
+		add({ Size = Vector3.new(0.6, 1.6, 0.18), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, 1.25, -0.72))
+		cyl(2.7, 1.0, 0.38, Color3.fromRGB(70, 75, 95), MAT.Metal)
+		ball(Vector3.new(0, 3.25, 0), 0.42, def.Color, MAT.Neon)
+		for _, side in ipairs({ -1, 1 }) do
+			add({ Size = Vector3.new(0.12, 0.8, 0.5), Color = def.Color, Material = MAT.SmoothPlastic },
+				CFrame.new(side * 0.3, 0.5, -0.45) * CFrame.Angles(0, 0, side * 0.4))
+		end
+
+	elseif def.Style == "Cannon" then
+		-- Cañón de confeti: tubo ancho a rayas de colores y boca brillante
+		grip(-0.6, 0.3, 0.3, Color3.fromRGB(60, 40, 70), def.Color)
+		local cols = { Color3.fromRGB(255, 90, 160), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 220, 70), Color3.fromRGB(130, 240, 110) }
+		for k = 0, 4 do
+			cyl(0.7 + k * 0.45, 0.45, 0.95 + k * 0.06, cols[k % 4 + 1], MAT.SmoothPlastic)
+		end
+		cyl(3.05, 0.2, 1.35, Color3.fromRGB(255, 215, 80), MAT.Metal)
+		cyl(3.1, 0.06, 1.05, Color3.fromRGB(255, 240, 250), MAT.Neon)
 	end
 
 	-- estela del golpe (se enciende solo al atacar)
 	local tipPos = ({ Stick = Vector3.new(0, 3, 0), Sword = Vector3.new(0, 4.6, 0), Katana = Vector3.new(0, 4.7, -0.4),
 		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8), Khopesh = Vector3.new(0, 4.2, -1.0),
 		Spear = Vector3.new(0, 5.3, 0), Axe = Vector3.new(0, 3.1, 0), Staff = Vector3.new(0, 4.1, 0),
-		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9), Bow = Vector3.new(0, 2.6, 0.6) })[def.Style] or Vector3.new(0, 3, 0)
+		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9), Bow = Vector3.new(0, 2.6, 0.6),
+		Boomerang = Vector3.new(0, 1.9, 0), Blaster = Vector3.new(0, 3.3, 0), Cannon = Vector3.new(0, 3.1, 0) })[def.Style] or Vector3.new(0, 3, 0)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TrailBase"
 	a0.Position = Vector3.new(0, 1.2, 0)

@@ -33,6 +33,14 @@ local pickFrame
 local endFrame
 local inLobby, inMatch = false, false
 local myItem, itemReadyAt, itemCooldown = nil, 0, 1
+local myWeapon
+local matchPhase = ""
+local aiming, sprintHeld = false, false
+local stamina, staminaAt, tired = 100, 0, false
+local staminaFill, sprintBtn, aimBtn, hintLabel
+local miraGui, mira
+local mouseHidden = false
+local baseFov = 70
 
 local function new(class, props, children)
 	local inst = Instance.new(class)
@@ -235,6 +243,34 @@ local function build()
 	itemBtn.MouseButton1Click:Connect(function()
 		CompUI.UseItem()
 	end)
+	-- barra de energía (correr)
+	local bar = new("Frame", { Size = UDim2.fromOffset(240, 16), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -116),
+		BackgroundColor3 = rgb(20, 20, 35), BackgroundTransparency = 0.25, Parent = hud }, { corner(8), stroke(2) })
+	staminaFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(255, 220, 80), Parent = bar }, { corner(8) })
+	label({ Size = UDim2.fromOffset(30, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Text = "⚡", StrokeThickness = 0,
+		Parent = bar })
+	-- ayuda de teclas (PC) o botones (celular)
+	hintLabel = label({ Size = UDim2.fromOffset(640, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12),
+		Text = "🖱️ Clic: atacar  ·  Clic derecho: APUNTAR  ·  Shift: CORRER  ·  Espacio: saltar  ·  Q: objeto", TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = rgb(230, 230, 245), Parent = hud })
+	sprintBtn = new("TextButton", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -266, 1, -40),
+		BackgroundColor3 = rgb(70, 110, 70), Text = "", Visible = false, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(3) })
+	label({ Size = UDim2.fromScale(0.8, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Text = "🏃", StrokeThickness = 0,
+		Parent = sprintBtn })
+	aimBtn = new("TextButton", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -160, 1, -156),
+		BackgroundColor3 = rgb(110, 60, 60), Text = "", Visible = false, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(3) })
+	label({ Size = UDim2.fromScale(0.8, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Text = "🎯", StrokeThickness = 0,
+		Parent = aimBtn })
+	-- mira (sin escala, para quedar justo donde apunta el mouse)
+	miraGui = new("ScreenGui", { Name = "CompMira", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 20, Parent = player:WaitForChild("PlayerGui") })
+	mira = new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false, Parent = miraGui })
+	for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+		new("Frame", { Name = "Raya", Size = d[1] == 0 and UDim2.fromOffset(3, 10) or UDim2.fromOffset(10, 3), AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, d[1] * 11, 0.5, d[2] * 11), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = mira },
+			{ new("UIStroke", { Thickness = 1, Color = Color3.new(0, 0, 0) }) })
+	end
+	new("Frame", { Name = "Punto", Size = UDim2.fromOffset(4, 4), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = mira }, { corner(2), new("UIStroke", { Thickness = 1, Color = Color3.new(0, 0, 0) }) })
 
 	bigLabel = label({ Size = UDim2.fromOffset(700, 110), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.34), Text = "",
 		Visible = false, StrokeThickness = 4, Parent = gui })
@@ -442,7 +478,13 @@ end
 -- punto al que apuntas: ignora tu personaje, mascotas, textos y paredes invisibles
 local function aimPoint()
 	local cam = workspace.CurrentCamera
-	local ray = cam:ScreenPointToRay(mouse.X, mouse.Y)
+	local ray
+	if aiming then
+		local vp = cam.ViewportSize
+		ray = cam:ViewportPointToRay(vp.X / 2, vp.Y / 2)
+	else
+		ray = cam:ScreenPointToRay(mouse.X, mouse.Y)
+	end
 	local exclude = { player.Character, workspace:FindFirstChild("ClientPets"), workspace:FindFirstChild("CompFloats"), cam }
 	local comp = workspace:FindFirstChild("Competitivo")
 	if comp and comp:FindFirstChild("CompEfectos") then
@@ -508,10 +550,218 @@ end
 ---------------------------------------------------------------------------
 -- Mensajes del servidor
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Apuntar, correr, animaciones y efectos
+---------------------------------------------------------------------------
+local function myHum()
+	local ch = player.Character
+	return ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart")
+end
+
+local function stopAim()
+	if not aiming then
+		return
+	end
+	aiming = false
+	remote:FireServer("Aim", false)
+	local hum = myHum()
+	if hum then
+		hum.CameraOffset = Vector3.zero
+		hum.AutoRotate = true
+	end
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	if aimBtn then
+		aimBtn.BackgroundColor3 = rgb(110, 60, 60)
+	end
+end
+
+local function startAim()
+	if aiming or not inMatch or matchPhase ~= "Fight" or not myWeapon or myWeapon.Kind == "Melee" then
+		return
+	end
+	local hum = myHum()
+	if not hum then
+		return
+	end
+	aiming = true
+	remote:FireServer("Aim", true)
+	hum.CameraOffset = Vector3.new(1.8, 0.4, 0)
+	hum.AutoRotate = false
+	if aimBtn then
+		aimBtn.BackgroundColor3 = rgb(220, 70, 70)
+	end
+end
+
+local function setSprint(on)
+	if sprintHeld == on then
+		return
+	end
+	sprintHeld = on
+	remote:FireServer("Sprint", on)
+	if sprintBtn then
+		sprintBtn.BackgroundColor3 = on and rgb(90, 200, 90) or rgb(70, 110, 70)
+	end
+end
+
+-- Animación del brazo derecho (todos la ven: la hace cada cliente)
+-- cada clave: { tiempo, giro X (levantar), giro Y, giro Z (barrer), adelante/atrás }
+local ARM_KEYS = {
+	Slash = { { 0.07, 55, 0, 40, 0 }, { 0.18, -25, 0, -60, -0.3 }, { 0.34, 0, 0, 0, 0 } },
+	Thrust = { { 0.07, 5, 0, 0, 0.7 }, { 0.14, 0, 0, 0, -1.4 }, { 0.32, 0, 0, 0, 0 } },
+	Slam = { { 0.13, 85, 0, 0, 0.3 }, { 0.25, -55, 0, 0, -0.4 }, { 0.45, 0, 0, 0, 0 } },
+	Draw = { { 0.1, 6, 0, 0, 0.6 }, { 0.26, 6, 0, 0, 0.6 }, { 0.38, 0, 0, 0, 0 } },
+	Cast = { { 0.09, 45, 0, 0, -0.3 }, { 0.26, 38, 0, 0, -0.3 }, { 0.42, 0, 0, 0, 0 } },
+	Shoot = { { 0.04, 16, 0, 0, 0.45 }, { 0.16, 0, 0, 0, 0 } },
+	Throw = { { 0.1, 85, 0, -20, 0.5 }, { 0.2, -30, 0, 10, -0.7 }, { 0.38, 0, 0, 0, 0 } },
+}
+local armBase = setmetatable({}, { __mode = "k" })
+local armToken = setmetatable({}, { __mode = "k" })
+local function playArm(model, style)
+	local keys = ARM_KEYS[style]
+	local arm = typeof(model) == "Instance" and model:FindFirstChild("RightUpperArm")
+	local motor = arm and arm:FindFirstChild("RightShoulder")
+	if not keys or not motor or not motor:IsA("Motor6D") then
+		return
+	end
+	armBase[motor] = armBase[motor] or motor.C0
+	local base = armBase[motor]
+	local token = {}
+	armToken[motor] = token
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		if armToken[motor] ~= token or not motor.Parent then
+			conn:Disconnect()
+			return
+		end
+		local t = os.clock() - t0
+		local a, b = { 0, 0, 0, 0, 0 }, nil
+		for _, k in ipairs(keys) do
+			if t <= k[1] then
+				b = k
+				break
+			end
+			a = k
+		end
+		if not b then
+			motor.C0 = base
+			armToken[motor] = nil
+			conn:Disconnect()
+			return
+		end
+		local span = b[1] - a[1]
+		local u = span > 0 and math.clamp((t - a[1]) / span, 0, 1) or 1
+		u = u * u * (3 - 2 * u)
+		local function lerp(i)
+			return a[i] + (b[i] - a[i]) * u
+		end
+		motor.C0 = CFrame.new(0, 0, lerp(5)) * base * CFrame.Angles(math.rad(lerp(2)), math.rad(lerp(3)), math.rad(lerp(4)))
+	end)
+end
+
+local function fxPart(props, life)
+	floatFolder = floatFolder or new("Folder", { Name = "CompFloats", Parent = workspace })
+	props.Anchored = true
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	props.CastShadow = false
+	props.Parent = floatFolder
+	local p = new("Part", props)
+	task.delay(life or 0.5, function()
+		p:Destroy()
+	end)
+	return p
+end
+
+local function fade(p, time, extra)
+	local goal = { Transparency = 1 }
+	for k, v in pairs(extra or {}) do
+		goal[k] = v
+	end
+	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad), goal):Play()
+end
+
+local FX = {}
+function FX.Slash(cf, range, color)
+	-- arco brillante delante del que ataca
+	local r = math.max(range * 0.7, 4)
+	for i = -3, 3 do
+		local a = math.rad(i * 18)
+		local seg = 2 * r * math.sin(math.rad(9)) + 0.25
+		local p = fxPart({ Size = Vector3.new(0.18, 0.35, seg), Color = color or Color3.new(1, 1, 1), Material = Enum.Material.Neon, Transparency = 0.15,
+			CFrame = cf * CFrame.new(0, 0.6 - i * 0.12, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(0, math.pi / 2, 0) }, 0.35)
+		fade(p, 0.25 + math.abs(i) * 0.01, { Size = Vector3.new(0.05, 0.1, seg) })
+	end
+end
+function FX.Thrust(from, dir, range, color)
+	local mid = from + dir * (range / 2) + Vector3.new(0, 0.6, 0)
+	local p = fxPart({ Size = Vector3.new(0.35, 0.35, range), CFrame = CFrame.lookAt(mid, mid + dir), Color = color or Color3.new(1, 1, 1),
+		Material = Enum.Material.Neon, Transparency = 0.2 }, 0.35)
+	fade(p, 0.25, { Size = Vector3.new(0.05, 0.05, range * 1.2) })
+end
+function FX.Muzzle(pos, color)
+	local p = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.4, Position = pos, Color = color or Color3.new(1, 1, 1),
+		Material = Enum.Material.Neon, Transparency = 0.1 }, 0.2)
+	new("PointLight", { Color = color or Color3.new(1, 1, 1), Range = 10, Brightness = 3, Parent = p })
+	fade(p, 0.12, { Size = Vector3.one * 2.4 })
+end
+function FX.Flash(model)
+	local h = typeof(model) == "Instance" and model:FindFirstChild("CompHighlight")
+	if h then
+		h.FillColor = Color3.new(1, 1, 1)
+		h.FillTransparency = 0.15
+		task.delay(0.08, function()
+			if h.Parent then
+				h.FillColor = h.OutlineColor
+				TweenService:Create(h, TweenInfo.new(0.2), { FillTransparency = 0.85 }):Play()
+			end
+		end)
+	end
+end
+function FX.Heal(model)
+	local root = typeof(model) == "Instance" and model:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local att = new("Attachment", { Parent = root })
+	local e = new("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(rgb(110, 255, 140)),
+		Rate = 0, Lifetime = NumberRange.new(0.6, 1), Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(40, 40), Size = NumberSequence.new(0.6, 0),
+		LightEmission = 1, EmissionDirection = Enum.NormalId.Top, Parent = att })
+	e:Emit(16)
+	task.delay(1.2, function()
+		att:Destroy()
+	end)
+end
+function FX.Pad(pos)
+	local p = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 4, 4), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = rgb(255, 240, 150), Material = Enum.Material.Neon, Transparency = 0.2 }, 0.5)
+	fade(p, 0.4, { Size = Vector3.new(0.2, 12, 12) })
+	Effects.Play("Unlock", 1.3, 0.6)
+end
+function FX.Dash(model)
+	local root = typeof(model) == "Instance" and model:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	for k = 0, 4 do
+		local p = fxPart({ Size = Vector3.new(0.15, 0.15, 6), CFrame = root.CFrame * CFrame.new((k - 2) * 0.6, (k % 3 - 1) * 0.8, 3), Color = Color3.new(1, 1, 1),
+			Material = Enum.Material.Neon, Transparency = 0.3 }, 0.35)
+		fade(p, 0.3)
+	end
+end
+
 local function setMode()
 	compBtn.Visible = not inLobby and not inMatch
 	lobbyBar.Visible = inLobby and not inMatch
 	hud.Visible = inMatch
+	if not inMatch then
+		stopAim()
+		if sprintHeld then
+			setSprint(false)
+		end
+		matchPhase = ""
+	end
 end
 
 function CompUI.Handle(kind, ...)
@@ -532,8 +782,18 @@ function CompUI.Handle(kind, ...)
 		openPick(...)
 		Effects.Play("Unlock")
 		big("⚔️ ¡PARTIDA ENCONTRADA!", rgb(255, 215, 60), 1.8)
+	elseif kind == "CompAnim" then
+		local model, style = ...
+		playArm(model, style)
+	elseif kind == "CompFx" then
+		local fxKind = ...
+		local fn = FX[fxKind]
+		if fn then
+			fn(select(2, ...))
+		end
 	elseif kind == "CompLoadout" then
-		local _, itemId = ...
+		local weaponId, itemId = ...
+		myWeapon = Config.CompWeaponById[weaponId]
 		myItem = Config.CompItemById[itemId]
 		itemIcon.Text = myItem and myItem.Icon or "?"
 		itemBtn.Visible = true
@@ -543,6 +803,11 @@ function CompUI.Handle(kind, ...)
 			pickFrame = nil
 		end
 	elseif kind == "CompState" then
+		local st = ...
+		matchPhase = st and st.Phase or matchPhase
+		if matchPhase ~= "Fight" then
+			stopAim()
+		end
 		renderState(...)
 	elseif kind == "CompRound" then
 		local round = ...
@@ -555,10 +820,11 @@ function CompUI.Handle(kind, ...)
 			local cam = workspace.CurrentCamera
 			if r and cam then
 				local look = r.CFrame.LookVector
-				cam.CFrame = CFrame.lookAt(r.Position - look * 6 + Vector3.new(0, 5, 0), r.Position + look * 20)
+				cam.CFrame = CFrame.lookAt(r.Position - look * 4 + Vector3.new(0, 4, 0), r.Position + look * 20)
 			end
 		end)
 	elseif kind == "CompFight" then
+		matchPhase = "Fight"
 		big("⚔️ ¡PELEA!", rgb(255, 120, 80), 1.2)
 		Effects.Play("Unlock")
 	elseif kind == "CompRoundEnd" then
@@ -571,6 +837,7 @@ function CompUI.Handle(kind, ...)
 			big("🤝 Ronda empatada", Color3.new(1, 1, 1), 3)
 		end
 	elseif kind == "CompOut" then
+		stopAim()
 		local by = ...
 		big(by and ("☠️ " .. by .. " te sacó") or "☠️ Quedaste fuera", rgb(255, 120, 120), 2.2)
 		task.delay(2.3, function()
@@ -609,6 +876,97 @@ function CompUI.Init(client, effects)
 		end
 		if input.KeyCode == Enum.KeyCode.Q then
 			CompUI.UseItem()
+		elseif inMatch and (input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift) then
+			setSprint(true)
+		elseif inMatch and input.UserInputType == Enum.UserInputType.MouseButton2 then
+			startAim()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+			setSprint(false)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			stopAim()
+		end
+	end)
+	sprintBtn.MouseButton1Click:Connect(function()
+		setSprint(not sprintHeld)
+	end)
+	aimBtn.MouseButton1Click:Connect(function()
+		if aiming then
+			stopAim()
+		else
+			startAim()
+		end
+	end)
+	baseFov = workspace.CurrentCamera.FieldOfView
+	-- apuntar: mouse al centro y el personaje mira hacia donde mira la cámara
+	RunService:BindToRenderStep("CompApuntar", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local cam = workspace.CurrentCamera
+		local hum, root = myHum()
+		local fighting = inMatch and matchPhase == "Fight"
+		-- energía (misma cuenta que el servidor, solo para la barra)
+		if inMatch and hum then
+			local moving = hum.MoveDirection.Magnitude > 0.1
+			if stamina <= 0 then
+				tired = true
+			elseif stamina >= 30 then
+				tired = false
+			end
+			local running = sprintHeld and not aiming and moving and not tired and fighting
+			if running then
+				stamina = math.max(0, stamina - C.StaminaDrain * dt)
+				staminaAt = os.clock()
+			elseif os.clock() - staminaAt > C.StaminaDelay then
+				stamina = math.min(100, stamina + C.StaminaRegen * dt)
+			end
+			if not fighting then
+				stamina = 100
+			end
+			staminaFill.Size = UDim2.fromScale(stamina / 100, 1)
+			staminaFill.BackgroundColor3 = tired and rgb(255, 110, 90) or rgb(255, 220, 80)
+			local goalFov = aiming and 50 or (running and baseFov + 8 or baseFov)
+			cam.FieldOfView += (goalFov - cam.FieldOfView) * math.min(1, dt * 12)
+		elseif math.abs(cam.FieldOfView - baseFov) > 0.05 and not inMatch then
+			cam.FieldOfView += (baseFov - cam.FieldOfView) * math.min(1, dt * 12)
+		end
+		if aiming and root then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			local look = cam.CFrame.LookVector
+			local fl = Vector3.new(look.X, 0, look.Z)
+			if fl.Magnitude > 0.01 then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + fl)
+			end
+		end
+		-- mira
+		local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		local showMira = fighting and not pickFrame and (aiming or not touch)
+		mira.Visible = showMira
+		if showMira then
+			if aiming then
+				local vp = cam.ViewportSize
+				mira.Position = UDim2.fromOffset(vp.X / 2, vp.Y / 2)
+			else
+				local loc = UserInputService:GetMouseLocation()
+				mira.Position = UDim2.fromOffset(loc.X, loc.Y)
+			end
+			local col = aiming and rgb(255, 80, 80) or Color3.new(1, 1, 1)
+			for _, r in ipairs(mira:GetChildren()) do
+				if r:IsA("Frame") then
+					r.BackgroundColor3 = col
+				end
+			end
+			mira.Size = aiming and UDim2.fromOffset(24, 24) or UDim2.fromOffset(34, 34)
+		end
+		local wantHidden = showMira and not touch
+		if wantHidden ~= mouseHidden then
+			mouseHidden = wantHidden
+			UserInputService.MouseIconEnabled = not wantHidden
+		end
+		if hud.Visible then
+			sprintBtn.Visible = touch
+			aimBtn.Visible = touch and myWeapon ~= nil and myWeapon.Kind ~= "Melee"
+			hintLabel.Visible = not touch
 		end
 	end)
 	-- recarga del objeto

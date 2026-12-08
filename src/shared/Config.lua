@@ -758,12 +758,14 @@ Config.SoundVolumes = {
 ---------------------------------------------------------------------------
 Config.Comp = {
 	LobbyPos = Vector3.new(0, 150, -1500), -- lobby flotante (lejos de las islas)
-	MapOrigin = function(k) return Vector3.new(0, 150, -1950 - (k - 1) * 420) end,
+	MapOrigin = function(k) return Vector3.new(0, 150, -1950 - (k - 1) * 520) end,
+	MaxArenas = 8, -- partidas al mismo tiempo
 	Modes = {
-		{ Id = "1v1", Name = "1 vs 1", Size = 1, Color = Color3.fromRGB(255, 170, 60) },
-		{ Id = "2v2", Name = "2 vs 2", Size = 2, Color = Color3.fromRGB(90, 170, 255) },
-		{ Id = "3v3", Name = "3 vs 3", Size = 3, Color = Color3.fromRGB(120, 230, 120) },
-		{ Id = "4v4", Name = "4 vs 4", Size = 4, Color = Color3.fromRGB(230, 110, 255) },
+		-- ArenaL x ArenaW: tamaño de la arena (más jugadores = arena más grande)
+		{ Id = "1v1", Name = "1 vs 1", Size = 1, Color = Color3.fromRGB(255, 170, 60), ArenaL = 124, ArenaW = 84 },
+		{ Id = "2v2", Name = "2 vs 2", Size = 2, Color = Color3.fromRGB(90, 170, 255), ArenaL = 144, ArenaW = 96 },
+		{ Id = "3v3", Name = "3 vs 3", Size = 3, Color = Color3.fromRGB(120, 230, 120), ArenaL = 164, ArenaW = 108 },
+		{ Id = "4v4", Name = "4 vs 4", Size = 4, Color = Color3.fromRGB(230, 110, 255), ArenaL = 184, ArenaW = 120 },
 	},
 	PadRadius = 7,
 	StartCountdown = 5, -- s parados en el círculo con el grupo completo
@@ -782,6 +784,11 @@ Config.Comp = {
 	BotCooldownMult = 1.25, -- y atacan un poco más lento
 	BotReaction = 1.5, -- s que tardan en moverse al empezar la pelea
 	BotMeleeDelay = 0.35, -- s antes del primer golpe cuerpo a cuerpo
+	-- 🏃 correr (Shift), 🎯 apuntar (clic derecho), salto
+	SprintMult = 1.4, StaminaDrain = 30, StaminaRegen = 20, StaminaDelay = 0.6,
+	AimSpeedMult = 0.75, AimDamage = 1.1, AimProjectileSpeed = 1.25, AimSpread = 0.5,
+	AirBonus = 1.3, -- golpe cuerpo a cuerpo saltando
+	JumpPower = 50, PadLaunch = 85,
 }
 function Config.CompPortalPos()
 	return Config.ZoneCenter(1) + Vector3.new(-46, 0, -26)
@@ -806,6 +813,14 @@ Config.CompWeapons = {
 		Style = "Bow", Color = Color3.fromRGB(150, 100, 60), Desc = "A distancia. ¡+50% de daño de LEJOS!" },
 	{ Id = "IceStaff", Name = "Bastón Helado", Icon = "❄️", Kind = "Projectile", Damage = 12, Cooldown = 0.6, Speed = 95, MaxRange = 110, Slow = 0.5, SlowTime = 2,
 		Style = "Staff", Color = Color3.fromRGB(150, 220, 255), Neon = true, Desc = "Dispara hielo que te hace LENTO" },
+	{ Id = "Boomerang", Name = "Bumerán Lunar", Icon = "🌙", Kind = "Boomerang", Damage = 16, Cooldown = 1.1, Range = 42, Speed = 75,
+		Style = "Boomerang", Color = Color3.fromRGB(255, 215, 110), BotRange = { 12, 30 }, Desc = "Lo LANZAS y vuelve: pega a la ida y a la vuelta" },
+	{ Id = "Blaster", Name = "Blaster Estelar", Icon = "💥", Kind = "Projectile", Damage = 8, Burst = 3, BurstGap = 0.09, Cooldown = 0.95, Speed = 230,
+		MaxRange = 130, Style = "Blaster", Color = Color3.fromRGB(90, 230, 255), Neon = true, Desc = "RÁFAGA de 3 disparos láser muy rápidos" },
+	{ Id = "LifeStaff", Name = "Báculo de Vida", Icon = "💚", Kind = "Projectile", Damage = 11, Cooldown = 0.7, Speed = 110, MaxRange = 100,
+		LifeSteal = 5, AllyHeal = 14, Style = "Staff", Color = Color3.fromRGB(110, 255, 140), Neon = true, Desc = "Te CURA al pegar y cura a tus aliados" },
+	{ Id = "Confetti", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 6, Pellets = 6, Spread = 11, Cooldown = 1.0, Speed = 140,
+		MaxRange = 45, Style = "Cannon", Color = Color3.fromRGB(255, 120, 200), BotRange = { 5, 15 }, Desc = "Escopeta de confeti: ¡MUY fuerte de cerca!" },
 }
 Config.CompWeaponById = {}
 for _, w in ipairs(Config.CompWeapons) do
@@ -859,10 +874,16 @@ Config.CompPetStats = {
 }
 
 -- 🗺️ Mapas de arena
+-- (se construyen en CompMaps.lua: castillos, torre de vigía, plataforma central, puentes y coberturas)
 Config.CompMaps = {
-	{ Id = "Volcano", Name = "Coliseo Volcánico", Icon = "🌋" },
-	{ Id = "Forest", Name = "Ruinas del Bosque", Icon = "🌳" },
-	{ Id = "Sky", Name = "Templo Celestial", Icon = "☁️" },
+	{ Id = "Pradera", Name = "Arena Pradera", Icon = "🌿" },
+	{ Id = "Desierto", Name = "Fortaleza del Desierto", Icon = "🏜️" },
+	{ Id = "Glaciar", Name = "Glaciar Helado", Icon = "❄️" },
+	{ Id = "Volcan", Name = "Cráter Volcánico", Icon = "🌋" },
+	{ Id = "Cosmico", Name = "Estación Cósmica", Icon = "🌌" },
+	{ Id = "Dulces", Name = "Reino Dulce", Icon = "🍭" },
+	{ Id = "Bosque", Name = "Bosque Encantado", Icon = "🍄" },
+	{ Id = "Celestial", Name = "Templo Celestial", Icon = "☁️" },
 }
 
 return Config

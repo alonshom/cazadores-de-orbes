@@ -4,8 +4,8 @@
 	• Portal en la Pradera (o botón 🏆) → LOBBY flotante con 4 círculos: 1v1, 2v2, 3v3, 4v4.
 	• Cuando un círculo se llena (o pasan 20 s) empieza la partida. Si faltan
 	  jugadores se completan con BOTS.
-	• Cada partida usa uno de los MAPAS (Coliseo Volcánico, Ruinas del Bosque,
-	  Templo Celestial). Al inicio cada uno elige: 1 ARMA competitiva, 1 OBJETO
+	• Cada partida construye una ARENA nueva (8 temas, ver CompMaps.lua) del tamaño
+	  justo para el modo. Al inicio cada uno elige: 1 ARMA competitiva, 1 OBJETO
 	  de apoyo y 2 MASCOTAS de su colección (cada mascota tiene un ROL:
 	  atacante, sanadora, guardiana o veloz; las más raras ayudan un poco más).
 	• Rondas al mejor de 5. Quien llega a 0 de vida queda fuera de la ronda
@@ -21,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 local PathfindingService = game:GetService("PathfindingService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CompMaps = require(script.Parent.CompMaps)
 
 local Comp = {}
 local Deps
@@ -31,7 +32,8 @@ local rgb = Color3.fromRGB
 local root -- workspace.Competitivo
 local fxFolder
 local lobby -- { pads = {...}, exitPos }
-local maps = {} -- [k] = map
+local arenaSlots = {} -- [k] = true si la arena k está ocupada
+local themeLastUsed = {} -- [mapId] = os.clock() (para que salgan todos los mapas)
 local matches = {} -- [match] = true
 local fighterOf = {} -- [player] = fighter
 local state = {} -- [player] = "Lobby" | "Match"
@@ -81,240 +83,12 @@ local function charRoot(player)
 	return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid")
 end
 
----------------------------------------------------------------------------
--- Construcción: piezas comunes de un mapa
----------------------------------------------------------------------------
-local function boundary(map, cx, cz, L, W, h)
-	local O = map.origin
-	local y = O.Y + h / 2
-	for _, w in ipairs({
-		{ Vector3.new(cx, y, cz - W / 2 - 0.5), Vector3.new(L + 2, h, 1) },
-		{ Vector3.new(cx, y, cz + W / 2 + 0.5), Vector3.new(L + 2, h, 1) },
-		{ Vector3.new(cx - L / 2 - 0.5, y, cz), Vector3.new(1, h, W + 2) },
-		{ Vector3.new(cx + L / 2 + 0.5, y, cz), Vector3.new(1, h, W + 2) },
-	}) do
-		part({ Name = "Borde", Size = w[2], Position = w[1], Transparency = 1, CanQuery = false, Parent = map.folder })
-	end
-end
-
--- Sala de salida de un equipo (paredes, techo/balcón y barrera que se abre)
-local function spawnRoom(map, side, wallColor, wallMat, accent)
-	local O = map.origin
-	local dir = side == 1 and -1 or 1
-	local cx = O.X + dir * (map.L / 2 - 8)
-	local cz = O.Z
-	local fy = O.Y
-	local H = 12
-	local teamColor = C.TeamColors[side]
-	local f = map.folder
-	part({ Name = "Pared", Size = Vector3.new(1, H, 24), Position = Vector3.new(cx + dir * 7.5, fy + H / 2, cz), Color = wallColor, Material = wallMat, Parent = f })
-	for _, s in ipairs({ -1, 1 }) do
-		part({ Name = "Pared", Size = Vector3.new(16, H, 1), Position = Vector3.new(cx, fy + H / 2, cz + s * 11.5), Color = wallColor, Material = wallMat, Parent = f })
-		-- columnas de la puerta
-		part({ Name = "Marco", Size = Vector3.new(1.6, H + 1, 1.6), Position = Vector3.new(cx - dir * 7.5, fy + (H + 1) / 2, cz + s * 11.5),
-			Color = accent, Material = M.Neon, Parent = f })
-	end
-	-- techo = balcón para los eliminados
-	part({ Name = "Balcon", Size = Vector3.new(16, 1, 24), Position = Vector3.new(cx, fy + H + 0.5, cz), Color = wallColor, Material = wallMat, Parent = f })
-	for _, s in ipairs({ -1, 1 }) do
-		part({ Name = "Baranda", Size = Vector3.new(16, 4, 0.4), Position = Vector3.new(cx, fy + H + 3, cz + s * 12), Color = rgb(200, 230, 255),
-			Material = M.Glass, Transparency = 0.6, Parent = f })
-		part({ Name = "Baranda", Size = Vector3.new(0.4, 4, 24), Position = Vector3.new(cx + s * 8, fy + H + 3, cz), Color = rgb(200, 230, 255),
-			Material = M.Glass, Transparency = 0.6, Parent = f })
-	end
-	-- franja del color del equipo en el piso
-	part({ Name = "Piso", Size = Vector3.new(14, 0.2, 22), Position = Vector3.new(cx, fy + 0.1, cz), Color = teamColor, Material = M.SmoothPlastic,
-		Transparency = 0.55, CanCollide = false, Parent = f })
-	local barrier = part({ Name = "Barrera", Size = Vector3.new(0.8, H, 22), Position = Vector3.new(cx - dir * 7.5, fy + H / 2, cz),
-		Color = teamColor, Material = M.ForceField, Transparency = 0.2, Parent = f })
-	map.barriers[side] = barrier
-	local look = Vector3.new(O.X, fy + 3, cz)
-	for k, z in ipairs({ -6, 6, -2, 2 }) do
-		local p = Vector3.new(cx + dir * 2, fy + 3.5, cz + z)
-		map.spawns[side][k] = CFrame.lookAt(p, Vector3.new(look.X, p.Y, p.Z))
-		local b = Vector3.new(cx, fy + H + 4, cz + z)
-		map.balcony[side][k] = CFrame.lookAt(b, Vector3.new(look.X, b.Y, b.Z))
-	end
-end
-
-local function newMap(k, def, L, W)
-	local origin = C.MapOrigin(k)
-	local folder = make("Folder", { Name = "Mapa_" .. def.Id, Parent = root })
-	return {
-		k = k, def = def, origin = origin, folder = folder, L = L, W = W,
-		spawns = { {}, {} }, balcony = { {}, {} }, barriers = {}, hazards = {},
-		busy = false, voidY = origin.Y - 35,
-	}
-end
-
 local function cyl(props, pos, radius, height)
 	-- cilindro de pie (los cilindros de Roblox van a lo largo de X)
 	props.Shape = Enum.PartType.Cylinder
 	props.Size = Vector3.new(height, radius * 2, radius * 2)
 	props.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
 	return part(props)
-end
-
-local function tree(f, pos, s, leaf)
-	cyl({ Name = "Tronco", Color = rgb(110, 75, 45), Material = M.Wood, Parent = f }, pos + Vector3.new(0, 5 * s, 0), 1.2 * s, 10 * s)
-	part({ Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.one * 9 * s, Position = pos + Vector3.new(0, 11 * s, 0), Color = leaf,
-		Material = M.Grass, Parent = f })
-	part({ Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.one * 6.5 * s, Position = pos + Vector3.new(2.5 * s, 14 * s, 1.5 * s),
-		Color = leaf:Lerp(Color3.new(1, 1, 1), 0.12), Material = M.Grass, Parent = f })
-end
-
----------------------------------------------------------------------------
--- 🌋 Coliseo Volcánico: piso de basalto, 4 pozos de lava, pilares y plataforma central
----------------------------------------------------------------------------
-local BUILD = {}
-function BUILD.Volcano(k, def)
-	local map = newMap(k, def, 150, 100)
-	local O, f = map.origin, map.folder
-	local BASALT = rgb(55, 45, 45)
-	part({ Name = "Piso", Size = Vector3.new(map.L, 4, map.W), Position = O - Vector3.new(0, 2, 0), Color = BASALT, Material = M.Basalt, Parent = f })
-	-- grietas brillantes
-	for _, z in ipairs({ -40, -14, 14, 40 }) do
-		part({ Name = "Grieta", Size = Vector3.new(map.L - 30, 0.1, 0.6), Position = O + Vector3.new(0, 0.05, z), Color = rgb(255, 110, 30),
-			Material = M.Neon, CanCollide = false, Parent = f })
-	end
-	for _, p in ipairs({ Vector3.new(-26, 0, -24), Vector3.new(26, 0, 24), Vector3.new(-26, 0, 24), Vector3.new(26, 0, -24) }) do
-		cyl({ Name = "Borde lava", Color = rgb(35, 30, 30), Material = M.Slate, CanCollide = false, Parent = f }, O + p + Vector3.new(0, 0.06, 0), 8.4, 0.12)
-		local lava = cyl({ Name = "Lava", Color = rgb(255, 100, 20), Material = M.Neon, CanCollide = false, Parent = f }, O + p + Vector3.new(0, 0.1, 0), 7, 0.16)
-		make("PointLight", { Color = rgb(255, 120, 40), Range = 18, Brightness = 2, Parent = lava })
-		make("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(rgb(255, 160, 40), rgb(255, 60, 20)),
-			Rate = 6, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(2, 4), Size = NumberSequence.new(1.5, 0), LightEmission = 0.4,
-			EmissionDirection = Enum.NormalId.Right, Parent = lava })
-		table.insert(map.hazards, { pos = O + p, r = 7, dps = 22, kind = "Lava" })
-	end
-	-- plataforma central
-	cyl({ Name = "Centro", Color = rgb(80, 60, 55), Material = M.Basalt, Parent = f }, O + Vector3.new(0, 1.5, 0), 11, 3)
-	cyl({ Name = "Centro aro", Color = rgb(255, 140, 40), Material = M.Neon, CanCollide = false, Parent = f }, O + Vector3.new(0, 3.02, 0), 9, 0.08)
-	-- pilares para cubrirse
-	for _, p in ipairs({ Vector3.new(-46, 0, -30), Vector3.new(-46, 0, 30), Vector3.new(46, 0, -30), Vector3.new(46, 0, 30),
-		Vector3.new(0, 0, -38), Vector3.new(0, 0, 38) }) do
-		cyl({ Name = "Pilar", Color = BASALT, Material = M.Basalt, Parent = f }, O + p + Vector3.new(0, 8, 0), 2.4, 16)
-		cyl({ Name = "Pilar brillo", Color = rgb(255, 120, 30), Material = M.Neon, CanCollide = false, Parent = f }, O + p + Vector3.new(0, 15.5, 0), 2.6, 0.5)
-	end
-	-- muros bajos
-	for _, w in ipairs({ { Vector3.new(-28, 0, 0), 0 }, { Vector3.new(28, 0, 0), 0 }, { Vector3.new(-12, 0, -20), 90 }, { Vector3.new(12, 0, 20), 90 } }) do
-		part({ Name = "Muro bajo", Size = Vector3.new(2, 5, 12), CFrame = CFrame.new(O + w[1] + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, math.rad(w[2]), 0),
-			Color = rgb(70, 55, 50), Material = M.Slate, Parent = f })
-	end
-	-- antorchas alrededor
-	for x = -60, 60, 30 do
-		for _, z in ipairs({ -49, 49 }) do
-			part({ Name = "Antorcha", Size = Vector3.new(1, 6, 1), Position = O + Vector3.new(x, 3, z), Color = rgb(40, 35, 35), Material = M.Slate, Parent = f })
-			local fl = part({ Name = "Llama", Size = Vector3.new(1.2, 1.2, 1.2), Position = O + Vector3.new(x, 6.5, z), Color = rgb(255, 150, 40),
-				Material = M.Neon, CanCollide = false, Parent = f })
-			make("Fire", { Size = 3, Heat = 6, Color = rgb(255, 120, 30), SecondaryColor = rgb(255, 60, 20), Parent = fl })
-		end
-	end
-	spawnRoom(map, 1, rgb(70, 55, 50), M.Slate, rgb(255, 120, 40))
-	spawnRoom(map, 2, rgb(70, 55, 50), M.Slate, rgb(255, 120, 40))
-	boundary(map, O.X, O.Z, map.L, map.W, 40)
-	return map
-end
-
----------------------------------------------------------------------------
--- 🌳 Ruinas del Bosque: pasto, muros en ruinas, árboles y un estanque que te hace lento
----------------------------------------------------------------------------
-function BUILD.Forest(k, def)
-	local map = newMap(k, def, 150, 100)
-	local O, f = map.origin, map.folder
-	part({ Name = "Piso", Size = Vector3.new(map.L, 4, map.W), Position = O - Vector3.new(0, 2, 0), Color = rgb(90, 160, 70), Material = M.Grass, Parent = f })
-	-- camino de piedra
-	part({ Name = "Camino", Size = Vector3.new(map.L - 20, 0.2, 8), Position = O + Vector3.new(0, 0.1, 0), Color = rgb(150, 145, 130),
-		Material = M.Cobblestone, CanCollide = false, Parent = f })
-	-- estanque (te hace lento)
-	cyl({ Name = "Estanque", Color = rgb(60, 140, 200), Material = M.Glass, Transparency = 0.25, CanCollide = false, Parent = f },
-		O + Vector3.new(0, 0.12, -28), 10, 0.2)
-	table.insert(map.hazards, { pos = O + Vector3.new(0, 0, -28), r = 10, slow = 0.55, kind = "Agua" })
-	-- ruinas (muros rotos en L)
-	local STONE = rgb(130, 135, 120)
-	for _, r in ipairs({
-		{ Vector3.new(-30, 0, 18), 0 }, { Vector3.new(30, 0, -18), 180 }, { Vector3.new(-18, 0, -30), 90 }, { Vector3.new(18, 0, 30), 270 },
-	}) do
-		local base = CFrame.new(O + r[1]) * CFrame.Angles(0, math.rad(r[2]), 0)
-		part({ Name = "Ruina", Size = Vector3.new(12, 7, 2), CFrame = base * CFrame.new(0, 3.5, 0), Color = STONE, Material = M.Cobblestone, Parent = f })
-		part({ Name = "Ruina", Size = Vector3.new(2, 5, 8), CFrame = base * CFrame.new(5, 2.5, 4), Color = STONE, Material = M.Cobblestone, Parent = f })
-		part({ Name = "Musgo", Size = Vector3.new(12.2, 0.6, 2.2), CFrame = base * CFrame.new(0, 7.1, 0), Color = rgb(80, 150, 60), Material = M.Grass, Parent = f })
-	end
-	-- arco central en ruinas
-	for _, s in ipairs({ -1, 1 }) do
-		part({ Name = "Arco", Size = Vector3.new(3, 12, 3), Position = O + Vector3.new(0, 6, s * 9), Color = STONE, Material = M.Cobblestone, Parent = f })
-	end
-	part({ Name = "Arco", Size = Vector3.new(3, 2.5, 21), Position = O + Vector3.new(0, 13, 0), Color = STONE, Material = M.Cobblestone, Parent = f })
-	-- árboles y arbustos
-	for _, p in ipairs({ Vector3.new(-48, 0, -36), Vector3.new(48, 0, 36), Vector3.new(-46, 0, 34), Vector3.new(46, 0, -34),
-		Vector3.new(-8, 0, 38), Vector3.new(10, 0, -40) }) do
-		tree(f, O + p, 1, rgb(60, 150, 70))
-	end
-	for _, p in ipairs({ Vector3.new(-36, 0, -6), Vector3.new(36, 0, 6), Vector3.new(-20, 0, 6), Vector3.new(20, 0, -6) }) do
-		part({ Name = "Arbusto", Shape = Enum.PartType.Ball, Size = Vector3.new(6, 6, 6), Position = O + p + Vector3.new(0, 1.8, 0),
-			Color = rgb(70, 140, 60), Material = M.Grass, Parent = f })
-	end
-	-- luciérnagas
-	local fx = part({ Name = "Luciernagas", Size = Vector3.new(map.L - 20, 1, map.W - 10), Position = O + Vector3.new(0, 6, 0), Transparency = 1,
-		CanCollide = false, CanQuery = false, Parent = f })
-	make("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(rgb(200, 255, 120)), Rate = 12,
-		Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(0.3, 1), Size = NumberSequence.new(0.35), LightEmission = 1, Parent = fx })
-	spawnRoom(map, 1, STONE, M.Cobblestone, rgb(140, 255, 120))
-	spawnRoom(map, 2, STONE, M.Cobblestone, rgb(140, 255, 120))
-	boundary(map, O.X, O.Z, map.L, map.W, 40)
-	return map
-end
-
----------------------------------------------------------------------------
--- ☁️ Templo Celestial: 3 plataformas flotantes unidas por puentes. ¡Si caes, quedas fuera!
----------------------------------------------------------------------------
-function BUILD.Sky(k, def)
-	local map = newMap(k, def, 160, 90)
-	local O, f = map.origin, map.folder
-	local MARBLE, GOLD = rgb(240, 238, 230), rgb(255, 200, 70)
-	local plats = { { x = -62, w = 36 }, { x = 0, w = 40 }, { x = 62, w = 36 } }
-	for _, p in ipairs(plats) do
-		part({ Name = "Piso", Size = Vector3.new(p.w, 4, 64), Position = O + Vector3.new(p.x, -2, 0), Color = MARBLE, Material = M.Marble, Parent = f })
-		for _, s in ipairs({ -1, 1 }) do
-			part({ Name = "Borde dorado", Size = Vector3.new(p.w, 0.6, 0.6), Position = O + Vector3.new(p.x, 0.1, s * 32), Color = GOLD, Material = M.Neon,
-				CanCollide = false, Parent = f })
-		end
-		part({ Name = "Base", Shape = Enum.PartType.Ball, Size = Vector3.new(p.w * 0.9, 14, p.w * 0.9), Position = O + Vector3.new(p.x, -9, 0),
-			Color = rgb(255, 255, 255), Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false, CanQuery = false, Parent = f })
-	end
-	-- puentes
-	for _, side in ipairs({ -1, 1 }) do
-		for _, z in ipairs({ -20, 20 }) do
-			local x0, x1 = side * 20, side * 44
-			part({ Name = "Puente", Size = Vector3.new(math.abs(x1 - x0) + 1, 1, 6), Position = O + Vector3.new((x0 + x1) / 2, -0.5, z),
-				Color = rgb(225, 215, 190), Material = M.WoodPlanks, Parent = f })
-			for _, rs in ipairs({ -1, 1 }) do
-				part({ Name = "Cuerda", Size = Vector3.new(math.abs(x1 - x0) + 1, 0.3, 0.3), Position = O + Vector3.new((x0 + x1) / 2, 2.2, z + rs * 3),
-					Color = GOLD, Material = M.Metal, CanCollide = false, Parent = f })
-			end
-		end
-	end
-	-- columnas doradas para cubrirse
-	for _, p in ipairs({ Vector3.new(-10, 0, -12), Vector3.new(10, 0, 12), Vector3.new(-10, 0, 14), Vector3.new(10, 0, -14),
-		Vector3.new(-52, 0, -22), Vector3.new(52, 0, 22) }) do
-		cyl({ Name = "Columna", Color = MARBLE, Material = M.Marble, Parent = f }, O + p + Vector3.new(0, 6, 0), 2, 12)
-		cyl({ Name = "Capitel", Color = GOLD, Material = M.Metal, Parent = f }, O + p + Vector3.new(0, 12.3, 0), 2.6, 0.8)
-	end
-	-- altar central
-	part({ Name = "Altar", Size = Vector3.new(8, 2, 8), Position = O + Vector3.new(0, 1, 0), Color = GOLD, Material = M.Metal, Parent = f })
-	part({ Name = "Orbe", Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3, 3), Position = O + Vector3.new(0, 4.5, 0), Color = rgb(255, 240, 150),
-		Material = M.Neon, CanCollide = false, Parent = f })
-	-- nubes de decoración
-	for n = 1, 14 do
-		local a = n * 2.4
-		part({ Name = "Nube", Shape = Enum.PartType.Ball, Size = Vector3.new(16, 8, 12), Position = O + Vector3.new(math.cos(a) * 90, -18 - (n % 3) * 4, math.sin(a) * 60),
-			Color = Color3.new(1, 1, 1), Transparency = 0.25, CanCollide = false, CanQuery = false, Parent = f })
-	end
-	spawnRoom(map, 1, MARBLE, M.Marble, GOLD)
-	spawnRoom(map, 2, MARBLE, M.Marble, GOLD)
-	-- solo bordes de afuera (los huecos entre plataformas quedan abiertos: ¡cuidado!)
-	boundary(map, O.X, O.Z, map.L, 64, 40)
-	map.voidY = O.Y - 20
-	return map
 end
 
 ---------------------------------------------------------------------------
@@ -466,6 +240,12 @@ local function prepareBody(f)
 	f.hum.MaxHealth = C.HP
 	f.hum.Health = C.HP
 	f.hum.WalkSpeed = C.Speed
+	f.hum.UseJumpPower = true
+	f.hum.JumpPower = C.JumpPower or 50
+	f.stamina = 100
+	if f.player then
+		f.player.DevEnableMouseLock = false -- Shift = correr (no fijar cámara)
+	end
 	f.hum.BreakJointsOnDeath = false
 	f.hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 	local regen = model:FindFirstChild("Health")
@@ -583,7 +363,10 @@ local function randomPets(n)
 end
 
 local function botLoadout()
-	local weapons = { "Sword", "Daggers", "Hammer", "Spear", "Bow", "IceStaff" }
+	local weapons = {}
+	for _, w in ipairs(Config.CompWeapons) do
+		table.insert(weapons, w.Id)
+	end
 	local items = { "Medkit", "Bomb", "Dash", "Bubble", "Wall" }
 	return {
 		weapon = Config.CompWeaponById[weapons[math.random(#weapons)]],
@@ -640,7 +423,7 @@ local function heal(f, amount, by)
 	local healed = math.floor(f.hum.Health - before + 0.5)
 	if healed > 0 then
 		floatAt(f.match, f.root.Position + Vector3.new(0, 3.5, 0), "+" .. healed, rgb(110, 255, 140))
-		burst(f.root.Position, rgb(110, 255, 140), 10)
+		tellMatch(f.match, "CompFx", "Heal", f.model)
 	end
 end
 
@@ -685,6 +468,7 @@ local function damage(target, amount, attacker, opts)
 	end
 	local color = opts and opts.color or rgb(255, 90, 90)
 	floatAt(match, target.root.Position + Vector3.new(0, 3.5, 0), "-" .. amount, color)
+	tellMatch(match, "CompFx", "Flash", target.model)
 	if target.player and attacker then
 		Deps.Effect(target.player, "Hurt", amount, attacker.name)
 	end
@@ -728,6 +512,12 @@ end
 local function meleeHit(f, w, aim)
 	local dir = aimDir(f, aim)
 	local from = f.root.Position
+	f.air = f.hum.FloorMaterial == Enum.Material.Air
+	if w.Id == "Spear" then
+		tellMatch(f.match, "CompFx", "Thrust", from, dir, w.Range, w.Color)
+	elseif w.Id ~= "Hammer" then
+		tellMatch(f.match, "CompFx", "Slash", CFrame.lookAt(from, from + dir), w.Range, w.Color)
+	end
 	local hits = {}
 	for _, e in ipairs(enemiesOf(f)) do
 		local off = flat(e.root.Position - from)
@@ -747,6 +537,10 @@ local function meleeHit(f, w, aim)
 	for _, h in ipairs(hits) do
 		local e = h.f
 		local amount = w.Damage
+		if f.air then
+			amount *= C.AirBonus or 1
+			floatAt(f.match, e.root.Position + Vector3.new(0, 5.5, 0), "🦅 ¡AÉREO!", rgb(255, 230, 120))
+		end
 		if w.Backstab then
 			local facing = flat(e.root.CFrame.LookVector)
 			if facing.Magnitude > 0 and facing.Unit:Dot(h.off.Unit) > 0.35 then
@@ -775,28 +569,120 @@ local function meleeHit(f, w, aim)
 	end
 end
 
+local CONFETTI = { rgb(255, 90, 160), rgb(90, 200, 255), rgb(255, 220, 70), rgb(130, 240, 110), rgb(200, 120, 255) }
+
 local function shoot(f, w, aim)
 	local match = f.match
 	local from = f.root.Position + Vector3.new(0, 1.5, 0)
 	local target = typeof(aim) == "Vector3" and aim or (from + f.root.CFrame.LookVector * 50)
-	local dir = target - from
-	if dir.Magnitude < 1 then
-		dir = f.root.CFrame.LookVector
+	local base = target - from
+	if base.Magnitude < 1 then
+		base = f.root.CFrame.LookVector
 	end
-	dir = dir.Unit
+	base = base.Unit
 	-- no apuntar demasiado hacia arriba o abajo
-	if math.abs(dir.Y) > 0.5 then
-		dir = (flat(dir).Unit * 0.87 + Vector3.new(0, math.sign(dir.Y) * 0.5, 0)).Unit
+	if math.abs(base.Y) > 0.5 then
+		base = (flat(base).Unit * 0.87 + Vector3.new(0, math.sign(base.Y) * 0.5, 0)).Unit
 	end
-	local isArrow = w.Id == "Bow"
-	local p = part({ Name = "Proyectil", Size = isArrow and Vector3.new(0.25, 0.25, 2.4) or Vector3.new(1.1, 1.1, 1.1),
-		Shape = isArrow and Enum.PartType.Block or Enum.PartType.Ball, CFrame = CFrame.lookAt(from + dir * 2, from + dir * 3),
-		Color = isArrow and rgb(150, 100, 60) or w.Color, Material = isArrow and M.Wood or M.Neon, CanCollide = false, CanQuery = false, Parent = fxFolder })
-	local a0 = make("Attachment", { Position = Vector3.new(0, 0, 0.8), Parent = p })
-	local a1 = make("Attachment", { Position = Vector3.new(0, 0, -0.8), Parent = p })
-	make("Trail", { Attachment0 = a0, Attachment1 = a1, Lifetime = 0.2, Color = ColorSequence.new(isArrow and Color3.new(1, 1, 1) or w.Color),
-		Transparency = NumberSequence.new(0.3, 1), LightEmission = 0.6, Parent = p })
-	table.insert(match.projectiles, { part = p, pos = from + dir * 2, dir = dir, speed = w.Speed, traveled = 0, owner = f, w = w })
+	local aimed = f.aiming == true
+	tellMatch(match, "CompFx", "Muzzle", from + base * 2.5, w.Color)
+	local spread = math.rad(w.Spread or 0) * (aimed and (C.AimSpread or 1) or 1)
+	for n = 1, w.Pellets or 1 do
+		local dir = base
+		if spread > 0 then
+			dir = (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles((math.random() - 0.5) * spread * 2, (math.random() - 0.5) * spread * 2, 0)).LookVector
+		end
+		local color, size, mat, shape = w.Color, Vector3.new(1.1, 1.1, 1.1), M.Neon, Enum.PartType.Ball
+		if w.Id == "Bow" then
+			color, size, mat, shape = rgb(150, 100, 60), Vector3.new(0.25, 0.25, 2.4), M.Wood, Enum.PartType.Block
+		elseif w.Id == "Blaster" then
+			size, shape = Vector3.new(0.3, 0.3, 2.6), Enum.PartType.Block
+		elseif w.Pellets then
+			color, size, shape = CONFETTI[(n - 1) % #CONFETTI + 1], Vector3.new(0.5, 0.5, 0.5), Enum.PartType.Block
+		end
+		local p = part({ Name = "Proyectil", Size = size, Shape = shape, CFrame = CFrame.lookAt(from + dir * 2, from + dir * 3), Color = color, Material = mat,
+			CanCollide = false, CanQuery = false, Parent = fxFolder })
+		local a0 = make("Attachment", { Position = Vector3.new(0, 0, 0.8), Parent = p })
+		local a1 = make("Attachment", { Position = Vector3.new(0, 0, -0.8), Parent = p })
+		make("Trail", { Attachment0 = a0, Attachment1 = a1, Lifetime = 0.2, Color = ColorSequence.new(w.Id == "Bow" and Color3.new(1, 1, 1) or color),
+			Transparency = NumberSequence.new(0.3, 1), LightEmission = 0.6, Parent = p })
+		table.insert(match.projectiles, { part = p, pos = from + dir * 2, dir = dir, speed = w.Speed * (aimed and (C.AimProjectileSpeed or 1) or 1),
+			traveled = 0, owner = f, w = w, aimed = aimed })
+	end
+end
+
+-- 🌙 Bumerán: va hasta su alcance (o hasta chocar) y vuelve a tu mano
+local function throwBoomerang(f, w, aim)
+	local from = f.root.Position + Vector3.new(0, 1.5, 0)
+	local dir = aimDir(f, aim)
+	local p = part({ Name = "Bumeran", Size = Vector3.new(3, 0.35, 0.8), CFrame = CFrame.new(from + dir * 2), Color = w.Color, Material = M.Neon,
+		CanCollide = false, CanQuery = false, Parent = fxFolder })
+	local p2 = part({ Name = "Bumeran2", Size = Vector3.new(0.8, 0.35, 3), CFrame = CFrame.new(from + dir * 2), Color = w.Color:Lerp(Color3.new(1, 1, 1), 0.3),
+		Material = M.Neon, CanCollide = false, CanQuery = false, Parent = p })
+	local a0 = make("Attachment", { Position = Vector3.new(1.4, 0, 0), Parent = p })
+	local a1 = make("Attachment", { Position = Vector3.new(-1.4, 0, 0), Parent = p })
+	make("Trail", { Attachment0 = a0, Attachment1 = a1, Lifetime = 0.25, Color = ColorSequence.new(w.Color), Transparency = NumberSequence.new(0.4, 1),
+		LightEmission = 0.8, Parent = p })
+	table.insert(f.match.projectiles, { part = p, pos = from + dir * 2, dir = dir, speed = w.Speed, traveled = 0, owner = f, w = w,
+		boomer = true, hit = {}, life = 0, spin = 0, part2 = p2 })
+end
+
+local function stepBoomerang(match, pr, dt)
+	local w, o = pr.w, pr.owner
+	pr.life += dt
+	if pr.life > 4 then
+		return true
+	end
+	if pr.returning then
+		if not o.root or not o.root.Parent or o.out then
+			return true
+		end
+		local to = o.root.Position + Vector3.new(0, 1, 0) - pr.pos
+		if to.Magnitude < 3 then
+			return true
+		end
+		pr.dir = to.Unit
+	end
+	local step = pr.speed * dt * (pr.returning and 1.15 or 1)
+	local nextPos = pr.pos + pr.dir * step
+	for _, e in ipairs(enemiesOf(o)) do
+		if not pr.hit[e] then
+			local rp = e.root.Position
+			local seg = nextPos - pr.pos
+			local t = math.clamp((rp - pr.pos):Dot(seg) / math.max(seg:Dot(seg), 1e-6), 0, 1)
+			if ((pr.pos + seg * t) - rp).Magnitude <= 3.8 then
+				pr.hit[e] = true
+				local dealt = damage(e, w.Damage, o)
+				if dealt > 0 then
+					knock(e, pr.dir * 18 + Vector3.new(0, 8, 0))
+					if o.player then
+						Deps.Effect(o.player, "Hit", rp, dealt)
+					end
+				end
+				burst(rp, w.Color, 10)
+			end
+		end
+	end
+	if not pr.returning then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { match.map.folder }
+		local hit = workspace:Raycast(pr.pos, nextPos - pr.pos, params)
+		pr.traveled += step
+		if hit or pr.traveled >= w.Range then
+			pr.returning = true
+			pr.hit = {} -- a la vuelta puede volver a pegar
+			if hit then
+				nextPos = hit.Position - pr.dir * 0.5
+				burst(hit.Position, w.Color, 6)
+			end
+		end
+	end
+	pr.pos = nextPos
+	pr.spin += dt * 22
+	pr.part.CFrame = CFrame.new(nextPos) * CFrame.Angles(0, pr.spin, 0)
+	pr.part2.CFrame = pr.part.CFrame
+	return false
 end
 
 local function stepProjectiles(match, dt)
@@ -805,6 +691,13 @@ local function stepProjectiles(match, dt)
 	for i = #match.projectiles, 1, -1 do
 		local pr = match.projectiles[i]
 		local w = pr.w
+		if pr.boomer then
+			if stepBoomerang(match, pr, dt) then
+				pr.part:Destroy()
+				table.remove(match.projectiles, i)
+			end
+			continue
+		end
 		local step = pr.speed * dt
 		local nextPos = pr.pos + pr.dir * step
 		local done = false
@@ -819,14 +712,39 @@ local function stepProjectiles(match, dt)
 				break
 			end
 		end
-		if hitF then
+		-- el báculo de vida cura a los aliados que toca
+		local healAlly
+		if not hitF and w.AllyHeal then
+			for _, a in ipairs(alliesOf(pr.owner)) do
+				if a ~= pr.owner and a.root then
+					local rp = a.root.Position
+					local seg = nextPos - pr.pos
+					local t = math.clamp((rp - pr.pos):Dot(seg) / math.max(seg:Dot(seg), 1e-6), 0, 1)
+					if ((pr.pos + seg * t) - rp).Magnitude <= 3 and a.hum.Health < a.hum.MaxHealth then
+						healAlly = a
+						break
+					end
+				end
+			end
+		end
+		if healAlly then
+			heal(healAlly, w.AllyHeal, pr.owner)
+			done = true
+		elseif hitF then
 			local amount = w.Damage
 			if w.FarBonus and pr.traveled > 50 then
 				amount *= w.FarBonus
 			end
+			if pr.aimed then
+				amount *= C.AimDamage or 1
+			end
 			local dealt = damage(hitF, amount, pr.owner)
+			if dealt > 0 and w.LifeSteal then
+				heal(pr.owner, w.LifeSteal, pr.owner)
+			end
 			if dealt > 0 then
-				knock(hitF, pr.dir * 25 + Vector3.new(0, 10, 0))
+				local kn = 1 / (w.Pellets or 1)
+				knock(hitF, pr.dir * 25 * kn + Vector3.new(0, 10 * kn, 0))
 				if w.Slow and now() > (hitF.slowImmuneUntil or 0) then
 					-- no deja lento en cadena: después del efecto, 1,5 s inmune
 					hitF.slowUntil = now() + w.SlowTime
@@ -868,6 +786,10 @@ local function stepProjectiles(match, dt)
 	end
 end
 
+-- animación del brazo que ven todos (la hace el cliente)
+local ANIM_OF = { Sword = "Slash", Daggers = "Slash", Hammer = "Slam", Spear = "Thrust", Bow = "Draw", IceStaff = "Cast", LifeStaff = "Cast",
+	Blaster = "Shoot", Confetti = "Shoot", Boomerang = "Throw" }
+
 local function useWeapon(f, aim)
 	local w = f.loadout.weapon
 	local t = now()
@@ -875,12 +797,40 @@ local function useWeapon(f, aim)
 		return false
 	end
 	f.cdWeapon = t + w.Cooldown * (f.bot and (C.BotCooldownMult or 1) or 1)
-	if f.tool then
-		Deps.Combat.SwingVisual(f.tool, { Style = w.Kind == "Projectile" and "Sword" or w.Style })
-	end
+	local match = f.match
+	tellMatch(match, "CompAnim", f.model, ANIM_OF[w.Id] or "Slash")
 	if w.Kind == "Projectile" then
-		shoot(f, w, aim)
+		for n = 1, w.Burst or 1 do
+			task.delay((n - 1) * (w.BurstGap or 0.09), function()
+				if f.out or f.left or match.phase ~= "Fight" or not f.root or not f.root.Parent then
+					return
+				end
+				shoot(f, w, aim)
+			end)
+		end
+	elseif w.Kind == "Boomerang" then
+		if f.tool then
+			-- el bumerán sale de tu mano hasta que vuelve
+			for _, d in ipairs(f.tool:GetDescendants()) do
+				if d:IsA("BasePart") and d.Name ~= "Handle" then
+					d.Transparency = 1
+				end
+			end
+			task.delay(math.min(w.Cooldown, 1.2), function()
+				if f.tool and f.tool.Parent then
+					for _, d in ipairs(f.tool:GetDescendants()) do
+						if d:IsA("BasePart") and d.Name ~= "Handle" then
+							d.Transparency = 0
+						end
+					end
+				end
+			end)
+		end
+		throwBoomerang(f, w, aim)
 	else
+		if f.tool then
+			Deps.Combat.SwingVisual(f.tool, { Style = w.Style })
+		end
 		if w.Lunge then
 			knock(f, aimDir(f, aim) * w.Lunge * 4.5 + Vector3.new(0, 6, 0))
 		end
@@ -894,6 +844,7 @@ end
 ---------------------------------------------------------------------------
 local ITEM = {}
 function ITEM.Medkit(f, it)
+	tellMatch(f.match, "CompAnim", f.model, "Cast")
 	heal(f, it.Heal, f)
 	return true
 end
@@ -901,9 +852,11 @@ function ITEM.Dash(f, it, aim)
 	local dir = f.hum.MoveDirection.Magnitude > 0.1 and flat(f.hum.MoveDirection).Unit or aimDir(f, aim)
 	knock(f, dir * it.Distance * 3.2 + Vector3.new(0, 8, 0))
 	burst(f.root.Position, Color3.new(1, 1, 1), 12)
+	tellMatch(f.match, "CompFx", "Dash", f.model)
 	return true
 end
 function ITEM.Bubble(f, it)
+	tellMatch(f.match, "CompAnim", f.model, "Cast")
 	f.shield = it.Shield
 	f.shieldUntil = now() + it.Duration
 	if f.bubble then
@@ -923,12 +876,17 @@ function ITEM.Bubble(f, it)
 	return true
 end
 function ITEM.Wall(f, it, aim)
+	tellMatch(f.match, "CompAnim", f.model, "Slam")
 	local dir = aimDir(f, aim)
 	local pos = f.root.Position + dir * 6
 	local y = f.match.map.origin.Y
 	local center = Vector3.new(pos.X, y + 4, pos.Z)
-	local wall = part({ Name = "MuroJugador", Size = Vector3.new(1.6, 8, 12), CFrame = CFrame.lookAt(center, center + dir) * CFrame.Angles(0, math.pi / 2, 0),
+	local wallCF = CFrame.lookAt(center, center + dir) * CFrame.Angles(0, math.pi / 2, 0)
+	local wall = part({ Name = "MuroJugador", Size = Vector3.new(1.6, 8, 12), CFrame = wallCF - Vector3.new(0, 7.8, 0),
 		Color = C.TeamColors[f.team], Material = M.SmoothPlastic, Transparency = 0.15, Parent = fxFolder })
+	-- sale del suelo
+	TweenService:Create(wall, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = wallCF }):Play()
+	tellMatch(f.match, "Slam", Vector3.new(pos.X, y + 0.2, pos.Z), C.TeamColors[f.team], 6)
 	f.match.walls[wall] = { hp = it.HP, max = it.HP }
 	task.delay(it.Duration, function()
 		if wall.Parent then
@@ -940,6 +898,7 @@ function ITEM.Wall(f, it, aim)
 end
 function ITEM.Bomb(f, it, aim)
 	local match = f.match
+	tellMatch(match, "CompAnim", f.model, "Throw")
 	local from = f.root.Position + Vector3.new(0, 2, 0)
 	local target = typeof(aim) == "Vector3" and aim or (from + f.root.CFrame.LookVector * 25)
 	local off = flat(target - from)
@@ -1091,20 +1050,21 @@ local function lineOfSight(from, to, match)
 	return workspace:Raycast(from, to - from, params) == nil
 end
 
--- ¿hay piso firme (y sin lava) en este punto?
+-- ¿el punto está dentro de una zona (círculo o rectángulo)?
+local function hzIn(hz, pos, pad)
+	pad = pad or 0
+	local d = flat(pos - hz.pos)
+	if hz.hx then
+		return math.abs(d.X) <= hz.hx + pad and math.abs(d.Z) <= hz.hz + pad
+	end
+	return d.Magnitude <= hz.r + pad
+end
+
+-- ¿se puede pisar este punto? (sin lava)
 local function safeSpot(map, pos)
 	for _, hz in ipairs(map.hazards) do
-		if hz.dps and (flat(pos - hz.pos)).Magnitude <= hz.r + 2 then
+		if hz.dps and hzIn(hz, pos, 2) then
 			return false, hz
-		end
-	end
-	if map.def.Id == "Sky" then
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { map.folder }
-		local hit = workspace:Raycast(Vector3.new(pos.X, map.origin.Y + 6, pos.Z), Vector3.new(0, -16, 0), params)
-		if not hit or hit.Instance.Transparency >= 1 or hit.Instance.Name == "Cuerda" then
-			return false
 		end
 	end
 	return true
@@ -1129,16 +1089,24 @@ local function lineSafe(map, from, goal)
 	return true
 end
 
+-- ¿hay una pared o bloque entre el bot y su meta?
+local function blockedAhead(map, from, goal)
+	local d = flat(goal - from)
+	if d.Magnitude < 2 then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { map.folder }
+	local dist = math.min(d.Magnitude, 12)
+	return workspace:Raycast(from - Vector3.new(0, 0.5, 0), d.Unit * dist, params) ~= nil
+end
+
 local function botMoveTo(f, goal)
 	f.goal = goal
 	local map = f.match.map
 	local me = f.root.Position
 	local ok, hz = lineSafe(map, me, goal)
-	if ok then
-		f.path = nil
-		f.hum:MoveTo(goal)
-		return
-	end
 	if hz then
 		-- rodear la lava por el lado más corto
 		local toGoal = flat(goal - me)
@@ -1158,20 +1126,21 @@ local function botMoveTo(f, goal)
 		end
 		return
 	end
-	if map.def.Id ~= "Sky" then
+	if ok and not blockedAhead(map, me, goal) then
+		f.path = nil
 		f.hum:MoveTo(goal)
 		return
 	end
-	-- en el templo celestial hay huecos: usamos caminos
+	-- hay algo en medio (castillo, torre, plataforma): buscamos un camino
 	local t = now()
 	if not f.path or t - (f.pathAt or 0) > 1 or (f.pathGoal and (f.pathGoal - goal).Magnitude > 8) then
 		f.pathAt = t
 		f.pathGoal = goal
-		local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
-		local ok = pcall(function()
+		local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 4 })
+		local okPath = pcall(function()
 			path:ComputeAsync(f.root.Position, goal)
 		end)
-		if ok and path.Status == Enum.PathStatus.Success then
+		if okPath and path.Status == Enum.PathStatus.Success then
 			f.path = path:GetWaypoints()
 			f.wp = 2
 		else
@@ -1187,14 +1156,14 @@ local function botMoveTo(f, goal)
 		if wp.Action == Enum.PathWaypointAction.Jump then
 			f.hum.Jump = true
 		end
-		if safeSpot(map, wp.Position) or (flat(wp.Position - f.root.Position)).Magnitude < 4 then
+		if safeSpot(map, wp.Position) then
 			f.hum:MoveTo(wp.Position)
 		else
 			f.path = nil
-			f.hum:MoveTo(f.root.Position)
+			f.hum:MoveTo(goal)
 		end
 	else
-		f.hum:MoveTo(f.root.Position)
+		f.hum:MoveTo(goal)
 	end
 end
 
@@ -1233,12 +1202,15 @@ local function stepBot(f)
 	if now() >= (f.cdItem or 0) then
 		if (it.Id == "Medkit" and hpFrac < 0.5) or (it.Id == "Bubble" and hpFrac < 0.6 and td < 25)
 			or (it.Id == "Bomb" and td < 40 and td > 8) or (it.Id == "Dash" and w.Kind == "Melee" and td > 14 and td < 32 and lineSafe(match.map, me, me + flat(tp - me).Unit * 30))
-			or (it.Id == "Wall" and w.Kind == "Projectile" and hpFrac < 0.7 and td < 40) then
+			or (it.Id == "Wall" and w.Kind ~= "Melee" and hpFrac < 0.7 and td < 40) then
 			useItem(f, tp)
 		end
 	end
-	if w.Kind == "Projectile" then
-		local wantMin, wantMax = 16, 38
+	-- correr cuando está lejos (y le queda energía)
+	f.sprint = td > 30 and (f.stamina or 100) > 35
+	if w.Kind ~= "Melee" then
+		local br = w.BotRange or { 16, 38 }
+		local wantMin, wantMax = br[1], br[2]
 		local goal
 		if td > wantMax then
 			goal = tp
@@ -1253,7 +1225,12 @@ local function stepBot(f)
 			goal = me + side * 8 * f.strafe
 		end
 		botMoveTo(f, goal)
-		if td <= w.MaxRange * 0.8 and lineOfSight(me + Vector3.new(0, 1.5, 0), tp, match) then
+		-- a veces salta para esquivar
+		if math.random() < 0.03 then
+			f.hum.Jump = true
+		end
+		local reach = w.MaxRange or w.Range
+		if td <= reach * 0.8 and lineOfSight(me + Vector3.new(0, 1.5, 0), tp, match) then
 			-- apunta un poco adelantado si el objetivo se mueve
 			local lead = target.root.AssemblyLinearVelocity * (td / w.Speed) * 0.7
 			useWeapon(f, tp + flat(lead) + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 3)
@@ -1382,6 +1359,7 @@ local function resetForRound(match)
 		if not o.left then
 			o.out = false
 			o.cdWeapon, o.cdItem = 0, 0
+			o.stamina, o.tired = 100, false
 			o.shield, o.slowUntil, o.stunUntil = 0, 0, 0
 			o.lastHitBy = nil
 			if o.bubble then
@@ -1445,6 +1423,7 @@ local function restorePlayer(f)
 	if f.bubble then
 		f.bubble:Destroy()
 	end
+	player.DevEnableMouseLock = true
 	player:SetAttribute("CompState", "Lobby")
 	player:SetAttribute("CompTeam", nil)
 	state[player] = "Lobby"
@@ -1524,12 +1503,8 @@ local function endMatch(match, winner)
 		for wall in pairs(match.walls) do
 			wall:Destroy()
 		end
-		for _, b in pairs(match.map.barriers) do
-			b.CanCollide = true
-			b.CanQuery = true
-			b.Transparency = 0.2
-		end
-		match.map.busy = false
+		match.map.folder:Destroy()
+		arenaSlots[match.map.k] = nil
 		matches[match] = nil
 	end)
 end
@@ -1558,6 +1533,11 @@ local function speedFor(f)
 		return 0
 	end
 	local s = C.Speed + (f.petSpeed or 0)
+	if f.aiming then
+		s *= C.AimSpeedMult or 1
+	elseif f.sprintActive then
+		s *= C.SprintMult or 1
+	end
 	if t < (f.slowUntil or 0) then
 		s *= f.slowMult or 0.5
 	end
@@ -1568,6 +1548,24 @@ local function stepFighters(match, dt)
 	local map = match.map
 	for _, o in ipairs(match.fighters) do
 		if not o.left and o.root and o.root.Parent and o.hum then
+			-- energía para correr
+			local moving = o.hum.MoveDirection.Magnitude > 0.1
+			o.stamina = o.stamina or 100
+			if o.stamina <= 0 then
+				o.tired = true
+			elseif o.stamina >= 30 then
+				o.tired = false
+			end
+			if o.sprint and not o.aiming and moving and not o.tired and not o.out then
+				o.sprintActive = true
+				o.stamina = math.max(0, o.stamina - (C.StaminaDrain or 30) * dt)
+				o.staminaAt = now()
+			else
+				o.sprintActive = false
+				if now() - (o.staminaAt or 0) > (C.StaminaDelay or 0.6) then
+					o.stamina = math.min(100, o.stamina + (C.StaminaRegen or 20) * dt)
+				end
+			end
 			local ws = o.out and C.Speed or speedFor(o)
 			if math.abs(o.hum.WalkSpeed - ws) > 0.05 then
 				o.hum.WalkSpeed = ws
@@ -1580,8 +1578,14 @@ local function stepFighters(match, dt)
 					eliminate(o, o.lastHitBy)
 				else
 					for _, hz in ipairs(map.hazards) do
-						if (flat(pos - hz.pos)).Magnitude <= hz.r and pos.Y < map.origin.Y + 5 then
-							if hz.dps then
+						if hzIn(hz, pos) and pos.Y < map.origin.Y + 5.5 then
+							if hz.jump then
+								if now() > (o.padAt or 0) then
+									o.padAt = now() + 1
+									knock(o, Vector3.new(0, C.PadLaunch or 85, 0) + flat(o.hum.MoveDirection) * 35)
+									tellMatch(match, "CompFx", "Pad", hz.pos)
+								end
+							elseif hz.dps then
 								o.hazardAcc = (o.hazardAcc or 0) + hz.dps * dt
 								if o.hazardAcc >= 5 then
 									damage(o, o.hazardAcc, o.lastHitBy, { color = rgb(255, 140, 40) })
@@ -1730,26 +1734,34 @@ local function runMatch(match)
 end
 
 local function startMatch(pad, players)
-	-- mapa libre al azar
-	local free = {}
-	for _, m in ipairs(maps) do
-		if not m.busy then
-			table.insert(free, m)
+	-- arena libre
+	local slot
+	for k = 1, C.MaxArenas or 8 do
+		if not arenaSlots[k] then
+			slot = k
+			break
 		end
 	end
-	if #free == 0 then
+	if not slot then
 		return false
 	end
-	-- el mapa que lleva más tiempo sin jugarse (así salen los 3)
-	for _, m in ipairs(free) do
-		m.lastUsed = m.lastUsed or -math.random()
+	-- el tema que lleva más tiempo sin jugarse (así salen todos)
+	local defs = table.clone(Config.CompMaps)
+	for _, d in ipairs(defs) do
+		themeLastUsed[d.Id] = themeLastUsed[d.Id] or -math.random()
 	end
-	table.sort(free, function(a, b)
-		return a.lastUsed < b.lastUsed
+	table.sort(defs, function(a, b)
+		return themeLastUsed[a.Id] < themeLastUsed[b.Id]
 	end)
-	local map = free[1]
-	map.lastUsed = now()
-	map.busy = true
+	local def = defs[1]
+	-- se construye una arena del tamaño justo para el modo (1v1 chica, 4v4 grande)
+	local okBuild, map = pcall(CompMaps.Build, slot, def, pad.mode, C.MapOrigin(slot), root)
+	if not okBuild then
+		warn("[Comp] no se pudo construir la arena", def.Id, map)
+		return false
+	end
+	themeLastUsed[def.Id] = now()
+	arenaSlots[slot] = true
 	nextId += 1
 	local mode = pad.mode
 	local match = { id = nextId, mode = mode, map = map, fighters = {}, score = { 0, 0 }, round = 0, phase = "Start",
@@ -1801,6 +1813,12 @@ local function startMatch(pad, players)
 		end
 		f.loadout = botLoadout()
 		animateBot(f)
+		-- brazo derecho al frente (como sostienen el arma los jugadores)
+		local arm = model:FindFirstChild("RightUpperArm")
+		local sh = arm and arm:FindFirstChild("RightShoulder")
+		if sh and sh:IsA("Motor6D") then
+			sh.C0 = sh.C0 * CFrame.Angles(math.rad(80), 0, 0)
+		end
 	end
 	task.spawn(function()
 		local ok, err = pcall(runMatch, match)
@@ -2019,17 +2037,6 @@ function Comp.Init(deps)
 	root = make("Folder", { Name = "Competitivo", Parent = workspace })
 	fxFolder = make("Folder", { Name = "CompEfectos", Parent = workspace })
 	buildLobby()
-	for k, def in ipairs(Config.CompMaps) do
-		local fn = BUILD[def.Id]
-		if fn then
-			local ok, map = pcall(fn, k, def)
-			if ok then
-				table.insert(maps, map)
-			else
-				warn("[Comp] no se pudo construir el mapa", def.Id, map)
-			end
-		end
-	end
 	-- portal en la Pradera (después de que el mundo exista)
 	task.spawn(function()
 		local base = Config.CompPortalPos()
@@ -2041,6 +2048,15 @@ function Comp.Init(deps)
 	remote.OnServerEvent:Connect(function(player, kind, slot, aim)
 		if kind == "Use" then
 			onUse(player, slot, aim)
+		elseif kind == "Sprint" or kind == "Aim" then
+			local f = fighterOf[player]
+			if f then
+				if kind == "Sprint" then
+					f.sprint = slot == true
+				else
+					f.aiming = slot == true and f.loadout ~= nil and f.loadout.weapon.Kind ~= "Melee"
+				end
+			end
 		elseif kind == "Draft" then
 			-- lo que el jugador tiene marcado en el panel (aunque no toque "¡Listo!")
 			local f = fighterOf[player]
