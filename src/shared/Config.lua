@@ -123,7 +123,9 @@ end
 
 -- Evento global: lluvia de orbes dorados (crea "citas" para volver al juego)
 -- v19: más seguida y los orbes CAEN del cielo en oleadas durante toda la lluvia
-Config.Event = { Interval = 240, Duration = 40, GoldenPerZone = 24, Waves = 8, FallHeight = 70 }
+Config.Event = { Interval = 240, Duration = 40, GoldenPerZone = 24, Waves = 8, FallHeight = 70,
+	StarChance = 0.10, -- v20: 10% de lo que cae es una ⭐ estrella en vez de un orbe dorado
+	StarRainChance = 0.01 } -- 1% de las lluvias son LLUVIA DE ESTRELLAS (todo lo que cae son estrellas)
 
 ---------------------------------------------------------------------------
 -- MEJORAS (nivel -> valor, nivel -> costo)
@@ -479,17 +481,55 @@ Config.QuestBonusAll = 2 -- completar las 3 da un premio extra (x2 la recompensa
 ---------------------------------------------------------------------------
 -- JEFE DE ISLA: aparece cada cierto tiempo en la isla con más jugadores
 ---------------------------------------------------------------------------
+-- v20: cada isla tiene SU jefe con SUS secuaces. Aparecen solos (sin aviso largo: ¡sorpresa!)
+-- cada 8-12 min en cada isla con jugadores. El SÚPER JEFE sale cada 1 hora (con cuenta
+-- regresiva chiquita los últimos 10 min). Al morir sueltan orbes y ⭐ estrellas EN EL SUELO.
 Config.Boss = {
-	Interval = 600, -- segundos entre jefes
-	Warning = 60, -- aviso previo
-	Duration = 180, -- si no lo vencen, se va
-	BaseHP = 400, -- x jugadores en el servidor
-	Damage = 35, -- golpe en área
-	SlamEvery = 4,
-	SlamRadius = 14,
-	Speed = 9,
-	Reward = 2000, -- monedas base para quienes participen (x isla x renacer)
-	LootOrbs = 600, -- valor base del botín que suelta (x multiplicador de la isla)
+	MinGap = 480, MaxGap = 720, -- segundos entre jefes (al azar: promedio 10 min)
+	Warning = 6, -- segundos de "¡algo se acerca!" antes de que caiga del cielo
+	Duration = 240, -- si no lo vencen, se va
+	SuperInterval = 3600, -- súper jefe cada 1 hora
+	SuperDuration = 360,
+	SuperCountdown = 600, -- la cuenta regresiva aparece solo los últimos 10 min
+	SuperHP = 5, SuperScale = 1.6, SuperLoot = 6, SuperStars = 5,
+	PlayerHP = 0.7, -- +70% de vida por cada jugador extra en la isla
+	Speed = 10, SlamRadius = 16,
+	RageAt = 0.5, -- con 50% de vida se ENFURECE (más rápido y ataca más seguido)
+	SummonAt = { 0.8, 0.45, 0.2 }, -- invoca secuaces al bajar de esta vida
+	MaxMinions = 8,
+	LootBase = 350, -- valor base del botín (x isla x bonus de quien lo recoge, como un orbe)
+	LootPieces = 22,
+	MinionLoot = 18,
+	StarZoneGap = 1, -- solo recogen sus ⭐ quienes no hayan pasado más de 1 isla adelante
+}
+function Config.BossStars(zone)
+	return 2 + math.floor(zone / 2) -- ⭐ por cada jugador que lo atacó
+end
+Config.Bosses = {
+	{ Name = "Gólem de Musgo", Icon = "🗿", Kind = "Golem", HP = 700, Damage = 20, Attack = "Rocks",
+		Color = Color3.fromRGB(120, 125, 120), Accent = Color3.fromRGB(110, 255, 120),
+		Minion = { Name = "Champiñoncito", Kind = "Mushroom", HP = 60, Damage = 6 } },
+	{ Name = "Escorpión Faraón", Icon = "🦂", Kind = "Scorpion", HP = 1300, Damage = 25, Attack = "Sand",
+		Color = Color3.fromRGB(225, 170, 70), Accent = Color3.fromRGB(80, 160, 255),
+		Minion = { Name = "Escarabajo Dorado", Kind = "Beetle", HP = 110, Damage = 8 } },
+	{ Name = "Yeti Glacial", Icon = "❄️", Kind = "Yeti", HP = 2200, Damage = 30, Attack = "Ice",
+		Color = Color3.fromRGB(240, 248, 255), Accent = Color3.fromRGB(90, 220, 255),
+		Minion = { Name = "Pingüino de Hielo", Kind = "Penguin", HP = 180, Damage = 10 } },
+	{ Name = "Dragón de Magma", Icon = "🐉", Kind = "Dragon", HP = 3400, Damage = 38, Attack = "Fire",
+		Color = Color3.fromRGB(60, 45, 45), Accent = Color3.fromRGB(255, 110, 20),
+		Minion = { Name = "Diablillo de Lava", Kind = "Imp", HP = 280, Damage = 13 } },
+	{ Name = "Ojo del Vacío", Icon = "👁️", Kind = "Eye", HP = 5000, Damage = 45, Attack = "Void",
+		Color = Color3.fromRGB(70, 40, 120), Accent = Color3.fromRGB(200, 100, 255),
+		Minion = { Name = "Mini OVNI", Kind = "Ufo", HP = 400, Damage = 16 } },
+	{ Name = "Ent Ancestral", Icon = "🌳", Kind = "Ent", HP = 7000, Damage = 55, Attack = "Thorns",
+		Color = Color3.fromRGB(110, 75, 45), Accent = Color3.fromRGB(170, 255, 90),
+		Minion = { Name = "Hada Espinosa", Kind = "Wisp", HP = 550, Damage = 19 } },
+	{ Name = "Rey Gomoso", Icon = "🍬", Kind = "Gummy", HP = 9000, Damage = 65, Attack = "Candy",
+		Color = Color3.fromRGB(255, 90, 140), Accent = Color3.fromRGB(255, 230, 90),
+		Minion = { Name = "Osito de Goma", Kind = "Bear", HP = 750, Damage = 22 } },
+	{ Name = "Serafín Dorado", Icon = "👼", Kind = "Seraph", HP = 12000, Damage = 75, Attack = "Light",
+		Color = Color3.fromRGB(255, 215, 110), Accent = Color3.fromRGB(255, 250, 210),
+		Minion = { Name = "Querubín Guardián", Kind = "Cherub", HP = 1000, Damage = 26 } },
 }
 
 ---------------------------------------------------------------------------

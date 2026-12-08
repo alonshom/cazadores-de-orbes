@@ -103,7 +103,7 @@ local function openMenu(here)
 	end
 	label({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 10), Text = "🌀 ¿A qué isla quieres ir?",
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = menu })
-	local close = new("TextButton", { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -52, 0, 9), Text = "✕", Font = FONT,
+	local close = new("TextButton", { Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -52, 0, 9), Text = "X", Font = FONT,
 		TextScaled = true, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(230, 70, 80), Parent = menu }, { corner(10), stroke(3) })
 	close.Activated:Connect(function()
 		closeMenu()

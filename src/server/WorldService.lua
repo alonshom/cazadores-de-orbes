@@ -2387,11 +2387,11 @@ local function buildEdgeRails()
 					block({ Name = "Borde", Size = Vector3.new(1, 18, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 7.6, 0),
 						Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Parent = folder })
 					-- vidrio bajito y una línea de luz encima: se ve el límite sin estorbar la vista
-					block({ Name = "BordeVidrio", Size = Vector3.new(0.4, 2.6, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y - 0.1, 0),
-						Color = glow, Material = M.Glass, Transparency = 0.55, CanCollide = false, CanQuery = false, CanTouch = false,
+					block({ Name = "BordeVidrio", Size = Vector3.new(0.4, 3.2, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 0.2, 0),
+						Color = glow:Lerp(Color3.fromRGB(170, 230, 255), 0.5), Material = M.Glass, Transparency = 0.4, CanCollide = false, CanQuery = false, CanTouch = false,
 						CastShadow = false, Parent = folder })
-					block({ Name = "BordeLuz", Size = Vector3.new(0.5, 0.25, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 1.3, 0),
-						Color = glow, Material = M.Neon, Transparency = 0.35, CanCollide = false, CanQuery = false, CanTouch = false,
+					block({ Name = "BordeLuz", Size = Vector3.new(0.5, 0.25, segLen), CFrame = cf * CFrame.new(0, FLOOR_Y + 1.85, 0),
+						Color = glow, Material = M.Neon, Transparency = 0.2, CanCollide = false, CanQuery = false, CanTouch = false,
 						CastShadow = false, Parent = folder })
 					count += 1
 				end
@@ -2680,8 +2680,21 @@ local function createOrb(pos, def, info)
 	if (def.Value or 0) >= 25 or info.Golden or info.Fixed then
 		make("PointLight", { Color = def.Color, Range = 10, Brightness = 1.2, Parent = orb })
 	end
-	if info.Golden or info.Fixed then
+	if (info.Golden or info.Fixed or info.Loot) and not info.Star then
 		make("Sparkles", { SparkleColor = def.Color, Parent = orb })
+	end
+	if info.Star then
+		-- ⭐ estrella: núcleo brillante + estrella grande que siempre mira a la cámara
+		orb.Transparency = 0.35
+		make("PointLight", { Color = Color3.fromRGB(255, 225, 90), Range = 14, Brightness = 2, Parent = orb })
+		local gui = make("BillboardGui", { Size = UDim2.fromScale(4.2, 4.2), LightInfluence = 0, MaxDistance = 220, Parent = orb })
+		local star = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "⭐", TextScaled = true,
+			Font = Enum.Font.FredokaOne, Parent = gui })
+		star:SetAttribute("SpinStar", true)
+		make("ParticleEmitter", { Color = ColorSequence.new(Color3.fromRGB(255, 240, 150)), LightEmission = 1, Rate = 6,
+			Lifetime = NumberRange.new(0.8, 1.4), Speed = NumberRange.new(1, 3), SpreadAngle = Vector2.new(180, 180),
+			Size = NumberSequence.new(0.5, 0), Texture = "rbxasset://textures/particles/sparkles_main.dds", Parent = orb })
+		orb:SetAttribute("Star", info.Star)
 	end
 	orb.Parent = OrbFolder
 	orbs[orb] = info
@@ -2722,6 +2735,8 @@ local function dropFromSky(orb, height, time)
 	tween:Play()
 end
 
+local STAR_DEF = { Size = 1.6, Color = Color3.fromRGB(255, 220, 80) } -- ⭐ estrella (moneda de skins)
+
 local function spawnOrb(zone, def, fall)
 	local golden = def == Config.GoldenOrb
 	-- elige isla principal o islote (según su tamaño)
@@ -2746,11 +2761,13 @@ local function spawnOrb(zone, def, fall)
 		local y = groundAt(x, z)
 		-- nunca dentro de una casa, roca o árbol; y flotando sobre el suelo (no medio enterrado)
 		if y and isFree(Vector3.new(x, 0, z), def.Size) then
-			local orb = createOrb(Vector3.new(x, y + def.Size / 2 + 1.4, z), def, { Zone = zone, Value = def.Value, Color = def.Color, Golden = golden })
+			local star = def == STAR_DEF
+			local orb = createOrb(Vector3.new(x, y + def.Size / 2 + (star and 2.4 or 1.4), z), def,
+				{ Zone = zone, Value = def.Value, Color = def.Color, Golden = golden or star, Star = star and 1 or nil })
 			if fall then
 				dropFromSky(orb, fall, rng:NextNumber(1.8, 2.6))
 			end
-			if not golden then
+			if not golden and not star then
 				zoneCount[zone] += 1
 			end
 			return
@@ -2764,7 +2781,7 @@ local function removeOrb(orb)
 		return
 	end
 	orbs[orb] = nil
-	if not info.Golden and not info.Fixed then
+	if not info.Golden and not info.Fixed and not info.Loot and not info.Star then
 		zoneCount[info.Zone] -= 1
 	end
 	orb:Destroy()
@@ -2784,6 +2801,81 @@ function World.SpawnLoot(position, total)
 		table.insert(created, createOrb(Vector3.new(x, y + 2, z), LOOT_DEF, { Zone = 0, Fixed = each, Color = LOOT_DEF.Color }))
 	end
 	task.delay(Config.PvP.LootLifetime, function()
+		for _, orb in ipairs(created) do
+			removeOrb(orb)
+		end
+	end)
+end
+
+-- v20: los orbes salen VOLANDO desde donde murió el jefe (o secuaz) y caen alrededor
+
+local function burstOut(orb, from, time)
+	local info = orbs[orb]
+	if not info then
+		return
+	end
+	local target = orb.Position
+	info.Falling = true
+	orb.Position = from
+	local t0 = os.clock()
+	local peak = rng:NextNumber(8, 16)
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local a = math.min(1, (os.clock() - t0) / time)
+		if not orb.Parent then
+			conn:Disconnect()
+			return
+		end
+		orb.Position = from:Lerp(target, a) + Vector3.new(0, math.sin(a * math.pi) * peak, 0)
+		if a >= 1 then
+			conn:Disconnect()
+			info.Falling = nil
+		end
+	end)
+end
+
+local function scatterPoint(position, radius)
+	for _ = 1, 6 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(3, radius)
+		local x, z = position.X + math.cos(a) * r, position.Z + math.sin(a) * r
+		local y = groundAt(x, z)
+		if y then
+			return Vector3.new(x, y, z)
+		end
+	end
+	return Vector3.new(position.X, (groundAt(position.X, position.Z) or position.Y - 3), position.Z)
+end
+
+-- Botín de jefe: valor BASE (se multiplica por la isla y los bonus de quien lo recoge, como un orbe normal)
+function World.DropBossLoot(position, zone, totalBase, pieces, radius, color, lifetime)
+	local def = { Size = 2.6, Color = color or Color3.fromRGB(255, 200, 60), Value = 0 }
+	local each = totalBase / pieces
+	local created = {}
+	for _ = 1, pieces do
+		local p = scatterPoint(position, radius)
+		local orb = createOrb(p + Vector3.new(0, 2.4, 0), def, { Zone = zone, Value = each, Color = def.Color, Loot = true })
+		burstOut(orb, position, rng:NextNumber(0.6, 1.1))
+		table.insert(created, orb)
+	end
+	task.delay(lifetime or 60, function()
+		for _, orb in ipairs(created) do
+			removeOrb(orb)
+		end
+	end)
+end
+
+-- ⭐ Estrellas en el suelo. maxZone: solo las recoge quien NO haya pasado más allá de esa isla
+-- (así los jugadores avanzados no vuelven a la isla 1 a farmear jefes fáciles)
+function World.DropStars(position, zone, count, radius, maxZone, lifetime)
+	local created = {}
+	for _ = 1, count do
+		local p = scatterPoint(position, radius or 10)
+		local orb = createOrb(p + Vector3.new(0, 2.6, 0), STAR_DEF, { Zone = zone, Star = 1, MaxZone = maxZone, Color = STAR_DEF.Color })
+		burstOut(orb, position, rng:NextNumber(0.8, 1.3))
+		table.insert(created, orb)
+	end
+	task.delay(lifetime or 90, function()
 		for _, orb in ipairs(created) do
 			removeOrb(orb)
 		end
@@ -2942,6 +3034,21 @@ local function collectFor(player)
 	local fx = {}
 	for orb, info in pairs(orbs) do
 		if not info.Falling and (info.Zone == 0 or info.Zone <= data.Zone) and (orb.Position - pos).Magnitude <= radius then
+			if info.Star then
+				-- las estrellas no van a la mochila (nunca se llenan)
+				if info.MaxZone and data.Zone > info.MaxZone then
+					if not lastFullWarn[player] or os.clock() - lastFullWarn[player] > 6 then
+						lastFullWarn[player] = os.clock()
+						Deps.Notify(player, "⭐ Esas estrellas son para jugadores de esta isla. ¡Busca al jefe de TU isla!", "warn")
+					end
+				else
+					data.Stars = (data.Stars or 0) + info.Star
+					Deps.Effect(player, "Star", orb.Position, info.Star)
+					removeOrb(orb)
+					Deps.MarkDirty(player)
+				end
+				continue
+			end
 			if data.Orbs >= cap then
 				if Deps.Monetization.Owns(player, "AutoSell") then
 					World.Sell(player)
@@ -3028,7 +3135,13 @@ local function checkLockedZones()
 end
 
 local function orbRain()
-	Deps.Announce("🌟 ¡LLUVIA DE ORBES DORADOS! 🌟 (" .. Config.Event.Duration .. " s)", Color3.fromRGB(255, 215, 0))
+	local starRain = rng:NextNumber() < Config.Event.StarRainChance
+	if starRain then
+		Deps.Announce("⭐✨ ¡¡LLUVIA DE ESTRELLAS!! ✨⭐ ¡Muy rara! (" .. Config.Event.Duration .. " s)", Color3.fromRGB(255, 240, 120))
+		Deps.EffectAll("StarRain")
+	else
+		Deps.Announce("🌟 ¡LLUVIA DE ORBES DORADOS! 🌟 (" .. Config.Event.Duration .. " s)", Color3.fromRGB(255, 215, 0))
+	end
 	-- v19: los orbes CAEN del cielo en oleadas durante toda la lluvia (no aparecen de golpe)
 	local waves = Config.Event.Waves or 1
 	local per = math.max(1, math.ceil(Config.Event.GoldenPerZone / waves))
@@ -3036,7 +3149,12 @@ local function orbRain()
 	for _ = 1, waves do
 		for zone = 1, #Config.Zones do
 			for _ = 1, per do
-				spawnOrb(zone, Config.GoldenOrb, Config.Event.FallHeight or 70)
+				-- algunas veces cae una ⭐ estrella en vez de un orbe dorado (¡y en la lluvia de estrellas, todas!)
+				if starRain or rng:NextNumber() < Config.Event.StarChance then
+					spawnOrb(zone, STAR_DEF, Config.Event.FallHeight or 70)
+				else
+					spawnOrb(zone, Config.GoldenOrb, Config.Event.FallHeight or 70)
+				end
 			end
 			-- y algunos orbes normales para que se sienta una lluvia de verdad
 			for _ = 1, per do

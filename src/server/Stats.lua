@@ -197,6 +197,7 @@ function Stats.Snapshot(player, data)
 		end)(),
 		ExtraSlots = data.ExtraSlots,
 		TpCredits = data.TpCredits or 0,
+		Stars = data.Stars or 0,
 		ServerTime = os.time(),
 		Quests = Deps.Quests.Snapshot(player, data),
 		Team = Deps.Teams.Snapshot(player),

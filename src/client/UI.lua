@@ -169,20 +169,22 @@ local function pill(order, icon, color)
 end
 
 local function buildHud()
-	hud.stats = new("Frame", { Size = UDim2.fromOffset(222, 224), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1, Parent = gui },
+	hud.stats = new("Frame", { Size = UDim2.fromOffset(222, 270), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1, Parent = gui },
 		{ new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 	hud.coinPill, hud.coins = pill(1, "💰", GOLD)
 	Effects.CoinTarget = hud.coinPill
 
-	hud.bagPill, hud.bag = pill(2, "🎒", BLUE)
+	hud.starPill, hud.stars = pill(2, "⭐", Color3.fromRGB(255, 225, 90))
+	Effects.StarTarget = hud.starPill
+	hud.bagPill, hud.bag = pill(3, "🎒", BLUE)
 	hud.bagFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 40, 0, 4), ZIndex = 1,
 		BackgroundColor3 = Color3.fromRGB(70, 170, 255), BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = hud.bagPill },
 		{ corner(14), shade(0.3) })
 	Effects.BagTarget = hud.bagPill
 
-	hud.multPill, hud.mult = pill(3, "🔮", Color3.fromRGB(200, 100, 255))
-	hud.rebirthPill, hud.rebirth = pill(4, "♻️", Color3.fromRGB(255, 120, 80))
+	hud.multPill, hud.mult = pill(4, "🔮", Color3.fromRGB(200, 100, 255))
+	hud.rebirthPill, hud.rebirth = pill(5, "♻️", Color3.fromRGB(255, 120, 80))
 	-- barra de vida
 	hud.hpPill, hud.hp = pill(0, "❤️", Color3.fromRGB(230, 60, 70))
 	hud.hpFill = new("Frame", { Size = UDim2.new(0, 0, 1, -8), Position = UDim2.new(0, 44, 0, 4), ZIndex = 0,
@@ -193,7 +195,7 @@ local function buildHud()
 
 	-- botones del menú: cuadrícula de 3 columnas justo bajo las estadísticas
 	-- (compacta: cabe completa en celulares y no tapa el joystick)
-	local side = new("Frame", { Size = UDim2.fromOffset(222, 246), Position = UDim2.fromOffset(12, 246), -- 3x3 botones
+	local side = new("Frame", { Size = UDim2.fromOffset(222, 246), Position = UDim2.fromOffset(12, 292), -- 3x3 botones
 		BackgroundTransparency = 1, Parent = gui },
 		{ new("UIGridLayout", { CellSize = UDim2.fromOffset(70, 70), CellPadding = UDim2.fromOffset(6, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -1260,6 +1262,7 @@ function UI.Init(client, effects)
 			shownCoins = s.Coins
 		end
 		hud.coins.Text = Util.Format(shownCoins)
+		hud.stars.Text = Util.Format(s.Stars or 0) .. " estrellas"
 
 		local ratio = math.clamp(s.Orbs / s.Capacity, 0, 1)
 		local full = ratio >= 1

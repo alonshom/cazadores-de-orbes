@@ -519,6 +519,10 @@ function Effects.Handle(kind, ...)
 		end
 	elseif kind == "Slam" then
 		Effects.Slam(...)
+	elseif kind == "Star" then
+		local position, n = ...
+		floatText(position + Vector3.new(0, 1, 0), "+" .. n .. " ⭐", Color3.fromRGB(255, 225, 90), true)
+		Effects.Play("CollectGold", 1.35)
 	elseif kind == "Hit" then
 		Effects.HitDealt(...)
 	elseif kind == "Hurt" then

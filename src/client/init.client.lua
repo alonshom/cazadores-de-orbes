@@ -16,6 +16,7 @@ local PetVisuals = require(script.PetVisuals)
 local UI = require(script.UI)
 local Ambience = require(script.Ambience)
 local TeleportUI = require(script.TeleportUI)
+local BossFX = require(script.BossFX)
 
 local Client = { State = nil, StateTime = os.clock() }
 
@@ -73,6 +74,7 @@ Effects.SetMusicOn = Ambience.SetMusicOn
 UI.Init(Client, Effects)
 PetVisuals.Init()
 TeleportUI.Init(Client, Effects)
+BossFX.Init(Client, Effects)
 
 Remotes.State.OnClientEvent:Connect(Client.SetState)
 
@@ -146,9 +148,11 @@ end)
 Remotes.Notify.OnClientEvent:Connect(Effects.Toast)
 Remotes.Announce.OnClientEvent:Connect(Effects.Announce)
 Remotes.Effect.OnClientEvent:Connect(Effects.Handle)
-Remotes.Effect.OnClientEvent:Connect(function(kind)
+Remotes.Effect.OnClientEvent:Connect(function(kind, ...)
 	if kind == "Teleported" then
 		TeleportUI.Teleported()
+	elseif string.sub(kind, 1, 4) == "Boss" then
+		BossFX.Handle(kind, ...)
 	end
 end)
 
