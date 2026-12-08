@@ -504,6 +504,7 @@ function CompUI.Handle(kind, ...)
 	elseif kind == "CompPick" then
 		inMatch, inLobby = true, false
 		setMode()
+		itemBtn.Visible = false -- se muestra cuando llega el objeto elegido
 		openPick(...)
 		Effects.Play("Unlock")
 		big("⚔️ ¡PARTIDA ENCONTRADA!", rgb(255, 215, 60), 1.8)
@@ -511,6 +512,7 @@ function CompUI.Handle(kind, ...)
 		local _, itemId = ...
 		myItem = Config.CompItemById[itemId]
 		itemIcon.Text = myItem and myItem.Icon or "?"
+		itemBtn.Visible = true
 		itemReadyAt, itemCooldown = 0, myItem and myItem.Cooldown or 1
 		if pickFrame then
 			pickFrame:Destroy()
@@ -522,6 +524,16 @@ function CompUI.Handle(kind, ...)
 		local round = ...
 		big("RONDA " .. round, Color3.new(1, 1, 1), 2.2)
 		Effects.Play("HatchShake")
+		-- cámara detrás del personaje, mirando hacia la arena (no dentro de la pared)
+		task.delay(0.25, function()
+			local ch = player.Character
+			local r = ch and ch:FindFirstChild("HumanoidRootPart")
+			local cam = workspace.CurrentCamera
+			if r and cam then
+				local look = r.CFrame.LookVector
+				cam.CFrame = CFrame.lookAt(r.Position - look * 6 + Vector3.new(0, 5, 0), r.Position + look * 20)
+			end
+		end)
 	elseif kind == "CompFight" then
 		big("⚔️ ¡PELEA!", rgb(255, 120, 80), 1.2)
 		Effects.Play("Unlock")

@@ -778,6 +778,7 @@ Config.Comp = {
 	TeamNames = { "🔴 Rojo", "🔵 Azul" },
 	-- premios (las monedas se escalan con tu isla y renacimientos)
 	WinCoins = 1500, LoseCoins = 400, WinStars = 2, LoseStars = 0,
+	BotDamageMult = 0.8, -- los bots hacen 20% menos de daño a los jugadores
 }
 function Config.CompPortalPos()
 	return Config.ZoneCenter(1) + Vector3.new(-46, 0, -26)

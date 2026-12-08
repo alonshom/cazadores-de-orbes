@@ -2423,7 +2423,7 @@ function World.Build()
 	for i = 1, #Config.Zones do
 		reserve(Config.TeleportPadPos(i), 12) -- plataforma de teletransporte: sin árboles ni casas
 		if i == 1 then
-			reserve(Config.CompPortalPos(), 12) -- portal del modo competitivo
+			reserve(Config.CompPortalPos(), 21) -- portal del modo competitivo (sin banca delante)
 		end
 		reserve(Config.SkinEggPos(i), 14) -- huevo de skins
 		buildIsland(i)

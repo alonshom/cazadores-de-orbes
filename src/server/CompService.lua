@@ -330,7 +330,7 @@ local function ring(f, center, radius, thick, color, mat, axisCF, n)
 	end
 end
 
-local function buildPortal(f, base, label, color, sub)
+local function buildPortal(f, base, label, color, sub, labelY)
 	local center = base + Vector3.new(0, 7, 0)
 	ring(f, center, 6, 1.2, color, M.Neon, CFrame.Angles(0, 0, 0), 24)
 	local disc = part({ Name = "Portal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 11, 11), CFrame = CFrame.new(center),
@@ -339,7 +339,7 @@ local function buildPortal(f, base, label, color, sub)
 		Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(1, 3), Size = NumberSequence.new(0.5, 0), LightEmission = 1, Parent = disc })
 	make("PointLight", { Color = color, Range = 16, Brightness = 2, Parent = disc })
 	part({ Name = "Base portal", Size = Vector3.new(4, 1, 14), Position = base + Vector3.new(0, 0.5, 0), Color = rgb(60, 50, 90), Material = M.Slate, Parent = f })
-	billboard(disc, label .. (sub and ("\n" .. sub) or ""), Color3.new(1, 1, 1), UDim2.fromScale(14, 4.2), Vector3.new(0, 9, 0), 220)
+	billboard(disc, label .. (sub and ("\n" .. sub) or ""), Color3.new(1, 1, 1), UDim2.fromScale(14, 4.2), Vector3.new(0, labelY or 9, 0), 220)
 	return center
 end
 
@@ -348,7 +348,8 @@ local function buildLobby()
 	local f = make("Folder", { Name = "Lobby", Parent = root })
 	local R = 50
 	cyl({ Name = "Piso", Color = rgb(235, 235, 245), Material = M.Marble, Parent = f }, O - Vector3.new(0, 1.5, 0), R, 3)
-	cyl({ Name = "Aro", Color = rgb(255, 200, 70), Material = M.Neon, CanCollide = false, Parent = f }, O + Vector3.new(0, 0.02, 0), R - 1, 0.06)
+	-- borde dorado (solo el canto, por debajo del piso)
+	cyl({ Name = "Aro", Color = rgb(255, 200, 70), Material = M.Neon, Parent = f }, O - Vector3.new(0, 1.5, 0), R + 0.8, 2.8)
 	cyl({ Name = "Centro", Color = rgb(60, 50, 90), Material = M.Slate, Parent = f }, O + Vector3.new(0, 0.05, 0), 10, 0.1)
 	-- pared invisible alrededor
 	for i = 1, 24 do
@@ -362,14 +363,14 @@ local function buildLobby()
 	for i, mode in ipairs(C.Modes) do
 		local a = math.rad(-135 + (i - 1) * 90)
 		local pos = O + Vector3.new(math.cos(a) * 28, 0, math.sin(a) * 28)
-		local disc = cyl({ Name = "Circulo_" .. mode.Id, Color = mode.Color, Material = M.Neon, Transparency = 0.35, CanCollide = false, Parent = f },
+		local disc = cyl({ Name = "Circulo_" .. mode.Id, Color = mode.Color, Material = M.SmoothPlastic, CanCollide = false, Parent = f },
 			pos + Vector3.new(0, 0.1, 0), C.PadRadius, 0.2)
-		cyl({ Name = "Circulo borde", Color = Color3.new(1, 1, 1), Material = M.Neon, CanCollide = false, Parent = f }, pos + Vector3.new(0, 0.08, 0), C.PadRadius + 0.6, 0.12)
+		cyl({ Name = "Circulo borde", Color = mode.Color, Material = M.Neon, CanCollide = false, Parent = f }, pos + Vector3.new(0, 0.08, 0), C.PadRadius + 0.7, 0.12)
 		local holder = part({ Name = "Cartel", Size = Vector3.one, Position = pos + Vector3.new(0, 6, 0), Transparency = 1, CanCollide = false, CanQuery = false, Parent = f })
 		local label = billboard(holder, mode.Name, Color3.new(1, 1, 1), UDim2.fromScale(13, 5), Vector3.zero, 160)
 		table.insert(lobby.pads, { mode = mode, pos = pos, disc = disc, label = label, players = {}, since = nil, countdownAt = nil })
 	end
-	lobby.exitPos = buildPortal(f, O + Vector3.new(0, 0, R - 8), "🏝️ Volver a las islas", rgb(90, 220, 140))
+	lobby.exitPos = buildPortal(f, O + Vector3.new(0, 0, R - 8), "🏝️ Volver a las islas", rgb(90, 220, 140), nil, 1)
 	lobby.spawn = O + Vector3.new(0, 4, 0)
 end
 
@@ -660,6 +661,10 @@ local function damage(target, amount, attacker, opts)
 		return 0
 	end
 	amount = amount * (1 - (target.reduce or 0))
+	-- los bots pegan un poco menos a los jugadores (para que sea justo para los nuevos)
+	if attacker and attacker.bot and target.player then
+		amount *= C.BotDamageMult or 1
+	end
 	if target.shield and target.shield > 0 and now() < (target.shieldUntil or 0) then
 		local absorbed = math.min(target.shield, amount)
 		target.shield -= absorbed
@@ -1085,10 +1090,74 @@ local function lineOfSight(from, to, match)
 	return workspace:Raycast(from, to - from, params) == nil
 end
 
+-- ¿hay piso firme (y sin lava) en este punto?
+local function safeSpot(map, pos)
+	for _, hz in ipairs(map.hazards) do
+		if hz.dps and (flat(pos - hz.pos)).Magnitude <= hz.r + 2 then
+			return false, hz
+		end
+	end
+	if map.def.Id == "Sky" then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { map.folder }
+		local hit = workspace:Raycast(Vector3.new(pos.X, map.origin.Y + 6, pos.Z), Vector3.new(0, -16, 0), params)
+		if not hit or hit.Instance.Transparency >= 1 or hit.Instance.Name == "Cuerda" then
+			return false
+		end
+	end
+	return true
+end
+
+-- revisa el camino recto (cada 3 studs, hasta 15)
+local function lineSafe(map, from, goal)
+	local d = flat(goal - from)
+	local len = math.min(d.Magnitude, 15)
+	if len < 0.5 then
+		return true
+	end
+	local u = d.Unit
+	local step = 3
+	while step <= len do
+		local ok, hz = safeSpot(map, from + u * step)
+		if not ok then
+			return false, hz
+		end
+		step += 3
+	end
+	return true
+end
+
 local function botMoveTo(f, goal)
 	f.goal = goal
-	local direct = (flat(goal - f.root.Position)).Magnitude < 14
-	if direct or f.match.map.def.Id ~= "Sky" then
+	local map = f.match.map
+	local me = f.root.Position
+	local ok, hz = lineSafe(map, me, goal)
+	if ok then
+		f.path = nil
+		f.hum:MoveTo(goal)
+		return
+	end
+	if hz then
+		-- rodear la lava por el lado más corto
+		local toGoal = flat(goal - me)
+		local away = flat(me - hz.pos)
+		if away.Magnitude < 0.1 then
+			away = Vector3.xAxis
+		end
+		local side = away.Unit:Cross(Vector3.yAxis)
+		if side:Dot(toGoal) < 0 then
+			side = -side
+		end
+		local around = me + (side * 0.8 + away.Unit * 0.5).Unit * 8
+		if safeSpot(map, around) then
+			f.hum:MoveTo(around)
+		else
+			f.hum:MoveTo(me + away.Unit * 6)
+		end
+		return
+	end
+	if map.def.Id ~= "Sky" then
 		f.hum:MoveTo(goal)
 		return
 	end
@@ -1117,7 +1186,12 @@ local function botMoveTo(f, goal)
 		if wp.Action == Enum.PathWaypointAction.Jump then
 			f.hum.Jump = true
 		end
-		f.hum:MoveTo(wp.Position)
+		if safeSpot(map, wp.Position) or (flat(wp.Position - f.root.Position)).Magnitude < 4 then
+			f.hum:MoveTo(wp.Position)
+		else
+			f.path = nil
+			f.hum:MoveTo(f.root.Position)
+		end
 	else
 		f.hum:MoveTo(f.root.Position)
 	end
@@ -1153,7 +1227,7 @@ local function stepBot(f)
 	-- objetos
 	if now() >= (f.cdItem or 0) then
 		if (it.Id == "Medkit" and hpFrac < 0.5) or (it.Id == "Bubble" and hpFrac < 0.6 and td < 25)
-			or (it.Id == "Bomb" and td < 40 and td > 8) or (it.Id == "Dash" and w.Kind == "Melee" and td > 14 and td < 32)
+			or (it.Id == "Bomb" and td < 40 and td > 8) or (it.Id == "Dash" and w.Kind == "Melee" and td > 14 and td < 32 and lineSafe(match.map, me, me + flat(tp - me).Unit * 30))
 			or (it.Id == "Wall" and w.Kind == "Projectile" and hpFrac < 0.7 and td < 40) then
 			useItem(f, tp)
 		end
@@ -1646,7 +1720,15 @@ local function startMatch(pad, players)
 	if #free == 0 then
 		return false
 	end
-	local map = free[math.random(#free)]
+	-- el mapa que lleva más tiempo sin jugarse (así salen los 3)
+	for _, m in ipairs(free) do
+		m.lastUsed = m.lastUsed or -math.random()
+	end
+	table.sort(free, function(a, b)
+		return a.lastUsed < b.lastUsed
+	end)
+	local map = free[1]
+	map.lastUsed = now()
 	map.busy = true
 	nextId += 1
 	local mode = pad.mode
@@ -1749,7 +1831,7 @@ local function stepLobby()
 			if full or botsIn == 0 then
 				pad.countdownAt = pad.countdownAt or t
 				local left = math.ceil(C.StartCountdown - (t - pad.countdownAt))
-				pad.label.Text = pad.mode.Name .. "\n¡Empieza en " .. math.max(left, 0) .. "!" .. (full and "" or " (con bots)")
+				pad.label.Text = pad.mode.Name .. "\n¡Empieza en " .. math.max(left, 1) .. "!" .. (full and "" or " (con bots)")
 				if left <= 0 then
 					local chosen = {}
 					for i = 1, math.min(need, #list) do
