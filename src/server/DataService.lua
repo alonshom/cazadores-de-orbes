@@ -40,6 +40,7 @@ local function template()
 		Weapon = "Stick",
 		WeaponSkins = {}, -- v22: [skinId] = true (skins de arma que tienes)
 		WeaponSkin = "", -- skin de arma puesta ("" = ninguna)
+		Comp = { Wins = 0, Losses = 0, Matches = 0, Points = 0 }, -- v23: modo competitivo
 		Kills = 0,
 		Deaths = 0,
 		Pets = {}, -- { {U = uid, I = petId}, ... }

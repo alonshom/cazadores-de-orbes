@@ -288,7 +288,25 @@ local function buildTool(def, skin)
 		end
 	end
 
-	if def.Style == "Khopesh" then
+	if def.Style == "Bow" then
+		-- Arco: empuñadura de cuero, dos brazos curvos de madera y cuerda tensa
+		grip(-0.45, 0.45, 0.26, LEATHER, GOLD)
+		for _, dir in ipairs({ 1, -1 }) do
+			local cur = CFrame.new(0, dir * 0.45, 0)
+			for k = 1, 5 do
+				local len = 0.5
+				local cf = cur * CFrame.new(0, dir * len / 2, 0)
+				add({ Size = Vector3.new(0.18, len + 0.05, 0.22), Color = WOOD, Material = MAT.Wood }, cf)
+				cur = cur * CFrame.new(0, dir * len, 0) * CFrame.Angles(dir * 0.16, 0, 0)
+			end
+			ball(cur.Position, 0.22, GOLD, MAT.Metal)
+		end
+		add({ Size = Vector3.new(0.04, 4.4, 0.04), Color = Color3.fromRGB(240, 240, 240), Material = MAT.SmoothPlastic }, CFrame.new(0, 0, 0.95))
+		-- flecha lista
+		add({ Size = Vector3.new(0.06, 0.06, 2.0), Color = WOOD, Material = MAT.Wood }, CFrame.new(0, 0.05, 0))
+		add({ Size = Vector3.new(0.12, 0.2, 0.3), Color = Color3.fromRGB(200, 205, 215), Material = MAT.Metal }, CFrame.new(0, 0.05, -1.1))
+
+	elseif def.Style == "Khopesh" then
 		-- Khopesh egipcio: empuñadura azul y oro, hoja recta que se curva en gancho
 		grip(-0.55, 0.55, 0.28, Color3.fromRGB(30, 60, 140), GOLD)
 		ball(Vector3.new(0, -0.72, 0), 0.38, GOLD, MAT.Metal)
@@ -413,7 +431,7 @@ local function buildTool(def, skin)
 	local tipPos = ({ Stick = Vector3.new(0, 3, 0), Sword = Vector3.new(0, 4.6, 0), Katana = Vector3.new(0, 4.7, -0.4),
 		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8), Khopesh = Vector3.new(0, 4.2, -1.0),
 		Spear = Vector3.new(0, 5.3, 0), Axe = Vector3.new(0, 3.1, 0), Staff = Vector3.new(0, 4.1, 0),
-		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9) })[def.Style] or Vector3.new(0, 3, 0)
+		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9), Bow = Vector3.new(0, 2.6, 0.6) })[def.Style] or Vector3.new(0, 3, 0)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TrailBase"
 	a0.Position = Vector3.new(0, 1.2, 0)
@@ -453,6 +471,8 @@ local function buildTool(def, skin)
 	tool:SetAttribute("BaseGrip", tool.Grip)
 	return tool
 end
+
+Combat.BuildTool = buildTool -- (lo usa el modo competitivo)
 
 ---------------------------------------------------------------------------
 -- Ataque
@@ -494,7 +514,14 @@ local function swingVisual(tool, def)
 	end)
 end
 
+Combat.SwingVisual = function(tool, def)
+	return swingVisual(tool, def)
+end
+
 local function attack(player, tool, def)
+	if player:GetAttribute("CompState") then
+		return -- en el lobby o en una partida competitiva no hay PvP normal
+	end
 	local now = os.clock()
 	if cooldowns[player] and now - cooldowns[player] < def.Cooldown then
 		return
@@ -870,6 +897,9 @@ end
 -- Ciclo del personaje
 ---------------------------------------------------------------------------
 function Combat.OnCharacter(player, character)
+	if Deps.Comp and Deps.Comp.OnCharacter(player, character) then
+		return -- el modo competitivo se encarga (reaparecer en su mapa)
+	end
 	local data = Deps.DataService.Get(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	local root = character:WaitForChild("HumanoidRootPart", 10)

@@ -134,6 +134,9 @@ end
 
 -- full = true al reaparecer (vida al máximo)
 function Stats.ApplyCharacter(player, data, full)
+	if player:GetAttribute("CompState") == "Match" then
+		return -- en partida competitiva todos tienen la misma vida y velocidad
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -151,6 +154,9 @@ end
 
 -- Atributo que leen TODOS los clientes para dibujar las mascotas de cada jugador
 function Stats.UpdatePetAttribute(player, data)
+	if player:GetAttribute("CompState") == "Match" then
+		return -- en partida se ven las mascotas elegidas para pelear
+	end
 	local ids = {}
 	for _, uid in ipairs(data.Equipped) do
 		local pet = Stats.FindPet(data, uid)
@@ -212,6 +218,7 @@ function Stats.Snapshot(player, data)
 		Weapon = data.Weapon,
 		WeaponSkins = data.WeaponSkins,
 		WeaponSkin = data.WeaponSkin,
+		Comp = data.Comp,
 		Kills = data.Kills,
 		Hatches = data.Hatches,
 		Pity = data.Pity,

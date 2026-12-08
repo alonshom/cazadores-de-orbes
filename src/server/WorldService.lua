@@ -2422,6 +2422,9 @@ function World.Build()
 	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
 		reserve(Config.TeleportPadPos(i), 12) -- plataforma de teletransporte: sin árboles ni casas
+		if i == 1 then
+			reserve(Config.CompPortalPos(), 12) -- portal del modo competitivo
+		end
 		reserve(Config.SkinEggPos(i), 14) -- huevo de skins
 		buildIsland(i)
 		-- ISLAS FLOTANTES: raíz de roca colgante bajo la isla y cada islote, y una cascada al vacío
@@ -3013,6 +3016,9 @@ function World.GoSell(player)
 	end
 	if Deps.Arena and Deps.Arena.InMatch(player) then
 		return { ok = false, err = "⚔️ ¡Estás peleando en la arena!" }
+	end
+	if player:GetAttribute("CompState") then
+		return { ok = false, err = "🏆 Estás en el modo competitivo: sal por el portal verde" }
 	end
 	local wait = Config.PvP.GoSellCooldown - (os.clock() - (lastGoSell[player] or -999))
 	if wait > 0 then

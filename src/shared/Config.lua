@@ -750,4 +750,115 @@ Config.SoundVolumes = {
 	Chest = 0.55, Swing = 0.45, Hit = 0.55, KO = 0.6, Ambience = 0.22,
 }
 
+---------------------------------------------------------------------------
+-- 🏆 MODO COMPETITIVO (v23): portal → lobby → arenas 1v1, 2v2, 3v3 y 4v4
+-- con armas de mecánicas distintas, objeto de apoyo y mascotas que pelean.
+-- Todos pelean con 100 de vida y la misma velocidad: gana la estrategia.
+-- Las mascotas ayudan según su ROL, y las más raras ayudan un poco más.
+---------------------------------------------------------------------------
+Config.Comp = {
+	LobbyPos = Vector3.new(0, 150, -1500), -- lobby flotante (lejos de las islas)
+	MapOrigin = function(k) return Vector3.new(0, 150, -1950 - (k - 1) * 420) end,
+	Modes = {
+		{ Id = "1v1", Name = "1 vs 1", Size = 1, Color = Color3.fromRGB(255, 170, 60) },
+		{ Id = "2v2", Name = "2 vs 2", Size = 2, Color = Color3.fromRGB(90, 170, 255) },
+		{ Id = "3v3", Name = "3 vs 3", Size = 3, Color = Color3.fromRGB(120, 230, 120) },
+		{ Id = "4v4", Name = "4 vs 4", Size = 4, Color = Color3.fromRGB(230, 110, 255) },
+	},
+	PadRadius = 7,
+	StartCountdown = 5, -- s parados en el círculo con el grupo completo
+	BotFillAfter = 20, -- si faltan jugadores, después de 20 s se completan con bots
+	PickTime = 18, -- s para elegir arma, objeto y mascotas
+	RoundTime = 90,
+	RoundsToWin = 3, -- al mejor de 5
+	HP = 100,
+	Speed = 18,
+	PetSlots = 2,
+	TeamColors = { Color3.fromRGB(255, 80, 80), Color3.fromRGB(70, 140, 255) },
+	TeamNames = { "🔴 Rojo", "🔵 Azul" },
+	-- premios (las monedas se escalan con tu isla y renacimientos)
+	WinCoins = 1500, LoseCoins = 400, WinStars = 2, LoseStars = 0,
+}
+function Config.CompPortalPos()
+	return Config.ZoneCenter(1) + Vector3.new(-46, 0, -26)
+end
+Config.CompModeById = {}
+for _, m in ipairs(Config.Comp.Modes) do
+	Config.CompModeById[m.Id] = m
+end
+
+-- ⚔️ Armas competitivas: cada una se juega distinto
+-- Kind: Melee (cuerpo a cuerpo), Projectile (dispara hacia donde apuntas)
+Config.CompWeapons = {
+	{ Id = "Sword", Name = "Espada Rival", Icon = "🗡️", Kind = "Melee", Damage = 20, Cooldown = 0.5, Range = 8.5,
+		Style = "Sword", Color = Color3.fromRGB(205, 210, 220), Desc = "Equilibrada: buen daño y rapidez" },
+	{ Id = "Daggers", Name = "Dagas Sombra", Icon = "🔪", Kind = "Melee", Damage = 11, Cooldown = 0.22, Range = 6.5, Backstab = 2,
+		Style = "Khopesh", Color = Color3.fromRGB(150, 90, 230), Desc = "Rapidísimas. ¡x2 de daño por la ESPALDA!" },
+	{ Id = "Hammer", Name = "Mazo Aturdidor", Icon = "🔨", Kind = "Melee", Damage = 28, Cooldown = 1.2, Range = 9.5, AoE = true, Stun = 0.9, Knockback = 80,
+		Style = "Hammer", Color = Color3.fromRGB(120, 120, 135), Desc = "Lento, golpea en área y ATURDE" },
+	{ Id = "Spear", Name = "Lanza Embestida", Icon = "🔱", Kind = "Melee", Damage = 18, Cooldown = 0.75, Range = 12, Lunge = 16,
+		Style = "Spear", Color = Color3.fromRGB(255, 200, 80), Desc = "Largo alcance y te LANZA hacia adelante" },
+	{ Id = "Bow", Name = "Arco Certero", Icon = "🏹", Kind = "Projectile", Damage = 20, Cooldown = 0.9, Speed = 150, MaxRange = 160, FarBonus = 1.5,
+		Style = "Bow", Color = Color3.fromRGB(150, 100, 60), Desc = "A distancia. ¡+50% de daño de LEJOS!" },
+	{ Id = "IceStaff", Name = "Bastón Helado", Icon = "❄️", Kind = "Projectile", Damage = 12, Cooldown = 0.6, Speed = 95, MaxRange = 110, Slow = 0.5, SlowTime = 2,
+		Style = "Staff", Color = Color3.fromRGB(150, 220, 255), Neon = true, Desc = "Dispara hielo que te hace LENTO" },
+}
+Config.CompWeaponById = {}
+for _, w in ipairs(Config.CompWeapons) do
+	Config.CompWeaponById[w.Id] = w
+end
+
+-- 🧰 Objetos de apoyo (segunda casilla de la barra; se recargan solos)
+Config.CompItems = {
+	{ Id = "Wall", Name = "Muro", Icon = "🧱", Cooldown = 14, HP = 120, Duration = 8, Desc = "Pone un muro delante tuyo para cubrirte" },
+	{ Id = "Medkit", Name = "Botiquín", Icon = "💊", Cooldown = 18, Heal = 40, Desc = "Te cura 40 de vida" },
+	{ Id = "Bomb", Name = "Bomba", Icon = "💣", Cooldown = 12, Damage = 32, Radius = 12, Fuse = 1.4, MaxRange = 50, Desc = "La lanzas y explota en área" },
+	{ Id = "Dash", Name = "Impulso", Icon = "💨", Cooldown = 6, Distance = 30, Desc = "Sales disparado hacia adelante" },
+	{ Id = "Bubble", Name = "Burbuja", Icon = "🛡️", Cooldown = 16, Shield = 45, Duration = 4, Desc = "Escudo que aguanta 45 de daño" },
+}
+Config.CompItemById = {}
+for _, it in ipairs(Config.CompItems) do
+	Config.CompItemById[it.Id] = it
+end
+
+-- 🐾 Roles de mascota en competitivo
+Config.PetRoles = {
+	Attacker = { Name = "Atacante", Icon = "⚔️", Color = Color3.fromRGB(255, 100, 80), Desc = "Dispara al enemigo más cercano" },
+	Healer = { Name = "Sanadora", Icon = "💚", Color = Color3.fromRGB(110, 255, 140), Desc = "Cura a ti o al aliado más herido" },
+	Guardian = { Name = "Guardiana", Icon = "🛡️", Color = Color3.fromRGB(120, 180, 255), Desc = "Te hace recibir menos daño" },
+	Speedy = { Name = "Veloz", Icon = "⚡", Color = Color3.fromRGB(255, 230, 90), Desc = "Te hace más rápido" },
+}
+local ROLE_OF = {
+	Bunny = "Healer", Chick = "Speedy", Fox = "Speedy", Owl = "Attacker", Unicorn = "Healer", BabyDragon = "Attacker",
+	Beetle = "Guardian", Camel = "Guardian", Scorpion = "Attacker", SunPhoenix = "Healer", Sphinx = "Guardian", GoldDragon = "Attacker",
+	Penguin = "Speedy", Walrus = "Guardian", Yeti = "Guardian", IceDragon = "Attacker", Crystal = "Guardian",
+	Salamander = "Speedy", Golem = "Guardian", MagmaDragon = "Attacker", Titan = "Guardian",
+	Comet = "Speedy", Nebula = "Healer", BlackHole = "Attacker", CosmicGod = "Healer", StarDragon = "Attacker",
+	Mushling = "Healer", Deer = "Speedy", Fairy = "Healer", Treant = "Guardian", ForestSpirit = "Healer", Kitsune = "Attacker",
+	GummyBear = "Guardian", Cupcake = "Healer", CottonSheep = "Guardian", Gingerbread = "Speedy", JellyKing = "Healer", CandyDragon = "Attacker",
+	CloudPuff = "Healer", Pegasus = "Speedy", SkyWhale = "Guardian", Griffin = "Speedy", Thunderbird = "Attacker", CelestialDragon = "Attacker",
+}
+function Config.PetRole(petId)
+	return ROLE_OF[petId] or "Attacker"
+end
+-- Fuerza en competitivo según rareza (las raras ayudan más, pero sin romper el juego)
+Config.CompPetPower = { Common = 1, Uncommon = 1.1, Rare = 1.2, Epic = 1.32, Legendary = 1.45, Mythic = 1.6, Secret = 1.8 }
+function Config.CompPower(petId, golden)
+	local def = Config.Pets[petId]
+	return (def and Config.CompPetPower[def.Rarity] or 1) + (golden and 0.1 or 0)
+end
+Config.CompPetStats = {
+	Attacker = { Damage = 5, Every = 1.6, Range = 32 },
+	Healer = { Heal = 4, Every = 2.5, Range = 22 },
+	Guardian = { Reduce = 0.08 }, -- -8% de daño recibido x fuerza
+	Speedy = { Speed = 1.3 }, -- +1.3 de velocidad x fuerza
+}
+
+-- 🗺️ Mapas de arena
+Config.CompMaps = {
+	{ Id = "Volcano", Name = "Coliseo Volcánico", Icon = "🌋" },
+	{ Id = "Forest", Name = "Ruinas del Bosque", Icon = "🌳" },
+	{ Id = "Sky", Name = "Templo Celestial", Icon = "☁️" },
+}
+
 return Config

@@ -22,6 +22,7 @@ local StateEvent = remoteEvent("State")
 local NotifyEvent = remoteEvent("Notify")
 local EffectEvent = remoteEvent("Effect")
 local AnnounceEvent = remoteEvent("Announce")
+remoteEvent("Comp") -- modo competitivo: usar arma/objeto apuntando
 local Action = Instance.new("RemoteFunction")
 Action.Name = "Action"
 Action.Parent = Remotes
@@ -41,6 +42,7 @@ local Quests = require(script.QuestService)
 local Teams = require(script.TeamService)
 local Boss = require(script.BossService)
 local Arena = require(script.ArenaService)
+local Comp = require(script.CompService)
 
 local dirty = {}
 local Deps = {
@@ -57,6 +59,7 @@ local Deps = {
 	Teams = Teams,
 	Boss = Boss,
 	Arena = Arena,
+	Comp = Comp,
 }
 function Deps.MarkDirty(player)
 	dirty[player] = true
@@ -87,6 +90,7 @@ Quests.Init(Deps)
 Teams.Init(Deps)
 Boss.Init(Deps)
 Arena.Init(Deps)
+Comp.Init(Deps)
 
 -- Acciones del cliente ---------------------------------------------------
 local handlers = {
@@ -118,6 +122,9 @@ local handlers = {
 	TeamInvite = Teams.Invite,
 	TeamAccept = Teams.Accept,
 	TeamLeave = Teams.Leave,
+	CompGo = Comp.GoToLobby,
+	CompExit = Comp.ExitLobby,
+	CompPick = Comp.Pick,
 }
 
 local rate = {} -- límite de peticiones por jugador
