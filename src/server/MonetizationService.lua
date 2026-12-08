@@ -140,6 +140,13 @@ function M.Init(deps)
 			local sk = Config.Skins[product.Skin]
 			Deps.Notify(player, "🎨 ¡Skin " .. sk.Icon .. " " .. sk.Name .. " agregada! Póntela en 🐾 Mascotas", "gold")
 		end
+		if product.WeaponSkin then
+			data.WeaponSkins[product.WeaponSkin] = true
+			data.WeaponSkin = product.WeaponSkin
+			local wk = Config.WeaponSkinById[product.WeaponSkin]
+			Deps.Notify(player, "⚔️ ¡Skin de arma " .. wk.Icon .. " " .. wk.Name .. " puesta!", "gold")
+			Deps.Combat.GiveWeapon(player)
+		end
 		if product.Teleport then
 			Deps.World.OnTeleportPaid(player, data)
 		end

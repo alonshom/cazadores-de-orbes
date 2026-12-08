@@ -69,7 +69,83 @@ local function attach(handle, p, offset)
 	weld.Parent = p
 end
 
-local function buildTool(def)
+-- piezas de skins arcoíris (se animan en el servidor, pocas piezas)
+local rainbowParts = setmetatable({}, { __mode = "k" })
+
+local FX_TEX = {
+	Fire = "rbxasset://textures/particles/fire_main.dds",
+	BlueFire = "rbxasset://textures/particles/fire_main.dds",
+	Sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+	Snow = "rbxasset://textures/particles/sparkles_main.dds",
+	Smoke = "rbxasset://textures/particles/smoke_main.dds",
+	Leaves = "rbxasset://textures/particles/sparkles_main.dds",
+}
+local function addFx(attachment, kind, color)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "WeaponFx"
+	e.Texture = FX_TEX[kind] or FX_TEX.Sparkle
+	e.Rate = 14
+	e.Lifetime = NumberRange.new(0.5, 0.9)
+	e.Speed = NumberRange.new(0.5, 2)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new(0.35, 0)
+	e.LightEmission = 0.6
+	e.Color = ColorSequence.new(color)
+	if kind == "Fire" or kind == "BlueFire" then
+		e.Color = kind == "BlueFire" and ColorSequence.new(Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 255))
+			or ColorSequence.new(Color3.fromRGB(255, 210, 60), Color3.fromRGB(255, 70, 10))
+		e.Acceleration = Vector3.new(0, 6, 0)
+		e.Size = NumberSequence.new(0.6, 0)
+		e.Rate = 24
+		e.LightEmission = 0.3
+	elseif kind == "Smoke" then
+		e.Color = ColorSequence.new(Color3.fromRGB(40, 30, 50))
+		e.Size = NumberSequence.new(0.5, 1.2)
+		e.Transparency = NumberSequence.new(0.4, 1)
+		e.LightEmission = 0
+		e.Acceleration = Vector3.new(0, 3, 0)
+	elseif kind == "Snow" then
+		e.Color = ColorSequence.new(Color3.fromRGB(230, 245, 255))
+		e.Acceleration = Vector3.new(0, -3, 0)
+	elseif kind == "Leaves" then
+		e.Color = ColorSequence.new(Color3.fromRGB(120, 230, 90), Color3.fromRGB(60, 160, 60))
+		e.Acceleration = Vector3.new(0, -2, 0)
+		e.RotSpeed = NumberRange.new(-90, 90)
+	end
+	e.Parent = attachment
+	return e
+end
+
+-- Pinta el arma con una skin: hoja/cabeza = Tint, adornos dorados = Accent; empuñaduras (tela) no cambian
+local GOLD_C = Color3.fromRGB(235, 185, 60)
+local function applyWeaponSkin(tool, sk)
+	local painted = {}
+	for _, p in ipairs(tool:GetDescendants()) do
+		if p:IsA("BasePart") and p.Name ~= "Handle" and p.Material ~= Enum.Material.Fabric then
+			if p.Color == GOLD_C then
+				if sk.Accent then
+					p.Color = sk.Accent
+				end
+			else
+				p.Color = sk.Tint
+				if sk.Mat then
+					p.Material = Enum.Material[sk.Mat]
+				end
+				p.Reflectance = sk.Mat == "Metal" and 0.3 or 0
+				p.Transparency = sk.Mat == "Glass" and 0.2 or p.Transparency
+				table.insert(painted, p)
+			end
+		end
+	end
+	if sk.Rainbow then
+		for k, p in ipairs(painted) do
+			rainbowParts[p] = k * 0.04
+		end
+	end
+	return painted
+end
+
+local function buildTool(def, skin)
 	local tool = Instance.new("Tool")
 	tool.Name = def.Name
 	tool.ToolTip = def.Icon .. " " .. def.Damage .. " daño"
@@ -212,9 +288,131 @@ local function buildTool(def)
 		end
 	end
 
+	if def.Style == "Khopesh" then
+		-- Khopesh egipcio: empuñadura azul y oro, hoja recta que se curva en gancho
+		grip(-0.55, 0.55, 0.28, Color3.fromRGB(30, 60, 140), GOLD)
+		ball(Vector3.new(0, -0.72, 0), 0.38, GOLD, MAT.Metal)
+		add({ Size = Vector3.new(0.3, 0.2, 1.1), Color = GOLD, Material = MAT.Metal }, CFrame.new(0, 0.66, 0))
+		ball(Vector3.new(0, 0.66, 0), 0.3, Color3.fromRGB(40, 200, 200), MAT.Glass)
+		add({ Size = Vector3.new(0.14, 1.4, 0.34), Color = def.Color, Material = MAT.Metal, Reflectance = 0.3 }, CFrame.new(0, 1.46, 0))
+		local cur = CFrame.new(0, 2.1, 0)
+		for k = 1, 5 do
+			local len = 0.55
+			local cf = cur * CFrame.new(0, len / 2, 0)
+			add({ Size = Vector3.new(0.14, len + 0.06, 0.5 + k * 0.05), Color = def.Color, Material = MAT.Metal, Reflectance = 0.3 }, cf * CFrame.new(0, 0, -0.1))
+			cur = cur * CFrame.new(0, len, 0) * CFrame.Angles(-0.32, 0, 0)
+		end
+		add({ Size = Vector3.new(0.14, 0.5, 0.5), Color = def.Color, Material = MAT.Metal }, cur * CFrame.new(0, 0.22, -0.1), "Wedge")
+
+	elseif def.Style == "Spear" then
+		-- Lanza: asta larga con anillos, punta grande de cristal y aletas
+		grip(-0.5, 0.5, 0.26, Color3.fromRGB(60, 80, 110), Color3.fromRGB(220, 235, 255))
+		cyl(1.9, 2.8, 0.22, Color3.fromRGB(70, 90, 120), MAT.Metal)
+		cyl(-1.1, 1.2, 0.22, Color3.fromRGB(70, 90, 120), MAT.Metal)
+		for _, y in ipairs({ 0.7, 2.0, 3.2 }) do
+			cyl(y, 0.12, 0.32, GOLD, MAT.Metal)
+		end
+		ball(Vector3.new(0, -1.75, 0), 0.34, def.Color, MAT.Neon)
+		add({ Size = Vector3.new(0.3, 0.3, 0.3), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, 3.45, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)))
+		for _, side in ipairs({ -1, 1 }) do
+			add({ Size = Vector3.new(0.1, 0.6, 0.35), Color = def.Color, Material = MAT.Glass }, CFrame.new(0, 3.55, side * 0.28) * CFrame.Angles(side * 0.5, 0, 0))
+		end
+		add({ Size = Vector3.new(0.16, 0.7, 0.5), Color = def.Color, Material = MAT.Glass }, CFrame.new(0, 3.95, 0))
+		tip(4.3, 1.1, 0.5, 0.16, def.Color, MAT.Neon)
+
+	elseif def.Style == "Axe" then
+		-- Hacha de guerra: mango de obsidiana con grietas de lava, hoja doble en media luna
+		grip(-0.6, 0.6, 0.32, Color3.fromRGB(40, 25, 20), Color3.fromRGB(255, 120, 30))
+		cyl(1.7, 2.2, 0.3, Color3.fromRGB(45, 35, 35), MAT.Slate)
+		for _, y in ipairs({ 1.0, 1.6, 2.2 }) do
+			cyl(y, 0.08, 0.34, def.Color, MAT.Neon) -- grietas de lava
+		end
+		ball(Vector3.new(0, -0.78, 0), 0.42, GOLD, MAT.Metal)
+		local headY = 2.6
+		add({ Size = Vector3.new(0.5, 0.9, 0.5), Color = Color3.fromRGB(50, 40, 40), Material = MAT.Metal }, CFrame.new(0, headY, 0))
+		for _, side in ipairs({ -1, 1 }) do
+			for k = -2, 2 do
+				local h = 1.3 - math.abs(k) * 0.22
+				add({ Size = Vector3.new(0.14, h, 0.26), Color = Color3.fromRGB(70, 55, 55), Material = MAT.Metal },
+					CFrame.new(0, headY + k * 0.22, side * (0.4 + (2 - math.abs(k)) * 0.06)))
+			end
+			add({ Size = Vector3.new(0.16, 1.5, 0.12), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, headY, side * 0.86))
+		end
+		tip(headY + 0.45, 0.45, 0.4, 0.4, Color3.fromRGB(70, 55, 55), MAT.Metal)
+
+	elseif def.Style == "Staff" then
+		-- Báculo: vara con espiral, media luna y esfera brillante flotando con anillos
+		grip(-0.6, 0.6, 0.26, Color3.fromRGB(40, 30, 70), def.Color)
+		cyl(1.9, 2.6, 0.24, Color3.fromRGB(50, 40, 90), MAT.Metal)
+		for k = 0, 7 do
+			local y = 0.8 + k * 0.32
+			ball(Vector3.new(math.cos(k * 1.2) * 0.17, y, math.sin(k * 1.2) * 0.17), 0.12, GOLD, MAT.Metal)
+		end
+		ball(Vector3.new(0, -0.75, 0), 0.36, GOLD, MAT.Metal)
+		for k = 1, 5 do
+			local a = math.rad(-70 + k * 28)
+			add({ Size = Vector3.new(0.14, 0.32, 0.14), Color = GOLD, Material = MAT.Metal },
+				CFrame.new(0, 3.5 + math.sin(a) * 0.05, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 0.55, 0))
+		end
+		ball(Vector3.new(0, 4.05, 0), 0.75, def.Color, MAT.Neon)
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, 1.25, 1.25), Color = GOLD, Material = MAT.Metal },
+			CFrame.new(0, 4.05, 0) * CFrame.Angles(0.5, 0, math.pi / 2))
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, 1.25, 1.25), Color = GOLD, Material = MAT.Metal },
+			CFrame.new(0, 4.05, 0) * CFrame.Angles(-0.5, math.pi / 2, math.pi / 2))
+
+	elseif def.Style == "Greatsword" then
+		-- Mandoble: empuñadura larga, guarda ancha (o alas), hoja ancha con runa brillante
+		grip(-0.9, 0.6, 0.3, LEATHER, def.Wings and GOLD or Color3.fromRGB(60, 120, 60))
+		ball(Vector3.new(0, -1.05, 0), 0.45, GOLD, MAT.Metal)
+		if def.Wings then
+			for _, side in ipairs({ -1, 1 }) do
+				for k = 1, 4 do
+					add({ Size = Vector3.new(0.1, 0.22, 0.75 - k * 0.1), Color = Color3.fromRGB(255, 255, 255), Material = MAT.SmoothPlastic },
+						CFrame.new(0, 0.7 + k * 0.17, side * (0.45 + (0.75 - k * 0.1) / 2)) * CFrame.Angles(side * 0.35, 0, 0))
+				end
+			end
+			ball(Vector3.new(0, 0.72, 0), 0.38, Color3.fromRGB(120, 220, 255), MAT.Glass)
+		else
+			-- guarda de raíces
+			for _, side in ipairs({ -1, 1 }) do
+				add({ Size = Vector3.new(0.22, 0.22, 0.9), Color = Color3.fromRGB(100, 70, 40), Material = MAT.Wood },
+					CFrame.new(0, 0.75, side * 0.55) * CFrame.Angles(side * -0.4, 0, 0))
+				ball(Vector3.new(0, 0.95, side * 0.95), 0.2, Color3.fromRGB(90, 200, 80), MAT.SmoothPlastic)
+			end
+		end
+		add({ Size = Vector3.new(0.34, 0.26, 1.3), Color = GOLD, Material = MAT.Metal }, CFrame.new(0, 0.72, 0))
+		local bladeLen = 3.6
+		local steel = def.Wings and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(190, 200, 190)
+		add({ Size = Vector3.new(0.16, bladeLen, 0.8), Color = steel, Material = MAT.Metal, Reflectance = 0.3 }, CFrame.new(0, 0.85 + bladeLen / 2, 0))
+		add({ Size = Vector3.new(0.18, bladeLen - 0.8, 0.14), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, 0.85 + (bladeLen - 0.8) / 2 + 0.2, 0))
+		tip(0.85 + bladeLen, 0.8, 0.8, 0.16, steel, MAT.Metal)
+
+	elseif def.Style == "Cane" then
+		-- Bastón de caramelo gigante: rayas rojas y blancas, gancho arriba y lazo verde
+		local RED, WHITE = def.Color, Color3.fromRGB(255, 250, 250)
+		for k = 0, 9 do
+			cyl(-0.8 + k * 0.38, 0.4, 0.42, k % 2 == 0 and RED or WHITE, MAT.SmoothPlastic)
+		end
+		local cur = CFrame.new(0, 3.0, 0)
+		for k = 1, 7 do
+			local len = 0.36
+			local cf = cur * CFrame.new(0, len / 2, 0)
+			add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(len + 0.06, 0.42, 0.42), Color = k % 2 == 0 and RED or WHITE,
+				Material = MAT.SmoothPlastic }, cf * CFrame.Angles(0, 0, math.pi / 2))
+			cur = cur * CFrame.new(0, len, 0) * CFrame.Angles(-0.45, 0, 0)
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			add({ Size = Vector3.new(0.12, 0.35, 0.45), Color = Color3.fromRGB(60, 200, 90), Material = MAT.SmoothPlastic },
+				CFrame.new(0, 2.6, side * 0.32) * CFrame.Angles(side * 0.6, 0, 0))
+		end
+		ball(Vector3.new(0, 2.6, 0), 0.28, Color3.fromRGB(60, 200, 90), MAT.SmoothPlastic)
+	end
+
 	-- estela del golpe (se enciende solo al atacar)
 	local tipPos = ({ Stick = Vector3.new(0, 3, 0), Sword = Vector3.new(0, 4.6, 0), Katana = Vector3.new(0, 4.7, -0.4),
-		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8) })[def.Style] or Vector3.new(0, 3, 0)
+		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8), Khopesh = Vector3.new(0, 4.2, -1.0),
+		Spear = Vector3.new(0, 5.3, 0), Axe = Vector3.new(0, 3.1, 0), Staff = Vector3.new(0, 4.1, 0),
+		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9) })[def.Style] or Vector3.new(0, 3, 0)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TrailBase"
 	a0.Position = Vector3.new(0, 1.2, 0)
@@ -229,15 +427,24 @@ local function buildTool(def)
 	trail.Attachment1 = a1
 	trail.Lifetime = 0.18
 	trail.MinLength = 0.05
-	trail.Color = ColorSequence.new(def.Neon and def.Color or Color3.new(1, 1, 1))
+	local glow = skin and skin.Tint or def.Color
+	trail.Color = ColorSequence.new((def.Neon or skin) and glow or Color3.new(1, 1, 1))
 	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
-	trail.LightEmission = def.Neon and 1 or 0.4
+	trail.LightEmission = (def.Neon or skin) and 1 or 0.4
 	trail.Enabled = false
 	trail.Parent = handle
 
-	if def.Neon then
+	if skin then
+		applyWeaponSkin(tool, skin)
+		tool:SetAttribute("WeaponSkin", skin.Id)
+	end
+	local fx = (skin and skin.Fx) or def.Fx
+	if fx then
+		addFx(a1, fx, glow)
+	end
+	if def.Neon or (skin and skin.Mat == "Neon") then
 		local light = Instance.new("PointLight")
-		light.Color = def.Color
+		light.Color = glow
 		light.Range = 8
 		light.Brightness = 1.5
 		light.Parent = handle
@@ -269,7 +476,8 @@ local function swingVisual(tool, def)
 	if trail then
 		trail.Enabled = true
 	end
-	local seq = (def.Style == "Hammer" or def.Style == "Scythe") and SWINGS.Heavy or SWINGS.Light
+	local heavy = { Hammer = true, Scythe = true, Axe = true, Cane = true, Greatsword = true, Staff = true }
+	local seq = heavy[def.Style] and SWINGS.Heavy or SWINGS.Light
 	task.spawn(function()
 		for _, angle in ipairs(seq) do
 			if not tool.Parent then
@@ -572,7 +780,8 @@ function Combat.GiveWeapon(player)
 			end
 		end
 	end
-	local tool = buildTool(def)
+	local skin = data and data.WeaponSkin ~= "" and data.WeaponSkins[data.WeaponSkin] and Config.WeaponSkinById[data.WeaponSkin] or nil
+	local tool = buildTool(def, skin)
 	tool.Activated:Connect(function()
 		attack(player, tool, def)
 	end)
@@ -587,6 +796,9 @@ function Combat.BuyWeapon(player, id)
 	end
 	if data.Weapons[id] then
 		return Combat.EquipWeapon(player, id)
+	end
+	if def.Zone and data.Zone < def.Zone then
+		return fail("🔒 Primero desbloquea " .. Config.Zones[def.Zone].Name)
 	end
 	if data.Coins < def.Price then
 		return fail("Te faltan 💰 " .. Util.Format(def.Price - data.Coins))
@@ -604,6 +816,43 @@ function Combat.EquipWeapon(player, id)
 		return fail("No tienes esa arma")
 	end
 	data.Weapon = id
+	Combat.GiveWeapon(player)
+	Deps.MarkDirty(player)
+	return { ok = true }
+end
+
+-- 🎨 Skins de arma: se compran con ⭐ (las exclusivas solo con Robux) y se ponen en cualquier arma
+function Combat.BuyWeaponSkin(player, id)
+	local data = Deps.DataService.Get(player)
+	local sk = type(id) == "string" and Config.WeaponSkinById[id]
+	if not data or not sk then
+		return fail("Skin inválida")
+	end
+	if data.WeaponSkins[id] then
+		return Combat.EquipWeaponSkin(player, id)
+	end
+	if sk.Exclusive then
+		return fail("Esta skin es exclusiva: se compra con Robux") -- (el cliente abre la compra)
+	end
+	if (data.Stars or 0) < sk.Stars then
+		return fail("Te faltan ⭐ " .. (sk.Stars - (data.Stars or 0)))
+	end
+	data.Stars -= sk.Stars
+	data.WeaponSkins[id] = true
+	Deps.Effect(player, "Upgrade", id)
+	Deps.Notify(player, sk.Icon .. " ¡Skin de arma " .. sk.Name .. "!", "gold")
+	return Combat.EquipWeaponSkin(player, id)
+end
+
+function Combat.EquipWeaponSkin(player, id)
+	local data = Deps.DataService.Get(player)
+	if not data or type(id) ~= "string" then
+		return fail("Skin inválida")
+	end
+	if id ~= "" and not data.WeaponSkins[id] then
+		return fail("No tienes esa skin")
+	end
+	data.WeaponSkin = id
 	Combat.GiveWeapon(player)
 	Deps.MarkDirty(player)
 	return { ok = true }
@@ -643,6 +892,20 @@ end
 
 function Combat.Init(deps)
 	Deps = deps
+	-- skins arcoíris: cambian de color poco a poco
+	task.spawn(function()
+		while true do
+			local t = os.clock()
+			for p, offset in pairs(rainbowParts) do
+				if p.Parent then
+					p.Color = Color3.fromHSV((t * 0.25 + offset) % 1, 0.75, 1)
+				else
+					rainbowParts[p] = nil
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastCombat[player] = nil
 		lastAttacker[player] = nil

@@ -384,7 +384,7 @@ Panels.Shop = {
 					continue -- las casillas se compran en el panel de Mascotas (y los viajes en la plataforma)
 				end
 				n += 1
-				local special = product.Stars or product.Skin
+				local special = product.Stars or product.Skin or product.WeaponSkin
 				local card = new("Frame", { BackgroundColor3 = special and Color3.fromRGB(150, 90, 230) or Color3.fromRGB(70, 200, 90), LayoutOrder = n, Parent = grid },
 					{ corner(16), stroke(3), shade(0.35) })
 				-- rayos de fondo
@@ -398,6 +398,7 @@ Panels.Shop = {
 				local amount = product.Coins and ("💰 +" .. Util.Format(Config.ScaleReward({ Zone = s.Zone, Rebirths = s.Rebirths }, product.Coins)))
 					or product.Stars and ("⭐ +" .. product.Stars)
 					or product.Skin and (Config.Skins[product.Skin].Name .. " (" .. Config.Rarities[Config.Skins[product.Skin].Rarity].Name .. ")")
+					or product.WeaponSkin and ("⚔️ " .. Config.WeaponSkinById[product.WeaponSkin].Name)
 					or product.Name
 				local tagPill = new("Frame", { Size = UDim2.new(0.9, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56),
 					BackgroundColor3 = Color3.fromRGB(30, 80, 40), BackgroundTransparency = 0.25, Parent = card }, { corner(13) })
@@ -420,29 +421,100 @@ Panels.Shop = {
 ---------------------------------------------------------------------------
 -- Panel: Armas (PvP)
 ---------------------------------------------------------------------------
+local weaponTab = "Weapons" -- "Weapons" o "Skins"
 Panels.Weapons = {
 	title = "⚔️ Armas — ¡roba los orbes de otros jugadores!",
 	sig = function(s)
-		local parts = { s.Weapon }
+		local parts = { s.Weapon, weaponTab, tostring(s.WeaponSkin), tostring(s.Stars), tostring(s.Zone) }
 		for _, w in ipairs(Config.Weapons) do
 			table.insert(parts, tostring(s.Weapons[w.Id]) .. tostring(s.Coins >= w.Price))
+		end
+		for id in pairs(s.WeaponSkins or {}) do
+			table.insert(parts, id)
 		end
 		return table.concat(parts, "|")
 	end,
 	render = function(s)
 		listLayout(8)
-		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 0, TextColor3 = Color3.fromRGB(230, 230, 240), TextWrapped = true,
+		-- pestañas
+		local tabs = row(0, 54, Color3.fromRGB(45, 45, 70))
+		for k, t in ipairs({ { "Weapons", "⚔️ Armas" }, { "Skins", "🎨 Skins de arma" } }) do
+			button({ Size = UDim2.new(0.5, -9, 0, 42), Position = UDim2.new((k - 1) * 0.5, 6, 0, 6),
+				Color = weaponTab == t[1] and GOLD or GRAY, Text = t[2], Parent = tabs }, function()
+				weaponTab = t[1]
+				UI.Refresh(true)
+			end)
+		end
+		if weaponTab == "Skins" then
+			local current = s.WeaponSkin ~= "" and Config.WeaponSkinById[s.WeaponSkin]
+			text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 1, TextColor3 = Color3.fromRGB(230, 230, 240), TextWrapped = true,
+				Text = "La skin pinta TODAS tus armas. Se compran una vez con ⭐ (tienes " .. (s.Stars or 0) .. ")."
+					.. (current and ("  Puesta: " .. current.Icon .. " " .. current.Name) or ""), Parent = panelContent })
+			local r0 = row(2, 54)
+			text({ Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(14, 0), TextXAlignment = Enum.TextXAlignment.Left,
+				Text = "⚪ Sin skin (colores originales)", Parent = r0 })
+			button({ Size = UDim2.fromOffset(170, 42), Position = UDim2.new(1, -180, 0, 6), Color = current and BLUE or GRAY,
+				Text = current and "Quitar skin" or "✅ Así está", Parent = r0 }, function()
+				if current then
+					action("EquipWeaponSkin", "")
+				end
+			end)
+			for i, sk in ipairs(Config.WeaponSkins) do
+				local r = row(2 + i, 64, sk.Exclusive and Color3.fromRGB(90, 50, 130) or nil)
+				text({ Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(8, 6), Text = sk.Icon, Parent = r })
+				text({ Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(68, 4), Text = sk.Name,
+					TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = sk.Tint, Parent = r })
+				local desc = (sk.Rainbow and "🌈 Cambia de color" or (sk.Mat == "Neon" and "💡 Brilla" or (sk.Mat == "Glass" and "🧊 Cristal" or "✨ Metal")))
+					.. (sk.Fx and "  •  con efecto" or "") .. (sk.Exclusive and "  •  👑 EXCLUSIVA" or "")
+				text({ Size = UDim2.new(1, -260, 0, 22), Position = UDim2.fromOffset(68, 36), Text = desc,
+					TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Parent = r })
+				local owned = s.WeaponSkins and s.WeaponSkins[sk.Id]
+				local on = s.WeaponSkin == sk.Id
+				local label, color
+				local product
+				if sk.Exclusive then
+					for _, pr in ipairs(Config.DevProducts) do
+						if pr.WeaponSkin == sk.Id then
+							product = pr
+						end
+					end
+				end
+				if on then
+					label, color = "✅ Puesta", GRAY
+				elseif owned then
+					label, color = "Poner", BLUE
+				elseif product then
+					label, color = ROBUX .. " " .. product.Robux, Color3.fromRGB(150, 90, 230)
+				else
+					label, color = "⭐ " .. sk.Stars, (s.Stars or 0) >= sk.Stars and GREEN or GRAY
+				end
+				button({ Size = UDim2.fromOffset(170, 48), Position = UDim2.new(1, -180, 0, 8), Color = color, Text = label, Parent = r }, function()
+					if on then
+						return
+					elseif owned then
+						action("EquipWeaponSkin", sk.Id)
+					elseif product then
+						promptProduct(product)
+					else
+						action("BuyWeaponSkin", sk.Id)
+					end
+				end)
+			end
+			return
+		end
+		text({ Size = UDim2.new(1, -10, 0, 40), LayoutOrder = 1, TextColor3 = Color3.fromRGB(230, 230, 240), TextWrapped = true,
 			Text = "Al derrotar a alguien suelta el " .. math.floor(Config.PvP.DropPercent * 100) .. "% de los orbes de su MOCHILA. Las monedas vendidas están a salvo. Sin PvP en zonas 🛡️ seguras.",
 			Parent = panelContent })
 		for i, w in ipairs(Config.Weapons) do
-			local r = row(i, 74)
+			local locked = w.Zone and s.Zone < w.Zone and not s.Weapons[w.Id]
+			local r = row(1 + i, 74, locked and Color3.fromRGB(45, 45, 55) or nil)
 			local ownedW = s.Weapons[w.Id] == true
 			local equipped = s.Weapon == w.Id
-			text({ Size = UDim2.fromOffset(58, 58), Position = UDim2.fromOffset(8, 8), Text = w.Icon, Parent = r })
-			text({ Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(74, 6), Text = w.Name,
-				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = w.Color, Parent = r })
+			text({ Size = UDim2.fromOffset(58, 58), Position = UDim2.fromOffset(8, 8), Text = locked and "🔒" or w.Icon, Parent = r })
+			text({ Size = UDim2.new(1, -260, 0, 30), Position = UDim2.fromOffset(74, 6), Text = w.Name .. (w.Zone and "  🏝️" .. w.Zone or ""),
+				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = locked and Color3.fromRGB(150, 150, 160) or w.Color, Parent = r })
 			local stats = (w.PushOnly and "💨 Solo empuja (sin daño)" or ("💥 " .. w.Damage)) .. "  ⏱️ " .. w.Cooldown .. "s  📏 " .. w.Range
-				.. (w.AoE and "  🌀 En área" or "")
+				.. (w.AoE and "  🌀 Área" or "") .. ((w.BossDamage and not w.PushOnly) and ("  👹 " .. w.BossDamage) or "")
 			text({ Size = UDim2.new(1, -260, 0, 24), Position = UDim2.fromOffset(74, 40), Text = stats,
 				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(210, 210, 225), Parent = r })
 			local label, color
@@ -450,11 +522,15 @@ Panels.Weapons = {
 				label, color = "✅ Equipada", GRAY
 			elseif ownedW then
 				label, color = "Equipar", BLUE
+			elseif locked then
+				label, color = "🔒 Isla " .. w.Zone, GRAY
 			else
 				label, color = "💰 " .. Util.Format(w.Price), s.Coins >= w.Price and GREEN or GRAY
 			end
 			button({ Size = UDim2.fromOffset(170, 50), Position = UDim2.new(1, -180, 0, 12), Color = color, Text = label, Parent = r }, function()
-				if not equipped then
+				if locked then
+					Effects.Toast("🔒 Desbloquea " .. Config.Zones[w.Zone].Name .. " para comprarla", "info")
+				elseif not equipped then
 					action(ownedW and "EquipWeapon" or "BuyWeapon", w.Id)
 				end
 			end)

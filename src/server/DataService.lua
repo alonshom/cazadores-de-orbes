@@ -38,6 +38,8 @@ local function template()
 		Upgrades = { Backpack = 0, Speed = 0, Magnet = 0, Health = 0 },
 		Weapons = { Stick = true },
 		Weapon = "Stick",
+		WeaponSkins = {}, -- v22: [skinId] = true (skins de arma que tienes)
+		WeaponSkin = "", -- skin de arma puesta ("" = ninguna)
 		Kills = 0,
 		Deaths = 0,
 		Pets = {}, -- { {U = uid, I = petId}, ... }

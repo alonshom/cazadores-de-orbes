@@ -60,6 +60,8 @@ Un producto se puede comprar **muchas veces**.
 | SkinBlueFire | Skin Fuego Azul | 129 | Skin exclusiva Mítica |
 | SkinLivingGalaxy | Skin Galaxia Viva | 129 | Skin exclusiva Mítica |
 | SkinRoyalGhost | Skin Fantasma Real | 249 | Skin exclusiva Secreta |
+| WSkinBlueDragon | Skin de arma Dragón Azul | 99 | Skin de arma exclusiva |
+| WSkinDivineRay | Skin de arma Rayo Divino | 179 | Skin de arma exclusiva (arcoíris) |
 
 ## Paso 3: Pegar los IDs en el juego
 

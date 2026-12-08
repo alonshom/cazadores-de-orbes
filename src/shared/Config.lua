@@ -188,13 +188,47 @@ Config.Weapons = {
 		Color = Color3.fromRGB(140, 95, 55), Style = "Stick", PushOnly = true, BossDamage = 3 }, -- solo empuja (no hace daño a jugadores)
 	{ Id = "Sword", Name = "Espada de Hierro", Icon = "🗡️", Price = 800, Damage = 15, Cooldown = 0.55, Range = 8,
 		Color = Color3.fromRGB(205, 210, 220), Style = "Sword" },
+	-- (Zone = isla que tienes que desbloquear para poder comprarla. BossDamage = daño a jefes)
+	{ Id = "Khopesh", Name = "Khopesh del Faraón", Icon = "☀️", Price = 12000, Damage = 20, Cooldown = 0.5, Range = 8.5, Zone = 2,
+		Color = Color3.fromRGB(240, 190, 70), Style = "Khopesh", BossDamage = 30 },
 	{ Id = "Hammer", Name = "Martillo Pesado", Icon = "🔨", Price = 40000, Damage = 32, Cooldown = 1.1, Range = 8.5,
 		AoE = true, Knockback = 75, Color = Color3.fromRGB(120, 120, 135), Style = "Hammer" },
+	{ Id = "IceSpear", Name = "Lanza Glacial", Icon = "❄️", Price = 250000, Damage = 30, Cooldown = 0.6, Range = 12, Zone = 3,
+		Color = Color3.fromRGB(150, 220, 255), Neon = true, Style = "Spear", Fx = "Snow", BossDamage = 45 },
+	{ Id = "MagmaAxe", Name = "Hacha de Magma", Icon = "🪓", Price = 1500000, Damage = 42, Cooldown = 0.9, Range = 9, Zone = 4,
+		AoE = true, Knockback = 70, Color = Color3.fromRGB(255, 100, 20), Neon = true, Style = "Axe", Fx = "Fire", BossDamage = 63 },
 	{ Id = "Katana", Name = "Katana Láser", Icon = "⚔️", Price = 2500000, Damage = 28, Cooldown = 0.4, Range = 9,
 		Color = Color3.fromRGB(0, 220, 255), Neon = true, Style = "Katana" },
+	{ Id = "StarStaff", Name = "Báculo Estelar", Icon = "🔮", Price = 40000000, Damage = 48, Cooldown = 0.75, Range = 13, Zone = 5,
+		AoE = true, Knockback = 50, Color = Color3.fromRGB(190, 110, 255), Neon = true, Style = "Staff", Fx = "Sparkle", BossDamage = 72 },
 	{ Id = "Scythe", Name = "Guadaña Cósmica", Icon = "🌙", Price = 150000000, Damage = 55, Cooldown = 0.7, Range = 11,
 		AoE = true, Knockback = 55, Color = Color3.fromRGB(170, 80, 255), Neon = true, Style = "Scythe" },
+	{ Id = "ForestBlade", Name = "Mandoble del Bosque", Icon = "🌿", Price = 1200000000, Damage = 62, Cooldown = 0.6, Range = 10, Zone = 6,
+		Color = Color3.fromRGB(110, 230, 120), Neon = true, Style = "Greatsword", Fx = "Leaves", BossDamage = 95 },
+	{ Id = "CandyCane", Name = "Bastón de Caramelo", Icon = "🍭", Price = 15000000000, Damage = 70, Cooldown = 0.8, Range = 10, Zone = 7,
+		AoE = true, Knockback = 95, Color = Color3.fromRGB(255, 80, 120), Style = "Cane", Fx = "Sparkle", BossDamage = 105 },
+	{ Id = "Celestial", Name = "Espada Celestial", Icon = "🌟", Price = 200000000000, Damage = 90, Cooldown = 0.55, Range = 12, Zone = 8,
+		AoE = true, Knockback = 60, Color = Color3.fromRGB(255, 215, 90), Neon = true, Style = "Greatsword", Wings = true, Fx = "Sparkle", BossDamage = 135 },
 }
+
+-- 🎨 SKINS DE ARMAS: cambian el color/material de cualquier arma (se compran con ⭐ en el panel de Armas)
+-- Tint = color de la hoja/cabeza, Accent = color de los adornos dorados, Fx = efecto en la punta
+Config.WeaponSkins = {
+	{ Id = "Gold", Name = "Oro Puro", Icon = "💛", Stars = 10, Tint = Color3.fromRGB(255, 200, 50), Mat = "Metal", Accent = Color3.fromRGB(255, 240, 150) },
+	{ Id = "Frost", Name = "Hielo Eterno", Icon = "🧊", Stars = 15, Tint = Color3.fromRGB(170, 230, 255), Mat = "Glass", Fx = "Snow" },
+	{ Id = "Lava", Name = "Lava Viva", Icon = "🔥", Stars = 20, Tint = Color3.fromRGB(255, 110, 20), Mat = "Neon", Fx = "Fire" },
+	{ Id = "Shadow", Name = "Sombra", Icon = "🖤", Stars = 25, Tint = Color3.fromRGB(35, 30, 45), Mat = "Metal", Accent = Color3.fromRGB(150, 60, 220), Fx = "Smoke" },
+	{ Id = "Toxic", Name = "Tóxica", Icon = "🧪", Stars = 30, Tint = Color3.fromRGB(120, 255, 60), Mat = "Neon", Fx = "Sparkle" },
+	{ Id = "Galaxy", Name = "Galaxia", Icon = "🌌", Stars = 40, Tint = Color3.fromRGB(140, 70, 255), Mat = "Neon", Accent = Color3.fromRGB(255, 255, 255), Fx = "Sparkle" },
+	{ Id = "Rainbow", Name = "Arcoíris", Icon = "🌈", Stars = 60, Tint = Color3.fromRGB(255, 80, 80), Mat = "Neon", Rainbow = true, Fx = "Sparkle" },
+	-- exclusivas por Robux (Exclusive = no se compran con ⭐)
+	{ Id = "BlueDragon", Name = "Dragón Azul", Icon = "💙", Exclusive = true, Tint = Color3.fromRGB(40, 140, 255), Mat = "Neon", Accent = Color3.fromRGB(20, 40, 120), Fx = "BlueFire" },
+	{ Id = "DivineRay", Name = "Rayo Divino", Icon = "⚡", Exclusive = true, Tint = Color3.fromRGB(255, 240, 160), Mat = "Neon", Accent = Color3.fromRGB(255, 255, 255), Rainbow = true, Fx = "Sparkle" },
+}
+Config.WeaponSkinById = {}
+for _, sk in ipairs(Config.WeaponSkins) do
+	Config.WeaponSkinById[sk.Id] = sk
+end
 Config.WeaponById = {}
 for _, w in ipairs(Config.Weapons) do
 	Config.WeaponById[w.Id] = w
@@ -541,6 +575,9 @@ Config.DevProducts = {
 	{ Key = "SkinBlueFire", Id = 0, Icon = "💙", Name = "Skin Fuego Azul", Skin = "BlueFire", Robux = 129 },
 	{ Key = "SkinLivingGalaxy", Id = 0, Icon = "🌌", Name = "Skin Galaxia Viva", Skin = "LivingGalaxy", Robux = 129 },
 	{ Key = "SkinRoyalGhost", Id = 0, Icon = "👑", Name = "Skin Fantasma Real", Skin = "RoyalGhost", Robux = 249 },
+	-- Skins de ARMA exclusivas
+	{ Key = "WSkinBlueDragon", Id = 0, Icon = "💙", Name = "Skin de arma Dragón Azul", WeaponSkin = "BlueDragon", Robux = 99 },
+	{ Key = "WSkinDivineRay", Id = 0, Icon = "⚡", Name = "Skin de arma Rayo Divino", WeaponSkin = "DivineRay", Robux = 179 },
 	-- Un viaje en la plataforma de teletransporte (si no tienes el pase)
 	{ Key = "TeleportOnce", Id = 0, Icon = "🌀", Name = "Viaje de teletransporte", Teleport = true, Robux = 9 },
 }

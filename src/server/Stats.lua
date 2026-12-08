@@ -210,6 +210,8 @@ function Stats.Snapshot(player, data)
 		RandomRestricted = Monetization.IsRandomRestricted(player),
 		Weapons = data.Weapons,
 		Weapon = data.Weapon,
+		WeaponSkins = data.WeaponSkins,
+		WeaponSkin = data.WeaponSkin,
 		Kills = data.Kills,
 		Hatches = data.Hatches,
 		Pity = data.Pity,
