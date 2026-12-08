@@ -1119,9 +1119,9 @@ local function step(b, dt)
 		local flames = Instance.new("ParticleEmitter")
 		flames.Name = "Furia"
 		flames.Texture = "rbxasset://textures/particles/fire_main.dds"
-		flames.Color = ColorSequence.new(rgb(255, 200, 60), rgb(255, 40, 20))
+		flames.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 230, 90)), ColorSequenceKeypoint.new(0.5, rgb(255, 140, 20)), ColorSequenceKeypoint.new(1, rgb(255, 70, 10)) })
 		flames.LightEmission = 0.15
-		flames.Brightness = 2
+		flames.Brightness = 4
 		flames.Rate = 60
 		flames.Lifetime = NumberRange.new(0.6, 1.1)
 		flames.Speed = NumberRange.new(3, 7)
@@ -1135,13 +1135,13 @@ local function step(b, dt)
 		smoke.Name = "FuriaHumo"
 		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
 		smoke.Color = ColorSequence.new(rgb(60, 25, 15), rgb(20, 10, 10))
-		smoke.Rate = 18
+		smoke.Rate = 10
 		smoke.Lifetime = NumberRange.new(1.2, 2)
 		smoke.Speed = NumberRange.new(2, 5)
 		smoke.Acceleration = Vector3.new(0, 10, 0)
 		smoke.SpreadAngle = Vector2.new(180, 180)
 		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3 * b.rig.s), NumberSequenceKeypoint.new(1, 6 * b.rig.s) })
-		smoke.Transparency = NumberSequence.new(0.45, 1)
+		smoke.Transparency = NumberSequence.new(0.65, 1)
 		smoke.ZOffset = -1
 		smoke.Parent = b.root
 		flames.Parent = b.root

@@ -626,7 +626,8 @@ Panels.Pets = {
 			end
 		end)
 
-		-- resumen de lo que te dan tus mascotas equipadas
+		-- resumen de lo que te dan tus mascotas equipadas (oculto en modo skins para dejar espacio)
+		if not skinMode then
 		local extras = {}
 		if (s.PetMagnet or 0) > 0 then
 			table.insert(extras, "🧲 +" .. s.PetMagnet .. " imán")
@@ -660,6 +661,7 @@ Panels.Pets = {
 		else
 			text({ Size = UDim2.new(0.55, -10, 0.8, 0), Position = UDim2.new(0.44, 0, 0.1, 0), Text = "✅ Máximo de casillas",
 				TextColor3 = Color3.fromRGB(150, 255, 170), Parent = slotRow })
+		end
 		end
 
 		-- 🎨 SKINS: elige una de tu inventario y toca una mascota para ponérsela
