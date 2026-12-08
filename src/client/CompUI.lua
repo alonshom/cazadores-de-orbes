@@ -336,6 +336,7 @@ local function openPick(info)
 		end
 	end)
 	refresh = function()
+		remote:FireServer("Draft", choice) -- el servidor guarda lo marcado por si no tocas "¡Listo!"
 		for id, b in pairs(cards.Weapon) do
 			b:FindFirstChildOfClass("UIStroke").Color = id == choice.Weapon and rgb(255, 215, 60) or rgb(20, 20, 35)
 			b:FindFirstChildOfClass("UIStroke").Thickness = id == choice.Weapon and 5 or 3

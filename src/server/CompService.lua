@@ -357,7 +357,7 @@ local function buildLobby()
 		part({ Name = "Borde", Size = Vector3.new(2, 30, 2 * math.pi * R / 24 + 1), CFrame = CFrame.new(O) * CFrame.Angles(0, a, 0) * CFrame.new(R + 1, 15, 0),
 			Transparency = 1, CanQuery = false, Parent = f })
 	end
-	local sign = part({ Name = "Cartel", Size = Vector3.new(1, 1, 1), Position = O + Vector3.new(0, 17, 0), Transparency = 1, CanCollide = false, CanQuery = false, Parent = f })
+	local sign = part({ Name = "Cartel", Size = Vector3.new(1, 1, 1), Position = O + Vector3.new(0, 9, -40), Transparency = 1, CanCollide = false, CanQuery = false, Parent = f })
 	billboard(sign, "🏆 MODO COMPETITIVO\nPárate en un círculo para jugar", rgb(255, 220, 90), UDim2.fromScale(30, 7), Vector3.zero, 260)
 	lobby = { folder = f, pads = {} }
 	for i, mode in ipairs(C.Modes) do
@@ -806,9 +806,6 @@ local function stepProjectiles(match, dt)
 		local pr = match.projectiles[i]
 		local w = pr.w
 		local step = pr.speed * dt
-		if w.Id == "Bow" then
-			pr.dir = (pr.dir - Vector3.new(0, 0.06 * dt, 0)).Unit -- cae un poquito
-		end
 		local nextPos = pr.pos + pr.dir * step
 		local done = false
 		-- ¿pasó cerca de un enemigo? (un poco de ayuda para apuntar)
@@ -817,7 +814,7 @@ local function stepProjectiles(match, dt)
 			local rp = e.root.Position
 			local seg = nextPos - pr.pos
 			local t = math.clamp((rp - pr.pos):Dot(seg) / math.max(seg:Dot(seg), 1e-6), 0, 1)
-			if ((pr.pos + seg * t) - rp).Magnitude <= (pr.owner.player and 3.6 or 3) then
+			if ((pr.pos + seg * t) - rp).Magnitude <= ((pr.owner.player and 3.6 or 3) + (w.Id == "Bow" and 0.8 or 0)) then
 				hitF = e
 				break
 			end
@@ -830,8 +827,10 @@ local function stepProjectiles(match, dt)
 			local dealt = damage(hitF, amount, pr.owner)
 			if dealt > 0 then
 				knock(hitF, pr.dir * 25 + Vector3.new(0, 10, 0))
-				if w.Slow then
+				if w.Slow and now() > (hitF.slowImmuneUntil or 0) then
+					-- no deja lento en cadena: después del efecto, 1,5 s inmune
 					hitF.slowUntil = now() + w.SlowTime
+					hitF.slowImmuneUntil = hitF.slowUntil + 1.5
 					hitF.slowMult = w.Slow
 					floatAt(match, hitF.root.Position + Vector3.new(0, 5.5, 0), "❄️ ¡Lento!", rgb(150, 220, 255))
 				end
@@ -1409,8 +1408,12 @@ local function resetForRound(match)
 end
 
 local function applyLoadout(f)
+	if not f.loadout and f.player and f.draft then
+		-- no tocó "¡Listo!": usamos lo último que tenía marcado
+		Comp.Pick(f.player, f.draft)
+	end
 	if not f.loadout and f.player then
-		-- no eligió a tiempo: espada, botiquín y sus 2 mejores mascotas
+		-- no eligió nada: espada, botiquín y sus 2 mejores mascotas
 		Comp.Pick(f.player, { Weapon = "Sword", Item = "Medkit", Pets = f.defaultPets or {} })
 	end
 	if not f.loadout then
@@ -2038,6 +2041,12 @@ function Comp.Init(deps)
 	remote.OnServerEvent:Connect(function(player, kind, slot, aim)
 		if kind == "Use" then
 			onUse(player, slot, aim)
+		elseif kind == "Draft" then
+			-- lo que el jugador tiene marcado en el panel (aunque no toque "¡Listo!")
+			local f = fighterOf[player]
+			if f and f.match.phase == "Pick" and type(slot) == "table" then
+				f.draft = { Weapon = slot.Weapon, Item = slot.Item, Pets = type(slot.Pets) == "table" and slot.Pets or {} }
+			end
 		end
 	end)
 	-- proyectiles (movimiento suave)

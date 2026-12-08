@@ -802,7 +802,7 @@ Config.CompWeapons = {
 		Style = "Hammer", Color = Color3.fromRGB(120, 120, 135), Desc = "Lento, golpea en área y ATURDE" },
 	{ Id = "Spear", Name = "Lanza Embestida", Icon = "🔱", Kind = "Melee", Damage = 18, Cooldown = 0.75, Range = 12, Lunge = 16,
 		Style = "Spear", Color = Color3.fromRGB(255, 200, 80), Desc = "Largo alcance y te LANZA hacia adelante" },
-	{ Id = "Bow", Name = "Arco Certero", Icon = "🏹", Kind = "Projectile", Damage = 20, Cooldown = 0.9, Speed = 150, MaxRange = 160, FarBonus = 1.5,
+	{ Id = "Bow", Name = "Arco Certero", Icon = "🏹", Kind = "Projectile", Damage = 22, Cooldown = 0.75, Speed = 200, MaxRange = 160, FarBonus = 1.5,
 		Style = "Bow", Color = Color3.fromRGB(150, 100, 60), Desc = "A distancia. ¡+50% de daño de LEJOS!" },
 	{ Id = "IceStaff", Name = "Bastón Helado", Icon = "❄️", Kind = "Projectile", Damage = 12, Cooldown = 0.6, Speed = 95, MaxRange = 110, Slow = 0.5, SlowTime = 2,
 		Style = "Staff", Color = Color3.fromRGB(150, 220, 255), Neon = true, Desc = "Dispara hielo que te hace LENTO" },
