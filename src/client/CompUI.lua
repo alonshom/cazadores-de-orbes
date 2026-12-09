@@ -58,6 +58,7 @@ local scopeFrame, scopeLeft, scopeRight, scopeRing
 local ghostAt, ghosted = 0, false
 local voteFrame, voteBtns, voteAt = nil, {}, 0
 local airJumps = 0 -- doble salto (Dagas Saltarinas)
+local pendingArsenal -- aviso de armas del Arsenal (se muestra junto a "RONDA N")
 local hiddenGuis = nil -- otras pantallas ocultas mientras miras por la mira
 local SLOT_KEYS = { Primary = "1", Secondary = "2", Melee = "3" }
 
@@ -1086,8 +1087,7 @@ function CompUI.Handle(kind, ...)
 			end
 		end
 	elseif kind == "CompArsenal" then
-		local text = ...
-		big("🎲 " .. text, rgb(255, 230, 80), 2.5)
+		pendingArsenal = ...
 	elseif kind == "CompPick" then
 		inMatch, inLobby = true, false
 		setMode()
@@ -1165,7 +1165,13 @@ function CompUI.Handle(kind, ...)
 	elseif kind == "CompRound" then
 		local round = ...
 		amOut = false
-		big("RONDA " .. round, Color3.new(1, 1, 1), 2.2)
+		if pendingArsenal then
+			big("RONDA " .. round .. "\n🎲 " .. pendingArsenal, rgb(255, 230, 80), 2.8)
+			Effects.Toast("🎲 Armas de esta ronda: " .. pendingArsenal, "info")
+			pendingArsenal = nil
+		else
+			big("RONDA " .. round, Color3.new(1, 1, 1), 2.2)
+		end
 		Effects.Play("HatchShake")
 		-- cámara detrás del personaje, mirando hacia la arena (no dentro de la pared)
 		task.delay(0.25, function()
@@ -1291,8 +1297,8 @@ function CompUI.Init(client, effects)
 		if inMatch and matchPhase == "Fight" and myWeapon and myWeapon.DoubleJump and hum and root and not amOut
 			and hum.FloorMaterial == Enum.Material.Air and airJumps < 1 then
 			airJumps += 1
-			local v = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(v.X, 55, v.Z)
+			-- (cambiar la velocidad aquí no sirve: Roblox la deshace; hay que volver a "saltar")
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 			Effects.Play("Click", 1.4)
 			FX.Pad(root.Position - Vector3.new(0, 3, 0))
 		end

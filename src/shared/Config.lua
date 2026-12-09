@@ -851,7 +851,7 @@ Config.CompWeapons = {
 		DoubleJump = true, SpeedBonus = 3, Equip = 0.15, Style = "Khopesh", Color = Color3.fromRGB(80, 230, 200),
 		Desc = "Con ellas en la mano tienes ¡DOBLE SALTO!" },
 	{ Id = "MoonScythe", Slot = "Melee", Name = "Guadaña Lunar", Icon = "🌙", Kind = "Melee", Damage = 24, Cooldown = 0.8, Range = 10, AoE = true,
-		Lunge = 12, Style = "Scythe", Color = Color3.fromRGB(170, 130, 255), Desc = "Golpe en área que te IMPULSA hacia adelante" },
+		Lunge = 22, Style = "Scythe", Color = Color3.fromRGB(170, 130, 255), Desc = "Golpe en área que te IMPULSA hacia adelante" },
 	{ Id = "BattleAxe", Slot = "Melee", Name = "Hacha de Batalla", Icon = "🪓", Kind = "Melee", Damage = 38, Cooldown = 1.15, Range = 8.5,
 		Knockback = 75, Style = "Axe", Color = Color3.fromRGB(200, 90, 60), Desc = "Lenta pero pega MUY fuerte y empuja lejos" },
 	{ Id = "SneakKnife", Slot = "Melee", Name = "Cuchillo Sigiloso", Icon = "🗡️", Kind = "Melee", Damage = 24, Cooldown = 0.55, Range = 7, Backstab = 2.5,
