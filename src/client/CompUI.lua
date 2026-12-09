@@ -56,6 +56,9 @@ local camBtn, reloadBtn, slideBtn
 local amOut = false
 local scopeFrame, scopeLeft, scopeRight, scopeRing
 local ghostAt, ghosted = 0, false
+local voteFrame, voteBtns, voteAt = nil, {}, 0
+local airJumps = 0 -- doble salto (Dagas Saltarinas)
+local hiddenGuis = nil -- otras pantallas ocultas mientras miras por la mira
 local SLOT_KEYS = { Primary = "1", Secondary = "2", Melee = "3" }
 
 local function new(class, props, children)
@@ -221,6 +224,24 @@ local function build()
 		action("CompExit")
 	end)
 
+	-- 🗳️ votar el mapa (mientras esperas en un círculo)
+	voteFrame = new("Frame", { Size = UDim2.fromOffset(460, 96), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 166),
+		BackgroundColor3 = rgb(30, 28, 55), BackgroundTransparency = 0.15, Visible = false, Parent = gui }, { corner(16), stroke(3) })
+	label({ Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "🗳️ Vota el mapa", TextColor3 = rgb(255, 215, 90),
+		TextXAlignment = Enum.TextXAlignment.Left, Parent = voteFrame })
+	for i = 1, 3 do
+		local b = new("TextButton", { Size = UDim2.fromOffset(142, 58), Position = UDim2.fromOffset(8 + (i - 1) * 150, 32), BackgroundColor3 = rgb(55, 60, 95),
+			Text = "", AutoButtonColor = true, Parent = voteFrame }, { corner(12), stroke(3) })
+		local t = label({ Size = UDim2.new(1, -8, 1, -6), Position = UDim2.fromOffset(4, 3), Text = "", TextScaled = true, Parent = b })
+		voteBtns[i] = { btn = b, text = t }
+		b.MouseButton1Click:Connect(function()
+			if b:GetAttribute("MapId") then
+				Effects.Play("Click")
+				remote:FireServer("Vote", b:GetAttribute("MapId"))
+			end
+		end)
+	end
+
 	-- HUD de partida
 	hud = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
 	local top = new("Frame", { Size = UDim2.fromOffset(360, 92), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58),
@@ -361,7 +382,7 @@ local function openPick(info)
 	pickFrame = new("Frame", { Size = UDim2.fromOffset(940, 700), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
 		BackgroundColor3 = rgb(28, 28, 50), Parent = gui }, { corner(20), stroke(4) })
 	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.TeamColors[info.Team], Parent = pickFrame }, { corner(20) })
-	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. "  ·  "
+	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. (info.Arsenal and " (armas al azar cada ronda)" or "") .. "  ·  "
 		.. C.TeamNames[info.Team], TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
 	local timer = label({ Size = UDim2.fromOffset(120, 36), Position = UDim2.new(1, -130, 0, 7), Text = "⏱️ " .. info.Time, TextColor3 = rgb(255, 240, 150), Parent = head })
 
@@ -1049,6 +1070,24 @@ function CompUI.Handle(kind, ...)
 		setMode()
 	elseif kind == "CompQueue" then
 		queueLabel.Text = (select(1, ...)):gsub("\n", " · ")
+	elseif kind == "CompVote" then
+		local opts, mine = ...
+		voteAt = os.clock()
+		voteFrame.Visible = inLobby and not inMatch
+		for i, vb in ipairs(voteBtns) do
+			local o = opts[i]
+			vb.btn.Visible = o ~= nil
+			if o then
+				vb.btn:SetAttribute("MapId", o.Id)
+				vb.text.Text = o.Icon .. " " .. o.Name .. "\n🗳️ " .. o.N
+				local on = o.Id == mine
+				vb.btn:FindFirstChildOfClass("UIStroke").Color = on and rgb(255, 215, 60) or rgb(20, 20, 35)
+				vb.btn.BackgroundColor3 = on and rgb(90, 80, 30) or rgb(55, 60, 95)
+			end
+		end
+	elseif kind == "CompArsenal" then
+		local text = ...
+		big("🎲 " .. text, rgb(255, 230, 80), 2.5)
 	elseif kind == "CompPick" then
 		inMatch, inLobby = true, false
 		setMode()
@@ -1245,6 +1284,17 @@ function CompUI.Init(client, effects)
 		if inMatch and os.clock() < slideUntilC then
 			slideUntilC = 0
 			remote:FireServer("SlideJump")
+			return
+		end
+		-- 🦘 doble salto con las Dagas Saltarinas
+		local hum, root = myHum()
+		if inMatch and matchPhase == "Fight" and myWeapon and myWeapon.DoubleJump and hum and root and not amOut
+			and hum.FloorMaterial == Enum.Material.Air and airJumps < 1 then
+			airJumps += 1
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X, 55, v.Z)
+			Effects.Play("Click", 1.4)
+			FX.Pad(root.Position - Vector3.new(0, 3, 0))
 		end
 	end)
 	aimBtn.MouseButton1Click:Connect(function()
@@ -1277,7 +1327,36 @@ function CompUI.Init(client, effects)
 			end
 		end
 		-- 🎥 brazos en primera persona
+		if hum and hum.FloorMaterial ~= Enum.Material.Air then
+			airJumps = 0
+		end
+		if voteFrame.Visible and (os.clock() - voteAt > 0.8 or inMatch) then
+			voteFrame.Visible = false
+		end
 		local scoped = aiming and myWeapon ~= nil and myWeapon.Scope ~= nil and inMatch and matchPhase == "Fight"
+		if scoped and not hiddenGuis then
+			-- 🔭 con la mira solo se ve la mira: se ocultan las otras pantallas y la lista de jugadores
+			hiddenGuis = {}
+			for _, g in ipairs(player.PlayerGui:GetChildren()) do
+				if g:IsA("ScreenGui") and g ~= gui and g ~= miraGui and g.Enabled then
+					g.Enabled = false
+					table.insert(hiddenGuis, g)
+				end
+			end
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			end)
+		elseif not scoped and hiddenGuis then
+			for _, g in ipairs(hiddenGuis) do
+				if g.Parent then
+					g.Enabled = true
+				end
+			end
+			hiddenGuis = nil
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+			end)
+		end
 		Vista.Step(dt, aiming, inMatch and (matchPhase == "Fight" or matchPhase == "Ready") and not amOut and not scoped)
 		scopeFrame.Visible = scoped
 		if inMatch then

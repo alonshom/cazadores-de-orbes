@@ -768,6 +768,8 @@ Config.Comp = {
 		{ Id = "3v3", Name = "3 vs 3", Size = 3, Color = Color3.fromRGB(120, 230, 120), ArenaL = 164, ArenaW = 108 },
 		{ Id = "4v4", Name = "4 vs 4", Size = 4, Color = Color3.fromRGB(230, 110, 255), ArenaL = 184, ArenaW = 120 },
 		{ Id = "5v5", Name = "5 vs 5", Size = 5, Color = Color3.fromRGB(255, 90, 120), ArenaL = 204, ArenaW = 132 },
+		-- 🎲 ARSENAL: cada ronda TODOS reciben la misma arma principal y secundaria al azar
+		{ Id = "Arsenal", Name = "🎲 Arsenal 2v2", Size = 2, Arsenal = true, Color = Color3.fromRGB(255, 230, 80), ArenaL = 144, ArenaW = 96 },
 	},
 	PadRadius = 7,
 	StartCountdown = 5, -- s parados en el círculo con el grupo completo
@@ -845,6 +847,13 @@ Config.CompWeapons = {
 	-- ⚔️ CUERPO A CUERPO
 	{ Id = "Fists", Slot = "Melee", Name = "Puños Bloque", Icon = "👊", Kind = "Melee", Damage = 14, Cooldown = 0.32, Range = 6.5, Equip = 0.1, SpeedBonus = 3,
 		Style = "Fists", Color = Color3.fromRGB(255, 210, 160), Desc = "Rapidísimos y corres más con ellos" },
+	{ Id = "HopDaggers", Slot = "Secondary", Name = "Dagas Saltarinas", Icon = "🦘", Kind = "Melee", Damage = 15, Cooldown = 0.3, Range = 7,
+		DoubleJump = true, SpeedBonus = 3, Equip = 0.15, Style = "Khopesh", Color = Color3.fromRGB(80, 230, 200),
+		Desc = "Con ellas en la mano tienes ¡DOBLE SALTO!" },
+	{ Id = "MoonScythe", Slot = "Melee", Name = "Guadaña Lunar", Icon = "🌙", Kind = "Melee", Damage = 24, Cooldown = 0.8, Range = 10, AoE = true,
+		Lunge = 12, Style = "Scythe", Color = Color3.fromRGB(170, 130, 255), Desc = "Golpe en área que te IMPULSA hacia adelante" },
+	{ Id = "BattleAxe", Slot = "Melee", Name = "Hacha de Batalla", Icon = "🪓", Kind = "Melee", Damage = 38, Cooldown = 1.15, Range = 8.5,
+		Knockback = 75, Style = "Axe", Color = Color3.fromRGB(200, 90, 60), Desc = "Lenta pero pega MUY fuerte y empuja lejos" },
 	{ Id = "SneakKnife", Slot = "Melee", Name = "Cuchillo Sigiloso", Icon = "🗡️", Kind = "Melee", Damage = 24, Cooldown = 0.55, Range = 7, Backstab = 2.5,
 		Style = "Khopesh", Color = Color3.fromRGB(70, 70, 90), Desc = "¡x2,5 de daño por la ESPALDA!" },
 	{ Id = "Sword", Slot = "Melee", Name = "Espada Rival", Icon = "🗡️", Kind = "Melee", Damage = 20, Cooldown = 0.5, Range = 8.5,
@@ -882,6 +891,8 @@ end
 -- 🧰 Utilidades (tecla Q; se recargan solas)
 Config.CompItems = {
 	{ Id = "JumpPad", Name = "Plataforma de Salto", Icon = "🟩", Cooldown = 12, Duration = 10, Launch = 95, Desc = "La pones en el suelo y te lanza alto" },
+	{ Id = "IceBomb", Name = "Granada de Hielo", Icon = "🧊", Cooldown = 13, Damage = 16, Radius = 13, Fuse = 1.2, MaxRange = 50, Slow = 0.45, SlowTime = 2.5,
+		Desc = "Explota y deja LENTOS a los enemigos" },
 	{ Id = "Smoke", Name = "Bomba de Humo", Icon = "🌫️", Cooldown = 15, Radius = 14, Duration = 7, MaxRange = 45, Desc = "Nube de humo que tapa la vista" },
 	{ Id = "Wall", Name = "Muro", Icon = "🧱", Cooldown = 14, HP = 120, Duration = 8, Desc = "Pone un muro delante tuyo para cubrirte" },
 	{ Id = "Medkit", Name = "Botiquín", Icon = "💊", Cooldown = 18, Heal = 40, Desc = "Te cura 40 de vida" },

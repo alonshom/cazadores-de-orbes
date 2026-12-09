@@ -86,6 +86,16 @@ local function buildVm(tool)
 			table.insert(parts, { p = d, off = CFrame.new(off.Position * S) * off.Rotation })
 		end
 	end
+	-- 🔫🔫 Pistolas Gemelas: una en cada mano
+	local parts2
+	if tool:GetAttribute("CompWeapon") == "TwinPistols" then
+		parts2 = {}
+		for _, it in ipairs(parts) do
+			local c = it.p:Clone()
+			c.Parent = copy
+			table.insert(parts2, { p = c, off = it.off })
+		end
+	end
 	for _, d in ipairs(copy:GetChildren()) do
 		d.Parent = model
 	end
@@ -103,7 +113,7 @@ local function buildVm(tool)
 	end
 	local skin, sleeve = armColor(), sleeveColor()
 	vm = {
-		model = model, parts = parts, handle = hCopy, tool = tool, style = st, scale = S,
+		model = model, parts = parts, parts2 = parts2, handle = hCopy, tool = tool, style = st, scale = S,
 		rArm = arm("BrazoDerecho", sleeve, Vector3.new(0.42, 0.42, 2.2)), rHand = arm("ManoDerecha", skin, Vector3.new(0.4, 0.4, 0.4)),
 		lArm = arm("BrazoIzquierdo", sleeve, Vector3.new(0.42, 0.42, 2.2)), lHand = arm("ManoIzquierda", skin, Vector3.new(0.4, 0.4, 0.4)),
 	}
@@ -328,17 +338,27 @@ function Vista.Step(dt, aiming, show)
 		table.insert(list, it.p)
 		table.insert(cfs, hcf * it.off)
 	end
+	local hcfL
+	if vm.parts2 then
+		hcfL = cam.CFrame * CFrame.new(-base.X, base.Y, base.Z) * off * orient
+		for _, it in ipairs(vm.parts2) do
+			table.insert(list, it.p)
+			table.insert(cfs, hcfL * it.off)
+		end
+	end
 	workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	-- brazos
 	local camCF = cam.CFrame
 	-- hombros bien abajo: el brazo sube desde el borde de la pantalla y no tapa el arma
-	local rShoulder = (camCF * CFrame.new(1.2, -3.2, 0.4)).Position
-	local lShoulder = (camCF * CFrame.new(-1.1, -3.2, 0.4)).Position
+	-- (con pistolas, el hombro va más adelante: brazo corto que casi no ocupa pantalla)
+	local rShoulder = (camCF * (pistol and CFrame.new(1.0, -2.3, -0.7) or CFrame.new(1.2, -3.2, 0.4))).Position
+	local lShoulder = (camCF * (pistol and CFrame.new(-1.0, -2.3, -0.7) or CFrame.new(-1.1, -3.2, 0.4))).Position
 	local S = vm.scale or 1
 	local rHand = (hcf * CFrame.new(0, -0.35 * S, 0.15 * S)).Position
 	placeArm(vm.rArm, vm.rHand, rShoulder, rHand)
 	if gun then
-		local front = (hcf * CFrame.new(0, (pistol and 0.1 or 1.5) * S, (pistol and 0.25 or 0.2) * S)).Position
+		local front = hcfL and (hcfL * CFrame.new(0, -0.35 * S, 0.15 * S)).Position
+			or (hcf * CFrame.new(0, (pistol and 0.1 or 1.5) * S, (pistol and 0.25 or 0.2) * S)).Position
 		placeArm(vm.lArm, vm.lHand, lShoulder, leftAt or front)
 		vm.lArm.Transparency, vm.lHand.Transparency = 0, 0
 	elseif style == "Fists" then

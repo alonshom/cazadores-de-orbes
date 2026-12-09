@@ -572,7 +572,7 @@ local function fighterByPart(match, inst)
 end
 
 -- 💥 explosión (lanzapetardos y granada): daña en área y empuja; a ti solo te empuja (¡salto cohete!)
-local function explodeAt(match, pos, owner, amount, radius, selfKnock)
+local function explodeAt(match, pos, owner, amount, radius, selfKnock, slowIt)
 	tellMatch(match, "Slam", pos - Vector3.new(0, 0.8, 0), rgb(255, 140, 40), radius)
 	tellMatch(match, "CompFx", "Boom", pos, radius)
 	make("Explosion", { Position = pos, BlastRadius = 0, BlastPressure = 0, DestroyJointRadiusPercent = 0, Parent = fxFolder })
@@ -583,6 +583,12 @@ local function explodeAt(match, pos, owner, amount, radius, selfKnock)
 			if dealt > 0 then
 				local away = e.root.Position - pos
 				knock(e, (away.Magnitude > 0.1 and away.Unit or Vector3.yAxis) * 45 + Vector3.new(0, 30, 0))
+				if slowIt and now() > (e.slowImmuneUntil or 0) then
+					e.slowUntil = now() + slowIt.SlowTime
+					e.slowImmuneUntil = e.slowUntil + 1.5
+					e.slowMult = slowIt.Slow
+					floatAt(match, e.root.Position + Vector3.new(0, 5.5, 0), "🧊 ¡Lento!", rgb(150, 220, 255))
+				end
 				if owner.player then
 					Deps.Effect(owner.player, "Hit", e.root.Position, dealt)
 				end
@@ -1199,9 +1205,13 @@ function ITEM.Bomb(f, it, aim)
 			return
 		end
 		local pos = ball.Parent and ball.Position or land
-		explodeAt(match, pos, f, it.Damage, it.Radius, it.SelfKnock)
+		explodeAt(match, pos, f, it.Damage, it.Radius, it.SelfKnock, it.Slow and it or nil)
 	end)
 	return true
+end
+
+ITEM.IceBomb = function(f, it, aim)
+	return ITEM.Bomb(f, it, aim)
 end
 
 function ITEM.JumpPad(f, it, aim)
@@ -1669,6 +1679,35 @@ local function sendState(match)
 		Map = match.map.def.Name, Mode = match.mode.Name })
 end
 
+local function sendLoadout(f)
+	if not f.player then
+		return
+	end
+	local sl = f.loadout.slots or {}
+	Deps.Effect(f.player, "CompLoadout", { Primary = sl.Primary and sl.Primary.Id, Secondary = sl.Secondary and sl.Secondary.Id,
+		Melee = sl.Melee and sl.Melee.Id, Utility = f.loadout.item.Id })
+end
+
+-- 🎲 Arsenal: misma arma principal y secundaria para todos, distinta cada ronda
+local function arsenalRound(match)
+	local P, S = Config.CompBySlot.Primary, Config.CompBySlot.Secondary
+	local p, s = P[math.random(#P)], S[math.random(#S)]
+	for _, o in ipairs(match.fighters) do
+		if not o.left and o.loadout then
+			if o.player then
+				o.loadout.slots = o.loadout.slots or {}
+				o.loadout.slots.Primary, o.loadout.slots.Secondary = p, s
+				o.loadout.weapon = p
+			else
+				o.loadout.weapon = math.random() < 0.6 and p or s
+			end
+			giveWeapon(o)
+			sendLoadout(o)
+		end
+	end
+	tellMatch(match, "CompArsenal", p.Icon .. " " .. p.Name .. "  +  " .. s.Icon .. " " .. s.Name)
+end
+
 local function resetForRound(match)
 	for _, pr in ipairs(match.projectiles) do
 		pr.part:Destroy()
@@ -1712,6 +1751,9 @@ local function resetForRound(match)
 			end
 		end
 	end
+	if match.mode.Arsenal and match.round > 0 then
+		arsenalRound(match)
+	end
 	for _, b in pairs(match.map.barriers) do
 		b.CanCollide = true
 		b.CanQuery = true
@@ -1736,9 +1778,7 @@ local function applyLoadout(f)
 	giveWeapon(f)
 	if f.player then
 		f.player:SetAttribute("Pets", petsString(f.loadout))
-		local sl = f.loadout.slots or {}
-		Deps.Effect(f.player, "CompLoadout", { Primary = sl.Primary and sl.Primary.Id, Secondary = sl.Secondary and sl.Secondary.Id,
-			Melee = sl.Melee and sl.Melee.Id, Utility = f.loadout.item.Id })
+		sendLoadout(f)
 	end
 end
 
@@ -2008,7 +2048,7 @@ local function runMatch(match)
 				o.defaultPets[i] = pets[i].U
 			end
 			Deps.Effect(o.player, "CompPick", { Time = C.PickTime, Map = match.map.def.Name, MapIcon = match.map.def.Icon, Mode = match.mode.Name,
-				Team = o.team, Pets = pets, Slots = C.PetSlots })
+				Team = o.team, Pets = pets, Slots = C.PetSlots, Arsenal = match.mode.Arsenal })
 		end
 	end
 	sendState(match)
@@ -2109,7 +2149,7 @@ local function runMatch(match)
 	end
 end
 
-local function startMatch(pad, players)
+local function startMatch(pad, players, votedDef)
 	-- arena libre
 	local slot
 	for k = 1, C.MaxArenas or 8 do
@@ -2129,7 +2169,7 @@ local function startMatch(pad, players)
 	table.sort(defs, function(a, b)
 		return themeLastUsed[a.Id] < themeLastUsed[b.Id]
 	end)
-	local def = defs[1]
+	local def = votedDef or defs[1]
 	-- se construye una arena del tamaño justo para el modo (1v1 chica, 4v4 grande)
 	local okBuild, map = pcall(CompMaps.Build, slot, def, pad.mode, C.MapOrigin(slot), root)
 	if not okBuild then
@@ -2239,11 +2279,29 @@ local function stepLobby()
 			end
 		end
 		local need = pad.mode.Size * 2
+		pad.current = list
 		if #list == 0 then
 			pad.since, pad.countdownAt = nil, nil
+			pad.options, pad.votes = nil, {}
 			pad.label.Text = pad.mode.Name .. "\n0/" .. need
 		else
 			pad.since = pad.since or t
+			if not pad.options then
+				-- 🗳️ 3 mapas para votar (de los que hace más tiempo que no salen)
+				local defs = table.clone(Config.CompMaps)
+				for _, d in ipairs(defs) do
+					themeLastUsed[d.Id] = themeLastUsed[d.Id] or -math.random()
+				end
+				table.sort(defs, function(a, b)
+					return themeLastUsed[a.Id] < themeLastUsed[b.Id]
+				end)
+				local pool = { table.unpack(defs, 1, math.min(5, #defs)) }
+				pad.options = {}
+				for _ = 1, math.min(3, #pool) do
+					table.insert(pad.options, table.remove(pool, math.random(#pool)))
+				end
+				pad.votes = {}
+			end
 			local full = #list >= need
 			local botsIn = math.max(0, math.ceil(C.BotFillAfter - (t - pad.since)))
 			if full or botsIn == 0 then
@@ -2255,8 +2313,27 @@ local function stepLobby()
 					for i = 1, math.min(need, #list) do
 						chosen[i] = list[i]
 					end
-					if startMatch(pad, chosen) then
+					-- gana el mapa más votado (empate: al azar entre los más votados)
+					local count = {}
+					for _, p in ipairs(chosen) do
+						local v = pad.votes[p]
+						if v then
+							count[v] = (count[v] or 0) + 1
+						end
+					end
+					local best, bestN = {}, 0
+					for _, d in ipairs(pad.options) do
+						local n = count[d.Id] or 0
+						if n > bestN then
+							best, bestN = { d }, n
+						elseif n == bestN then
+							table.insert(best, d)
+						end
+					end
+					local voted = bestN > 0 and best[math.random(#best)] or nil
+					if startMatch(pad, chosen, voted) then
 						pad.since, pad.countdownAt = nil, nil
+						pad.options, pad.votes = nil, {}
 					else
 						pad.label.Text = pad.mode.Name .. "\nEsperando una arena libre…"
 					end
@@ -2266,8 +2343,24 @@ local function stepLobby()
 				pad.label.Text = pad.mode.Name .. "\n" .. #list .. "/" .. need .. "  ·  🤖 bots en " .. botsIn .. "s"
 			end
 		end
+		local opts
+		if pad.options then
+			local count = {}
+			for p, v in pairs(pad.votes) do
+				if table.find(list, p) then
+					count[v] = (count[v] or 0) + 1
+				end
+			end
+			opts = {}
+			for _, d in ipairs(pad.options) do
+				table.insert(opts, { Id = d.Id, Name = d.Name, Icon = d.Icon, N = count[d.Id] or 0 })
+			end
+		end
 		for _, p in ipairs(list) do
 			Deps.Effect(p, "CompQueue", pad.label.Text)
+			if opts then
+				Deps.Effect(p, "CompVote", opts, pad.votes[p])
+			end
 		end
 	end
 end
@@ -2485,6 +2578,18 @@ function Comp.Init(deps)
 					f.sprint = slot == true
 				else
 					f.aiming = slot == true and f.loadout ~= nil and f.loadout.weapon.Kind ~= "Melee"
+				end
+			end
+		elseif kind == "Vote" then
+			if type(slot) == "string" and state[player] == "Lobby" then
+				for _, pad in ipairs(lobby.pads) do
+					if pad.current and table.find(pad.current, player) and pad.options then
+						for _, d in ipairs(pad.options) do
+							if d.Id == slot then
+								pad.votes[player] = slot
+							end
+						end
+					end
 				end
 			end
 		elseif kind == "Draft" then
