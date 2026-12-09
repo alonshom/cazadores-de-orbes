@@ -2092,6 +2092,8 @@ local function runMatch(match)
 		match.phase = "RoundEnd"
 		if winner then
 			match.score[winner] += 1
+		else
+			match.draws = (match.draws or 0) + 1
 		end
 		tellMatch(match, "CompRoundEnd", winner, match.score)
 		sendState(match)
@@ -2100,7 +2102,7 @@ local function runMatch(match)
 			endMatch(match, winner)
 			return
 		end
-		if match.round >= 9 then -- (por si hay muchos empates)
+		if match.round - (match.draws or 0) >= 9 or match.round >= 15 then -- (los empates no cuentan; tope por si hay muchísimos)
 			endMatch(match, match.score[1] > match.score[2] and 1 or (match.score[2] > match.score[1] and 2 or nil))
 			return
 		end

@@ -68,7 +68,12 @@ function Deps.Notify(player, text, kind)
 	NotifyEvent:FireClient(player, text, kind)
 end
 function Deps.Announce(text, color)
-	AnnounceEvent:FireAllClients(text, color)
+	-- a quien está peleando en el competitivo no se le tapa la pantalla
+	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+		if p:GetAttribute("CompState") ~= "Match" then
+			AnnounceEvent:FireClient(p, text, color)
+		end
+	end
 end
 function Deps.Effect(player, kind, ...)
 	EffectEvent:FireClient(player, kind, ...)

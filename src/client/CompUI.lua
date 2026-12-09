@@ -18,6 +18,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Util = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Util"))
 
 local Vista = require(script.Parent:WaitForChild("CompVista"))
+local PetVisuals = require(script.Parent:WaitForChild("PetVisuals"))
 
 local CompUI = {}
 local player = Players.LocalPlayer
@@ -53,6 +54,8 @@ local nextFireAt, autoHeld = 0, false
 local slideUntilC, slideCdC, baseHip = 0, 0, nil
 local camBtn, reloadBtn, slideBtn
 local amOut = false
+local scopeFrame, scopeLeft, scopeRight, scopeRing
+local ghostAt, ghosted = 0, false
 local SLOT_KEYS = { Primary = "1", Secondary = "2", Melee = "3" }
 
 local function new(class, props, children)
@@ -260,9 +263,8 @@ local function build()
 	label({ Size = UDim2.fromOffset(30, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Text = "⚡", StrokeThickness = 0,
 		Parent = bar })
 	-- ayuda de teclas (PC) o botones (celular)
-	hintLabel = label({ Size = UDim2.fromOffset(900, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12),
+	hintLabel = label({ Size = UDim2.fromOffset(900, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4),
 		Text = "🖱️ Clic: disparar · Clic der.: APUNTAR · R: recargar · 1-2-3: armas · Q: utilidad · Shift: correr · C: DESLIZAR · V: cámara · F: inspeccionar",
-		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = rgb(230, 230, 245), Parent = hud })
 	sprintBtn = new("TextButton", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -266, 1, -40),
 		BackgroundColor3 = rgb(70, 110, 70), Text = "", Visible = false, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(3) })
@@ -296,16 +298,16 @@ local function build()
 	ammoHint = label({ Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 32), Text = "", TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = rgb(255, 140, 110), Parent = ammoFrame })
 	-- barra de casillas: 1 principal, 2 secundaria, 3 cuerpo a cuerpo (Q = utilidad, botón redondo)
-	local bar2 = new("Frame", { Size = UDim2.fromOffset(3 * 86 + 2 * 8, 80), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -142),
+	local bar2 = new("Frame", { Size = UDim2.fromOffset(3 * 76 + 2 * 6, 64), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -34),
 		BackgroundTransparency = 1, Parent = hud }, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
 		HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
 	for i, slot in ipairs(Config.CompSlots) do
-		local b = new("TextButton", { Size = UDim2.fromOffset(86, 80), BackgroundColor3 = rgb(40, 40, 70), BackgroundTransparency = 0.15, Text = "",
+		local b = new("TextButton", { Size = UDim2.fromOffset(76, 64), BackgroundColor3 = rgb(40, 40, 70), BackgroundTransparency = 0.25, Text = "",
 			LayoutOrder = i, AutoButtonColor = true, Parent = bar2 }, { corner(14), stroke(3) })
-		local ic = label({ Name = "Icono", Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 4), Text = "?", StrokeThickness = 0, Parent = b })
+		local ic = label({ Name = "Icono", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 3), Text = "?", StrokeThickness = 0, Parent = b })
 		label({ Name = "Tecla", Size = UDim2.fromOffset(24, 22), Position = UDim2.fromOffset(4, 2), Text = SLOT_KEYS[slot], TextColor3 = rgb(255, 230, 120),
 			Parent = b })
-		local nm = label({ Name = "Nombre", Size = UDim2.new(1, -6, 0, 26), Position = UDim2.fromOffset(3, 50), Text = "", TextScaled = true,
+		local nm = label({ Name = "Nombre", Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 39), Text = "", TextScaled = true,
 			StrokeThickness = 1, Parent = b })
 		b.MouseButton1Click:Connect(function()
 			CompUI.EquipSlot(slot)
@@ -326,6 +328,18 @@ local function build()
 		BackgroundColor3 = rgb(40, 40, 70), Text = "🎥 3ª persona", Font = FONT, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Parent = hud },
 		{ corner(10), stroke(2) })
 
+	-- 🔭 mira del francotirador (pantalla negra con un círculo)
+	scopeFrame = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 1, Parent = miraGui })
+	scopeLeft = new("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = scopeFrame })
+	scopeRight = new("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0), Parent = scopeFrame })
+	scopeRing = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = scopeFrame },
+		{ new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Thickness = 260, Color = Color3.new(0, 0, 0) }) })
+	for _, d in ipairs({ { 1, 0 }, { 0, 1 } }) do
+		new("Frame", { Size = d[1] == 1 and UDim2.new(1, 0, 0, 2) or UDim2.new(0, 2, 1, 0), AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = scopeRing })
+	end
+
 	bigLabel = label({ Size = UDim2.fromOffset(700, 110), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.34), Text = "",
 		Visible = false, StrokeThickness = 4, Parent = gui })
 	new("UIScale", { Parent = bigLabel })
@@ -344,7 +358,7 @@ local function openPick(info)
 		choice.Pets[i] = info.Pets[i].U
 	end
 	local ends = os.clock() + info.Time
-	pickFrame = new("Frame", { Size = UDim2.fromOffset(940, 690), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
+	pickFrame = new("Frame", { Size = UDim2.fromOffset(940, 700), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
 		BackgroundColor3 = rgb(28, 28, 50), Parent = gui }, { corner(20), stroke(4) })
 	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.TeamColors[info.Team], Parent = pickFrame }, { corner(20) })
 	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. "  ·  "
@@ -358,11 +372,11 @@ local function openPick(info)
 			TextXAlignment = Enum.TextXAlignment.Left, Parent = pickFrame })
 	end
 	local function card(parent, key, id, icon, name, desc, color, onClick, w)
-		local b = new("TextButton", { Size = UDim2.fromOffset(w or 150, 88), BackgroundColor3 = color or rgb(55, 60, 95), Text = "", AutoButtonColor = true,
+		local b = new("TextButton", { Size = UDim2.fromOffset(w or 150, 84), BackgroundColor3 = color or rgb(55, 60, 95), Text = "", AutoButtonColor = true,
 			Parent = parent }, { corner(12), stroke(3) })
 		label({ Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 3), Text = icon, StrokeThickness = 0, Parent = b })
 		label({ Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 31), Text = name, Parent = b })
-		label({ Size = UDim2.new(1, -10, 0, 32), Position = UDim2.fromOffset(5, 52), Text = desc, TextColor3 = rgb(210, 210, 230), TextWrapped = true,
+		label({ Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 51), Text = desc, TextColor3 = rgb(210, 210, 230), TextWrapped = true,
 			StrokeThickness = 1, Parent = b })
 		b.MouseButton1Click:Connect(function()
 			Effects.Play("Click")
@@ -381,25 +395,25 @@ local function openPick(info)
 	local y = 54
 	for _, slot in ipairs(Config.CompSlots) do
 		section(y, Config.CompSlotNames[slot])
-		local r = row(y + 24, 96)
+		local r = row(y + 24, 90)
 		for _, w in ipairs(Config.CompBySlot[slot]) do
 			local extra = w.Mag and ("  ·  " .. (w.Heat and "🔥" or "🔫") .. w.Mag) or ""
 			card(r, slot, w.Id, w.Icon, w.Name, w.Desc .. extra, nil, function()
 				choice[slot] = w.Id
 			end)
 		end
-		y += 122
+		y += 114
 	end
 	section(y, Config.CompSlotNames.Utility)
-	local ir = row(y + 24, 96)
+	local ir = row(y + 24, 90)
 	for _, it in ipairs(Config.CompItems) do
 		card(ir, "Utility", it.Id, it.Icon, it.Name, it.Desc, nil, function()
 			choice.Utility = it.Id
 		end, 160)
 	end
-	y += 122
+	y += 114
 	section(y, "🐾 " .. info.Slots .. " MASCOTAS (cada una tiene un rol)")
-	local pr = row(y + 24, 96)
+	local pr = row(y + 24, 90)
 	if #info.Pets == 0 then
 		label({ Size = UDim2.fromOffset(500, 40), Text = "Aún no tienes mascotas: ¡abre huevos en las islas! 🥚", Parent = pr })
 	end
@@ -420,7 +434,7 @@ local function openPick(info)
 				end
 			end, 136)
 	end
-	button({ Size = UDim2.fromOffset(260, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Color = rgb(70, 200, 90),
+	button({ Size = UDim2.fromOffset(260, 42), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Color = rgb(70, 200, 90),
 		Text = "✅ ¡LISTO!", Parent = pickFrame }, function()
 		local res = action("CompPick", choice)
 		if res and res.ok then
@@ -950,9 +964,9 @@ function FX.Tracers(from, ends, color, model)
 		local d = to - from
 		local len = d.Magnitude
 		if len > 0.5 then
-			local p = fxPart({ Size = Vector3.new(0.09, 0.09, len), CFrame = CFrame.lookAt(from + d / 2, to), Color = color:Lerp(Color3.new(1, 1, 1), 0.4),
-				Material = Enum.Material.Neon, Transparency = 0.15 }, 0.12)
-			fade(p, 0.08)
+			local p = fxPart({ Size = Vector3.new(0.16, 0.16, len), CFrame = CFrame.lookAt(from + d / 2, to), Color = color:Lerp(Color3.new(1, 1, 1), 0.4),
+				Material = Enum.Material.Neon, Transparency = 0.05 }, 0.2)
+			fade(p, 0.16)
 			local hit = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, Position = to, Color = color, Material = Enum.Material.Neon }, 0.15)
 			fade(hit, 0.12, { Size = Vector3.one * 1.2 })
 		end
@@ -1260,13 +1274,45 @@ function CompUI.Init(client, effects)
 			end
 		end
 		-- 🎥 brazos en primera persona
-		Vista.Step(dt, aiming, inMatch and (matchPhase == "Fight" or matchPhase == "Ready") and not amOut)
+		local scoped = aiming and myWeapon ~= nil and myWeapon.Scope ~= nil and inMatch and matchPhase == "Fight"
+		Vista.Step(dt, aiming, inMatch and (matchPhase == "Fight" or matchPhase == "Ready") and not amOut and not scoped)
+		scopeFrame.Visible = scoped
+		if scoped then
+			local vp = cam.ViewportSize
+			local r = vp.Y * 0.44
+			scopeRing.Size = UDim2.fromOffset(r * 2, r * 2)
+			scopeLeft.Size = UDim2.fromOffset(math.max(0, vp.X / 2 - r + 2), vp.Y)
+			scopeRight.Size = UDim2.fromOffset(math.max(0, vp.X / 2 - r + 2), vp.Y)
+		end
+		-- tus mascotas medio transparentes y sin tu nombre encima (no tapan la mira)
+		if (inMatch and os.clock() - ghostAt > 0.5) or ghosted ~= inMatch then
+			ghostAt = os.clock()
+			ghosted = inMatch
+			for _, m in ipairs(PetVisuals.ModelsOf(player)) do
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = inMatch and 0.7 or 0
+					end
+				end
+			end
+			if hum then
+				hum.DisplayDistanceType = inMatch and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
+			end
+		end
 		-- munición y casillas
 		if inMatch then
 			local ch = player.Character
 			local held = ch and ch:FindFirstChildOfClass("Tool")
 			local heldSlot = held and held:GetAttribute("CompSlot")
+			local touchNow = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 			for slot, sb in pairs(slotBtns) do
+				-- en PC la barra no se puede clicar (así no cambias de arma sin querer al disparar)
+				if sb.btn.Active ~= touchNow then
+					sb.btn.Active = touchNow
+					pcall(function()
+						sb.btn.Interactable = touchNow
+					end)
+				end
 				local on = slot == heldSlot
 				sb.btn.BackgroundColor3 = on and rgb(90, 80, 30) or rgb(40, 40, 70)
 				sb.btn:FindFirstChildOfClass("UIStroke").Color = on and rgb(255, 215, 60) or rgb(20, 20, 35)

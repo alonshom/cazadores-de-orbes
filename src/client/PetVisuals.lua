@@ -52,6 +52,18 @@ local function darken(c, k)
 	return c:Lerp(Color3.new(0, 0, 0), k)
 end
 
+-- modelos de las mascotas de un jugador (el competitivo los vuelve medio transparentes)
+function PetVisuals.ModelsOf(player)
+	local out = {}
+	local rec = records[player]
+	if rec then
+		for _, pet in ipairs(rec.pets) do
+			table.insert(out, pet.model)
+		end
+	end
+	return out
+end
+
 local function clear(player)
 	local rec = records[player]
 	if rec then
