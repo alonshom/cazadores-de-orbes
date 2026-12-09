@@ -102,11 +102,8 @@ local function button(props, onClick)
 end
 
 local function action(name, ...)
-	local res = Client.Action(name, ...)
-	if res and not res.ok and res.err and Effects then
-		Effects.Toast(res.err, "warn")
-	end
-	return res
+	-- (Client.Action ya muestra el aviso de error: aquí no se repite)
+	return Client.Action(name, ...)
 end
 
 ---------------------------------------------------------------------------

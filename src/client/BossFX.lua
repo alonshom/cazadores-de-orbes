@@ -212,12 +212,22 @@ local function summonPortal(pos, color)
 		gy = hit.Position.Y
 	end
 	local base = Vector3.new(pos.X, gy, pos.Z)
-	local disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = Color3.fromRGB(20, 10, 30), Transparency = 0.2,
-		Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * UPRIGHT }, 2.4)
-	TweenService:Create(disc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = Vector3.new(0.2, 26, 26) }):Play()
+	-- borde brillante + centro oscuro (se lee clarito como "portal")
+	local rim = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 1, 1), Color = color, Transparency = 0.1,
+		CFrame = CFrame.new(base + Vector3.new(0, 0.15, 0)) * UPRIGHT }, 2.4)
+	TweenService:Create(rim, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = Vector3.new(0.25, 30, 30) }):Play()
+	local disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1, 1), Color = Color3.fromRGB(25, 8, 40), Transparency = 0,
+		Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(base + Vector3.new(0, 0.25, 0)) * UPRIGHT }, 2.4)
+	TweenService:Create(disc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = Vector3.new(0.3, 25, 25) }):Play()
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness = color, 40, 5
+	glow.Parent = disc
+	-- burbuja de energía que crece y se desvanece
+	local dome = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 4, Color = color, Transparency = 0.35, Position = base }, 1.3)
+	TweenService:Create(dome, TweenInfo.new(1.2), { Size = Vector3.one * 26, Transparency = 1 }):Play()
 	local spokes = {}
 	for k = 1, 8 do
-		spokes[k] = fxPart({ Size = Vector3.new(1, 0.3, 12), Color = color, Transparency = 0.2 }, 2.4)
+		spokes[k] = fxPart({ Size = Vector3.new(1.8, 0.5, 12), Color = color:Lerp(Color3.new(1, 1, 1), 0.3), Transparency = 0 }, 2.4)
 	end
 	local t0 = os.clock()
 	local conn
@@ -235,9 +245,9 @@ local function summonPortal(pos, color)
 		end
 	end)
 	-- columna de energía y chispas que suben
-	local col = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(40, 3, 3), Color = color, Transparency = 0.4,
-		CFrame = CFrame.new(base + Vector3.new(0, 20, 0)) * UPRIGHT }, 1.2)
-	TweenService:Create(col, TweenInfo.new(1.1), { Size = Vector3.new(40, 12, 12), Transparency = 1 }):Play()
+	local col = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(60, 4, 4), Color = color, Transparency = 0.15,
+		CFrame = CFrame.new(base + Vector3.new(0, 30, 0)) * UPRIGHT }, 1.6)
+	TweenService:Create(col, TweenInfo.new(1.5), { Size = Vector3.new(60, 16, 16), Transparency = 1 }):Play()
 	burst(base + Vector3.new(0, 2, 0), color, 40, 18, 1.4)
 	shockwave(base, color, 18, 0.7)
 end

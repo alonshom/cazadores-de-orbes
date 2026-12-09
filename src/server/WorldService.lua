@@ -2624,8 +2624,31 @@ function World.Build()
 	World.Boards = {}
 	local boards = make("Folder", { Name = "Leaderboard", Parent = Map })
 	for i = 1, #Config.Zones do
-		local bp = zoneCenter(i) + Vector3.new(-55, 0, -55)
-		local gy = groundAt(bp.X, bp.Z) or zoneCenter(i).Y
+		-- busca un lugar con vista libre hacia el centro de la isla (en el Volcán el borde del cráter lo tapaba)
+		local bp, gy
+		local view = RaycastParams.new()
+		view.FilterType = Enum.RaycastFilterType.Include
+		view.FilterDescendantsInstances = { Ground, workspace.Terrain }
+		for _, ang in ipairs({ 225, 205, 245, 185, 265, 160, 290, 135 }) do
+			local a = math.rad(ang)
+			local cand = zoneCenter(i) + Vector3.new(math.cos(a), 0, math.sin(a)) * 78
+			local cy = groundAt(cand.X, cand.Z)
+			if cy then
+				local from = cand + Vector3.new(0, cy + 6, 0)
+				local to = Vector3.new(zoneCenter(i).X, from.Y, zoneCenter(i).Z)
+				local dir = (to - from).Unit * 40
+				local blocked = workspace:Raycast(from + dir.Unit * 2, dir, view)
+					or workspace:Raycast(from + Vector3.new(0, 8, 0) + dir.Unit * 2, dir, view)
+				if not blocked or not bp then
+					bp, gy = cand, cy
+				end
+				if not blocked then
+					break
+				end
+			end
+		end
+		bp = bp or (zoneCenter(i) + Vector3.new(-55, 0, -55))
+		gy = gy or groundAt(bp.X, bp.Z) or zoneCenter(i).Y
 		local board = block({ Name = "Leaderboard_" .. i, Size = Vector3.new(22, 26, 1),
 			Position = bp + Vector3.new(0, gy + 13, 0), Color = Color3.fromRGB(25, 25, 40), Parent = boards })
 		board.CFrame = CFrame.lookAt(board.Position, Vector3.new(zoneCenter(i).X, board.Position.Y, zoneCenter(i).Z)) * CFrame.Angles(0, math.pi, 0)

@@ -364,6 +364,8 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		flag(Vector3.new(cx - face * (CD / 2 - 1.5), fy + H + 1, cz + CW / 2 - 1.5), 9, team)
 		-- piso del castillo (plano, para aparecer bien parado) y alfombra del equipo
 		if not th.sky then
+			-- se despeja el terreno dentro del castillo (si no, tapaba la alfombra del equipo)
+			workspace.Terrain:FillBlock(CFrame.new(cx, fy + 2, cz), Vector3.new(CD - 0.4, 12, CW - 0.4), M.Air)
 			box("Suelo castillo", Vector3.new(CD, 1, CW), Vector3.new(cx, fy - 0.1, cz), wallC:Lerp(rgb(120, 110, 100), 0.6), mat)
 		end
 		box("Piso equipo", Vector3.new(CD - 4, 0.2, CW - 6), Vector3.new(cx, fy + 0.5, cz), team, M.Fabric,
