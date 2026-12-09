@@ -268,22 +268,38 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		paintTerrain()
 		local terr = workspace.Terrain
 		local EX = 70 -- cuánto terreno hay fuera de la arena
-		map.terrainBox = { cf = CFrame.new(P(0, 0, 20)), size = Vector3.new(L + EX * 2 + 40, 80, W + EX * 2 + 40) }
+		-- caja que se borra al terminar: llega hasta el fondo de las colinas (antes quedaban restos flotando)
+		map.terrainBox = { cf = CFrame.new(P(0, 0, -28)), size = Vector3.new(L + EX * 2 + 60, 160, W + EX * 2 + 60) }
 		CompMaps.Clear(map)
 		terr:FillBlock(CFrame.new(P(0, 0, -8)), Vector3.new(L + EX * 2, 16, W + EX * 2), T.floor)
-		-- colinas: un anillo de lomas redondas (más altas cuanto más lejos)
+		-- colinas: lomas redondas repartidas por el BORDE de un rectángulo más grande que la arena,
+		-- calculadas para que nunca entren a la arena (dejan 10 studs libres junto al vidrio)
 		local rng = Random.new(slotIndex * 97 + #def.Id)
-		local ring = math.floor((L + W) / 9)
-		for i = 1, ring do
-			local a = (i / ring) * math.pi * 2 + rng:NextNumber(-0.08, 0.08)
-			local far = rng:NextNumber(22, 46)
-			local px = math.cos(a) * (hx + far)
-			local pz = math.sin(a) * (hz + far)
-			local r = rng:NextNumber(14, 24) + far * 0.25
-			local pos = O + Vector3.new(px, -r * 0.55 + far * 0.12, pz)
+		local perim = 2 * (L + W)
+		local count = math.floor(perim / 16)
+		for i = 1, count do
+			local t = (i - 0.5) / count * perim
+			local r = rng:NextNumber(13, 24)
+			local reach = r * 0.87 -- radio a la altura del piso (el centro va r/2 bajo el suelo)
+			local far = reach + 10 + rng:NextNumber(0, 16)
+			local ex, ez = hx + far, hz + far
+			local px, pz, out
+			-- recorrer el perímetro del rectángulo agrandado
+			local w2, h2 = 2 * ex, 2 * ez
+			local tt = t / perim * (2 * (w2 + h2))
+			if tt < w2 then
+				px, pz, out = -ex + tt, -ez, Vector3.new(0, 0, -1)
+			elseif tt < w2 + h2 then
+				px, pz, out = ex, -ez + (tt - w2), Vector3.new(1, 0, 0)
+			elseif tt < 2 * w2 + h2 then
+				px, pz, out = ex - (tt - w2 - h2), ez, Vector3.new(0, 0, 1)
+			else
+				px, pz, out = -ex, ez - (tt - 2 * w2 - h2), Vector3.new(-1, 0, 0)
+			end
+			local pos = O + Vector3.new(px, -r * 0.5 + far * 0.1, pz)
 			terr:FillBall(pos, r, T.hill)
 			if i % 3 == 0 then
-				terr:FillBall(pos + Vector3.new(rng:NextNumber(-6, 6), r * 0.5, rng:NextNumber(-6, 6)), r * 0.35, T.rock)
+				terr:FillBall(pos + out * 5 + Vector3.new(0, r * 0.35, 0), r * 0.35, T.rock)
 			end
 		end
 	end
@@ -348,9 +364,9 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		flag(Vector3.new(cx - face * (CD / 2 - 1.5), fy + H + 1, cz + CW / 2 - 1.5), 9, team)
 		-- piso del castillo (plano, para aparecer bien parado) y alfombra del equipo
 		if not th.sky then
-			box("Suelo castillo", Vector3.new(CD, 1, CW), Vector3.new(cx, fy - 0.4, cz), wallC:Lerp(rgb(120, 110, 100), 0.6), mat)
+			box("Suelo castillo", Vector3.new(CD, 1, CW), Vector3.new(cx, fy - 0.1, cz), wallC:Lerp(rgb(120, 110, 100), 0.6), mat)
 		end
-		box("Piso equipo", Vector3.new(CD - 4, 0.2, CW - 6), Vector3.new(cx, fy + 0.2, cz), team, M.Fabric,
+		box("Piso equipo", Vector3.new(CD - 4, 0.2, CW - 6), Vector3.new(cx, fy + 0.5, cz), team, M.Fabric,
 			{ CanCollide = false })
 		local barrier = box("Barrera", Vector3.new(0.8, H - 2.5, CW - 6.8), Vector3.new(cx + face * (CD / 2 - 0.8), fy + (H - 2.5) / 2, cz), team,
 			M.ForceField, { Transparency = 0.2 })
@@ -471,15 +487,23 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 			local T = map.terrain
 			local terr = workspace.Terrain
 			-- laguna hundida: se cava el pozo y se rellena de agua de verdad (o lava / chocolate)
-			terr:FillBlock(CFrame.new(c + Vector3.new(0, 1, 0)), Vector3.new(px, 6, pz), M.Air)
-			terr:FillBlock(CFrame.new(c - Vector3.new(0, 4, 0)), Vector3.new(px, 4, pz), T.bank)
+			-- el terreno va en cubos de 4 studs: el pozo baja 6 (para que el agua ocupe cubos enteros)
+			terr:FillBlock(CFrame.new(c - Vector3.new(0, 1, 0)), Vector3.new(px, 10, pz), M.Air)
+			terr:FillBlock(CFrame.new(c - Vector3.new(0, 8, 0)), Vector3.new(px, 4, pz), T.bank)
 			local surf
 			if T.pool == "Water" then
-				terr:FillBlock(CFrame.new(c - Vector3.new(0, 1.2, 0)), Vector3.new(px, 1.6, pz), M.Water)
-				surf = box(hzd.kind, Vector3.new(px, 0.2, pz), c - Vector3.new(0, 0.6, 0), hzd.color, M.SmoothPlastic,
-					{ Transparency = 1, CanCollide = false, CanQuery = false })
+				terr:FillBlock(CFrame.new(c - Vector3.new(0, 3.2, 0)), Vector3.new(px, 5.6, pz), M.Water)
+				-- fondo invisible: se camina con el agua a las rodillas (no se nada)
+				box("Fondo laguna", Vector3.new(px, 1, pz), c - Vector3.new(0, 2.1, 0), hzd.color, M.SmoothPlastic,
+					{ Transparency = 1, CanQuery = false })
+				-- superficie de color (por si el agua del terreno se ve muy clara)
+				surf = box(hzd.kind, Vector3.new(px, 0.2, pz), c - Vector3.new(0, 0.35, 0), hzd.color, M.Glass,
+					{ Transparency = 0.45, CanCollide = false, CanQuery = false, CastShadow = false })
 			else
-				surf = box(hzd.kind, Vector3.new(px, 1, pz), c - Vector3.new(0, 1.2, 0), hzd.color, hzd.mat,
+				-- lava / chocolate: una parte gruesa que asoma justo sobre el borde del pozo
+				box("Fondo laguna", Vector3.new(px, 1, pz), c - Vector3.new(0, 2.1, 0), hzd.color, M.SmoothPlastic,
+					{ Transparency = 1, CanQuery = false })
+				surf = box(hzd.kind, Vector3.new(px, 2, pz), c - Vector3.new(0, 0.95, 0), hzd.color, hzd.mat,
 					{ Transparency = hzd.transp or 0, CanCollide = false, CanQuery = false })
 			end
 			-- orillas redondeadas a lo largo (no tapan las rampas del puente)
@@ -684,7 +708,11 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 			if n % 2 == 0 then
 				cyl("Palito", pos + Vector3.new(0, 3.5 * sc, 0), 0.35 * sc, 7 * sc, WHITE, M.SmoothPlastic)
 				local cols = { rgb(255, 90, 160), rgb(120, 200, 255), rgb(255, 200, 70), rgb(140, 230, 120) }
-				box("Paleta", Vector3.new(1, 4.4, 4.4) * sc, CFrame.new(pos + Vector3.new(0, 8 * sc, 0)), cols[n % 4 + 1], M.SmoothPlastic)
+				-- paleta redonda con espiral (anillos de 2 colores)
+				for k, r in ipairs({ 2.3, 1.75, 1.2, 0.65 }) do
+					box("Paleta", Vector3.new(0.8 + k * 0.08, r * 2, r * 2) * sc, CFrame.new(pos + Vector3.new(0, 8 * sc, 0)) * CFrame.Angles(0, n * 0.7, 0),
+						k % 2 == 1 and cols[n % 4 + 1] or WHITE, M.SmoothPlastic, { Shape = Enum.PartType.Cylinder, CanCollide = k == 1 })
+				end
 			else
 				for k = 0, 4 do
 					box("Bastón", Vector3.new(1, 1.4, 1) * sc, pos + Vector3.new(0, (0.7 + k * 1.4) * sc, 0), k % 2 == 0 and rgb(230, 40, 60) or WHITE, M.SmoothPlastic)
@@ -816,10 +844,10 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 				Attachment0 = a0, Attachment1 = a1, Texture = "rbxasset://textures/particles/smoke_main.dds",
 				TextureMode = Enum.TextureMode.Stretch, TextureLength = 1, TextureSpeed = 0.12 + i * 0.03,
 				Color = ColorSequence.new(cols[1], cols[2]),
-				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.35),
-					NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 1) }),
-				Width0 = 34 + i * 6, Width1 = 46, CurveSize0 = 40 * side, CurveSize1 = -30 * side,
-				LightEmission = 1, LightInfluence = 0, Brightness = 6, Segments = 40, FaceCamera = true, Parent = holder,
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.15),
+					NumberSequenceKeypoint.new(0.8, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+				Width0 = 44 + i * 8, Width1 = 60, CurveSize0 = 40 * side, CurveSize1 = -30 * side,
+				LightEmission = 1, LightInfluence = 0, Brightness = 12, Segments = 40, FaceCamera = true, Parent = holder,
 			})
 		end
 	end

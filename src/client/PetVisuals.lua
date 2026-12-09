@@ -1585,6 +1585,12 @@ function PetVisuals.Preview(parent, petId, golden, props, skinId)
 	return vp
 end
 
+-- Modelo 3D suelto de una mascota (lo usa FotoEstudio para sacar fotos en Studio)
+function PetVisuals.BuildModel(parent, petId, golden, skinId)
+	local pet = makePet(petId, golden, parent, true, skinId)
+	return pet and pet.model
+end
+
 function PetVisuals.Init()
 	folder = Instance.new("Folder")
 	folder.Name = "ClientPets"

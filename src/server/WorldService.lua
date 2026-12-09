@@ -1358,14 +1358,27 @@ local function flatDir(a)
 end
 
 -- DULCE: paleta gigante (discos de colores) y bastón de caramelo
+-- v24.2: paleta REDONDA de verdad (antes los discos se convertían en bloques y se veían rotos)
 lollipop = function(pos)
 	local h = rng:NextNumber(9, 14)
-	cylinderUp(pos, h, 0.8, { Color = Color3.fromRGB(250, 250, 250), Material = M.SmoothPlastic })
-	local face = CFrame.new(pos + Vector3.new(0, h + 3.5, 0)) * CFrame.Angles(math.pi / 2, rng:NextNumber(0, math.pi), 0)
+	local stick = cylinderUp(pos, h + 2, 0.9, { Color = Color3.fromRGB(250, 250, 250), Material = M.SmoothPlastic })
+	stick:SetAttribute("KeepShape", true)
+	-- el caramelo mira a un lado al azar (el eje del cilindro es X: queda horizontal)
+	local face = CFrame.new(pos + Vector3.new(0, h + 4.2, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	local cols = ({ { Color3.fromRGB(255, 90, 150), Color3.fromRGB(255, 255, 255) }, { Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 240, 120) },
-		{ Color3.fromRGB(140, 230, 110), Color3.fromRGB(255, 255, 255) } })[rng:NextInteger(1, 3)]
-	for k = 0, 3 do
-		voxelDisc(face * CFrame.new(0, k * 0.25, 0), 4.6 - k * 1.1, 1, 1 + k * 0.5, cols[k % 2 + 1])
+		{ Color3.fromRGB(140, 230, 110), Color3.fromRGB(255, 255, 255) }, { Color3.fromRGB(190, 120, 255), Color3.fromRGB(255, 200, 240) } })[rng:NextInteger(1, 4)]
+	-- anillos concéntricos de 2 colores = espiral de caramelo
+	local radii = { 4.6, 3.8, 3.0, 2.2, 1.4, 0.7 }
+	for k, r in ipairs(radii) do
+		local disc = deco({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1 + k * 0.08, r * 2, r * 2), CFrame = face,
+			Color = cols[(k - 1) % 2 + 1], Material = M.SmoothPlastic, CanCollide = k == 1 })
+		disc:SetAttribute("KeepShape", true)
+	end
+	-- moño en el palito
+	for _, side in ipairs({ -1, 1 }) do
+		local bow = deco({ Size = Vector3.new(0.4, 1.2, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, h - 0.4, 0)) * CFrame.Angles(0, 0, side * 0.5)
+			* CFrame.new(side * 0.9, 0, 0), Color = cols[1], Material = M.SmoothPlastic, CanCollide = false })
+		bow:SetAttribute("KeepShape", true)
 	end
 end
 candyCane = function(pos)
@@ -2323,7 +2336,7 @@ local function voxelize(root, skip)
 	local count = 0
 	for _, part in ipairs(root:GetDescendants()) do
 		if part:IsA("Part") and not part:IsA("SpawnLocation") and part.Transparency < 0.9 and not KEEP_MATERIAL[part.Material]
-			and not part:GetAttribute("SpinCoin") and part.Name ~= "SafeZone" then
+			and not part:GetAttribute("SpinCoin") and not part:GetAttribute("KeepShape") and part.Name ~= "SafeZone" then
 			local skipIt = skip[part] == true
 			local anc = part.Parent
 			while anc and anc ~= root do
@@ -2419,10 +2432,10 @@ function World.Build()
 
 	buildSea()
 	Roots = make("Folder", { Name = "Raices", Parent = Map })
-	reserve(zoneCenter(1) + Vector3.new(-55, 0, -55), 14) -- tablero
 	for i = 1, #Config.Zones do
+		reserve(zoneCenter(i) + Vector3.new(-55, 0, -55), 14) -- tablero de estadísticas (uno en cada isla)
 		reserve(Config.TeleportPadPos(i), 12) -- plataforma de teletransporte: sin árboles ni casas
-		if i == 1 then
+		if i == Config.CompMinZone then
 			reserve(Config.CompPortalPos(), 21) -- portal del modo competitivo (sin banca delante)
 		end
 		reserve(Config.SkinEggPos(i), 14) -- huevo de skins
@@ -2607,9 +2620,24 @@ function World.Build()
 	billboard(safe, "🛡️ ZONA SEGURA", Color3.fromRGB(120, 255, 160), Vector2.new(200, 46), Vector3.new(0, 9, 0), 80)
 
 	-- tablero global (lo rellena LeaderboardService)
-	World.Board = block({ Name = "Leaderboard", Size = Vector3.new(22, 26, 1),
-		Position = zoneCenter(1) + Vector3.new(-55, 13, -55), Color = Color3.fromRGB(25, 25, 40), Parent = Map })
-	World.Board.CFrame = CFrame.lookAt(World.Board.Position, zoneCenter(1) + Vector3.new(0, 13, 0)) * CFrame.Angles(0, math.pi, 0)
+	-- un tablero en CADA isla (todos muestran el mismo top global)
+	World.Boards = {}
+	local boards = make("Folder", { Name = "Leaderboard", Parent = Map })
+	for i = 1, #Config.Zones do
+		local bp = zoneCenter(i) + Vector3.new(-55, 0, -55)
+		local gy = groundAt(bp.X, bp.Z) or zoneCenter(i).Y
+		local board = block({ Name = "Leaderboard_" .. i, Size = Vector3.new(22, 26, 1),
+			Position = bp + Vector3.new(0, gy + 13, 0), Color = Color3.fromRGB(25, 25, 40), Parent = boards })
+		board.CFrame = CFrame.lookAt(board.Position, Vector3.new(zoneCenter(i).X, board.Position.Y, zoneCenter(i).Z)) * CFrame.Angles(0, math.pi, 0)
+		-- marco del color de la isla
+		local zc = Config.Zones[i].Color
+		for _, e in ipairs({ { 0, 13.4, 23.6, 1.2 }, { 0, -13.4, 23.6, 1.2 }, { 11.4, 0, 1.2, 28 }, { -11.4, 0, 1.2, 28 } }) do
+			block({ Name = "Marco", Size = Vector3.new(e[3], e[4], 1.6), CFrame = board.CFrame * CFrame.new(e[1], e[2], 0), Color = zc,
+				Material = M.SmoothPlastic, CanCollide = false, Parent = boards })
+		end
+		World.Boards[i] = board
+	end
+	World.Board = World.Boards[1]
 
 	if ServerStorage:FindFirstChild("Decoracion") then
 		print("[World] Modelos del Creator Store usados: " .. assetsUsed)

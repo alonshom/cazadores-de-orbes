@@ -148,6 +148,219 @@ local function animate(t)
 end
 
 ---------------------------------------------------------------------------
+-- v24.2: EFECTOS EXTRA (solo en tu pantalla): círculo mágico de runas bajo cada jefe,
+-- polvo al caminar, portal al invocar, destello al aparecer cada secuaz
+---------------------------------------------------------------------------
+local fxFolder
+local tracked = {} -- [root] = { ring = {parts}, disc, gy, nextRay, nextDust, kind }
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function fxPart(props, life)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	for k, v in pairs(props) do
+		p[k] = v
+	end
+	p.Parent = fxFolder
+	if life then
+		task.delay(life, function()
+			p:Destroy()
+		end)
+	end
+	return p
+end
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2)
+
+-- explosión de partículas de un solo uso
+local function burst(pos, color, count, speed, size, texture, life)
+	local holder = fxPart({ Size = Vector3.one, Transparency = 1, Position = pos }, (life or 1.2) + 0.2)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = texture or SPARK
+	e.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	e.LightEmission = texture == SMOKE and 0 or 1
+	e.Lifetime = NumberRange.new((life or 1.2) * 0.5, life or 1.2)
+	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new(texture == SMOKE and 0.4 or 0, 1)
+	e.Rate = 0
+	e.Parent = holder
+	e:Emit(count)
+end
+
+-- onda en el suelo que se agranda y se desvanece
+local function shockwave(pos, color, radius, time)
+	local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = color, Transparency = 0.15,
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.25, 0)) * UPRIGHT }, time + 0.1)
+	TweenService:Create(ring, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.15, radius * 2, radius * 2), Transparency = 1 }):Play()
+end
+
+-- portal giratorio donde el jefe invoca secuaces
+local function summonPortal(pos, color)
+	local gy = pos.Y
+	local hit = workspace:Raycast(pos + Vector3.new(0, 10, 0), Vector3.new(0, -60, 0), rayParams)
+	if hit then
+		gy = hit.Position.Y
+	end
+	local base = Vector3.new(pos.X, gy, pos.Z)
+	local disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = Color3.fromRGB(20, 10, 30), Transparency = 0.2,
+		Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * UPRIGHT }, 2.4)
+	TweenService:Create(disc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = Vector3.new(0.2, 26, 26) }):Play()
+	local spokes = {}
+	for k = 1, 8 do
+		spokes[k] = fxPart({ Size = Vector3.new(1, 0.3, 12), Color = color, Transparency = 0.2 }, 2.4)
+	end
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		if t > 2.3 then
+			conn:Disconnect()
+			return
+		end
+		local grow = math.min(1, t / 0.4) * (t > 1.8 and (2.3 - t) / 0.5 or 1)
+		for k, sp in ipairs(spokes) do
+			local a = k / 8 * math.pi * 2 + t * 4
+			sp.Size = Vector3.new(1, 0.3, 12 * grow)
+			sp.CFrame = CFrame.new(base + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -6 * grow) * CFrame.Angles(0, 0.6, 0)
+		end
+	end)
+	-- columna de energía y chispas que suben
+	local col = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(40, 3, 3), Color = color, Transparency = 0.4,
+		CFrame = CFrame.new(base + Vector3.new(0, 20, 0)) * UPRIGHT }, 1.2)
+	TweenService:Create(col, TweenInfo.new(1.1), { Size = Vector3.new(40, 12, 12), Transparency = 1 }):Play()
+	burst(base + Vector3.new(0, 2, 0), color, 40, 18, 1.4)
+	shockwave(base, color, 18, 0.7)
+end
+
+local function trackBoss(root)
+	local isBoss = root:GetAttribute("Boss") == true
+	local accent = root:FindFirstChildOfClass("PointLight") and root:FindFirstChildOfClass("PointLight").Color or Color3.fromRGB(255, 120, 120)
+	local info = { nextRay = 0, nextDust = 0, gy = root.Position.Y, kind = isBoss and "Boss" or "Minion", accent = accent }
+	tracked[root] = info
+	if not isBoss then
+		-- aparece un secuaz: anillo, chispas y humo
+		burst(root.Position, accent, 25, 12, 1)
+		burst(root.Position, Color3.fromRGB(60, 50, 70), 10, 4, 3, SMOKE, 1)
+		return
+	end
+	-- círculo mágico: disco suave + 12 runas que giran + anillo exterior de puntos
+	local R = math.clamp(root.Size.X * 0.75, 6, 26)
+	info.R = R
+	info.disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, R * 2, R * 2), Color = accent, Transparency = 0.82 })
+	info.runes = {}
+	for k = 1, 12 do
+		info.runes[k] = fxPart({ Size = Vector3.new(R * 0.09, 0.15, R * 0.28), Color = accent, Transparency = 0.15 })
+	end
+	info.dots = {}
+	for k = 1, 24 do
+		info.dots[k] = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * math.max(0.5, R * 0.05), Color = Color3.new(1, 1, 1), Transparency = 0.2 })
+	end
+end
+
+local function untrack(root)
+	local info = tracked[root]
+	if info then
+		for _, list in ipairs({ info.runes or {}, info.dots or {} }) do
+			for _, p in ipairs(list) do
+				p:Destroy()
+			end
+		end
+		if info.disc then
+			info.disc:Destroy()
+		end
+		if info.kind == "Minion" then
+			-- al morir: nube de humo + chispas
+			burst(info.lastPos or Vector3.zero, info.accent, 18, 10, 0.9)
+			burst(info.lastPos or Vector3.zero, Color3.fromRGB(80, 70, 90), 8, 3, 2.6, SMOKE, 0.9)
+		end
+	end
+	tracked[root] = nil
+end
+
+local function scanBosses()
+	local folder = workspace:FindFirstChild("Jefes")
+	if not folder then
+		return
+	end
+	local seen = {}
+	for _, model in ipairs(folder:GetChildren()) do
+		local root = model:IsA("Model") and model.PrimaryPart
+		if root and (root:GetAttribute("Boss") or root:GetAttribute("Minion")) then
+			seen[root] = true
+			if not tracked[root] then
+				trackBoss(root)
+			end
+		end
+	end
+	for root in pairs(tracked) do
+		if not seen[root] or not root.Parent then
+			untrack(root)
+		end
+	end
+end
+
+local function updateBossFX(t)
+	local cam = workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position or Vector3.zero
+	for root, info in pairs(tracked) do
+		if not root.Parent then
+			continue
+		end
+		local pos = root.Position
+		info.lastPos = pos
+		if (pos - camPos).Magnitude > 350 then
+			continue
+		end
+		if t >= info.nextRay then
+			info.nextRay = t + 0.2
+			rayParams.FilterDescendantsInstances = { workspace:FindFirstChild("Jefes"), fxFolder, player.Character }
+			local hit = workspace:Raycast(pos, Vector3.new(0, -60, 0), rayParams)
+			info.gy = hit and hit.Position.Y or (pos.Y - 4)
+		end
+		local ground = Vector3.new(pos.X, info.gy + 0.15, pos.Z)
+		local moving = root:GetAttribute("Moving") == true or info.kind == "Minion"
+		-- polvo al caminar
+		if moving and t >= info.nextDust and pos.Y - info.gy < 12 then
+			info.nextDust = t + (info.kind == "Boss" and 0.22 or 0.5)
+			local size = info.kind == "Boss" and (info.R or 6) * 0.35 or 1.2
+			burst(ground + Vector3.new(math.random(-10, 10) / 10, 0.4, math.random(-10, 10) / 10), Color3.fromRGB(190, 170, 140), 3, 3, size, SMOKE, 0.9)
+		end
+		if info.kind == "Boss" and info.disc then
+			local rage = root:GetAttribute("Rage") == true
+			local super = root:GetAttribute("Super") == true
+			local col = rage and Color3.fromRGB(255, 60, 40):Lerp(Color3.fromRGB(255, 170, 40), 0.5 + 0.5 * math.sin(t * 8))
+				or (super and Color3.fromRGB(255, 210, 60) or info.accent)
+			local R = info.R
+			local pulse = 1 + math.sin(t * 3) * 0.04
+			info.disc.CFrame = CFrame.new(ground) * UPRIGHT
+			info.disc.Color = col
+			info.disc.Size = Vector3.new(0.1, R * 2 * pulse, R * 2 * pulse)
+			local spin = t * (rage and 1.6 or 0.6)
+			for k, rn in ipairs(info.runes) do
+				local a = k / #info.runes * math.pi * 2 + spin
+				rn.Color = col
+				rn.CFrame = CFrame.new(ground + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -R * 0.78) * CFrame.Angles(0, (k % 2) * 0.8, 0)
+			end
+			for k, d in ipairs(info.dots) do
+				local a = k / #info.dots * math.pi * 2 - spin * 1.5
+				d.Position = ground + Vector3.new(math.cos(a) * R * pulse, 0.1 + math.max(0, math.sin(t * 4 + k)) * 0.4, math.sin(a) * R * pulse)
+				d.Color = col:Lerp(Color3.new(1, 1, 1), 0.5)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 -- Tarjeta del jefe (costado derecho, sobre el botón VENDER)
 ---------------------------------------------------------------------------
 local function buildCard()
@@ -248,9 +461,16 @@ function BossFX.Handle(kind, ...)
 			Effects.Play("HatchShake", 0.6)
 		end
 	elseif kind == "BossLanding" then
-		local zone, _, accent, super = ...
+		local zone, landPos, accent, super = ...
 		if myZone() == zone then
 			task.delay(1.4, function()
+				-- onda doble, columna de luz y escombros al caer
+				shockwave(landPos, accent, super and 60 or 40, 0.8)
+				task.delay(0.15, function()
+					shockwave(landPos, Color3.new(1, 1, 1), super and 45 or 30, 0.6)
+				end)
+				burst(landPos + Vector3.new(0, 2, 0), accent, 60, 30, 2)
+				burst(landPos + Vector3.new(0, 1, 0), Color3.fromRGB(120, 100, 80), 20, 10, 6, SMOKE, 1.6)
 				flash(accent, 0.4, 0.6)
 				shake(super and 1.4 or 0.9, 0.7)
 				Effects.Play("KO", 0.5)
@@ -263,16 +483,29 @@ function BossFX.Handle(kind, ...)
 			shake(0.7, 1)
 			banner("😡 ¡SE ENFURECIÓ!", Color3.fromRGB(255, 70, 60), "Ahora es más rápido… ¡y llama a sus secuaces!")
 			Effects.Play("KO", 0.7)
+			local _, ragePos = ...
+			if typeof(ragePos) == "Vector3" then
+				shockwave(ragePos, Color3.fromRGB(255, 60, 30), 50, 0.9)
+				burst(ragePos, Color3.fromRGB(255, 120, 30), 60, 25, 2.2)
+			end
 			local _ = accent
 		end
 	elseif kind == "BossSummon" then
-		local zone = ...
+		local zone, sumPos, accent = ...
 		if myZone() == zone then
 			shake(0.3, 0.5)
+			if typeof(sumPos) == "Vector3" then
+				summonPortal(sumPos, accent or Color3.fromRGB(190, 120, 255))
+			end
 		end
 	elseif kind == "BossDefeated" then
-		local zone, _, accent, super = ...
+		local zone, deadPos, accent, super = ...
 		if myZone() == zone then
+			if typeof(deadPos) == "Vector3" then
+				shockwave(deadPos, accent, 45, 1)
+				burst(deadPos + Vector3.new(0, 3, 0), accent, 80, 35, 2.4, nil, 1.8)
+				burst(deadPos + Vector3.new(0, 3, 0), Color3.fromRGB(255, 220, 90), 50, 25, 1.6, nil, 2)
+			end
 			banner(super and "👑 ¡SÚPER JEFE DERROTADO!" or "🏆 ¡JEFE DERROTADO!", Color3.fromRGB(255, 220, 70), "¡Recoge los orbes y las ⭐ del suelo!")
 			flash(accent, 0.5, 1)
 			shake(0.8, 0.8)
@@ -286,6 +519,7 @@ function BossFX.Init(client, effects)
 	Client, Effects = client, effects
 	gui = new("ScreenGui", { Name = "Jefes", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Parent = player:WaitForChild("PlayerGui") })
 	buildCard()
+	fxFolder = new("Folder", { Name = "JefesBrillos", Parent = workspace })
 
 	task.spawn(function()
 		local folder = workspace:WaitForChild("Jefes")
@@ -311,6 +545,7 @@ function BossFX.Init(client, effects)
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
 		animate(t)
+		updateBossFX(t)
 		for l, phase in pairs(stars) do
 			if not l.Parent then
 				stars[l] = nil
@@ -330,6 +565,7 @@ function BossFX.Init(client, effects)
 		if acc >= 0.2 then
 			acc = 0
 			updateCard()
+			scanBosses()
 		end
 	end)
 end

@@ -1,7 +1,7 @@
 --[[
 	CompService — 🏆 MODO COMPETITIVO ("Rivals con mascotas").
 
-	• Portal en la Pradera (o botón 🏆) → LOBBY flotante con 4 círculos: 1v1, 2v2, 3v3, 4v4.
+	• Portal en el Volcán Rugiente, isla 4 (o botón 🏆; se abre al llegar a esa isla) → LOBBY flotante con 4 círculos: 1v1, 2v2, 3v3, 4v4.
 	• Cuando un círculo se llena (o pasan 20 s) empieza la partida. Si faltan
 	  jugadores se completan con BOTS.
 	• Cada partida construye una ARENA nueva (8 temas, ver CompMaps.lua) del tamaño
@@ -1915,6 +1915,9 @@ function Comp.GoToLobby(player)
 	if Deps.Arena.InMatch(player) then
 		return { ok = false, err = "Estás en una pelea de arena" }
 	end
+	if (data.Zone or 1) < Config.CompMinZone then
+		return { ok = false, err = "🔒 El competitivo se abre al llegar al " .. Config.Zones[Config.CompMinZone].Name }
+	end
 	local character = player.Character
 	if not character or not character:FindFirstChild("HumanoidRootPart") then
 		return { ok = false, err = "Espera a aparecer" }
@@ -2043,7 +2046,7 @@ function Comp.Init(deps)
 	root = make("Folder", { Name = "Competitivo", Parent = workspace })
 	fxFolder = make("Folder", { Name = "CompEfectos", Parent = workspace })
 	buildLobby()
-	-- portal en la Pradera (después de que el mundo exista)
+	-- portal en el Volcán (después de que el mundo exista)
 	task.spawn(function()
 		local base = Config.CompPortalPos()
 		local gy = Deps.World.GroundAt and Deps.World.GroundAt(base.X, base.Z) or 0

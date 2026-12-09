@@ -606,7 +606,8 @@ Config.QuestBonusAll = 2 -- completar las 3 da un premio extra (x2 la recompensa
 -- cada 8-12 min en cada isla con jugadores. El SÚPER JEFE sale cada 1 hora (con cuenta
 -- regresiva chiquita los últimos 10 min). Al morir sueltan orbes y ⭐ estrellas EN EL SUELO.
 Config.Boss = {
-	MinGap = 480, MaxGap = 720, -- segundos entre jefes (al azar: promedio 10 min)
+	-- jefe NORMAL cada 10 min (no se enoja ni invoca) · SÚPER JEFE cada 1 hora (se enfurece e invoca secuaces)
+	MinGap = 600, MaxGap = 600,
 	Warning = 6, -- segundos de "¡algo se acerca!" antes de que caiga del cielo
 	Duration = 240, -- si no lo vencen, se va
 	SuperInterval = 3600, -- súper jefe cada 1 hora
@@ -790,8 +791,10 @@ Config.Comp = {
 	AirBonus = 1.3, -- golpe cuerpo a cuerpo saltando
 	JumpPower = 50, PadLaunch = 85,
 }
+-- el modo competitivo se abre desde el Volcán Rugiente (isla 4) en adelante
+Config.CompMinZone = 4
 function Config.CompPortalPos()
-	return Config.ZoneCenter(1) + Vector3.new(-46, 0, -26)
+	return Config.ZoneCenter(Config.CompMinZone) + Vector3.new(-46, 0, -26)
 end
 Config.CompModeById = {}
 for _, m in ipairs(Config.Comp.Modes) do

@@ -12,7 +12,7 @@ local Util = require(ReplicatedStorage.Shared.Util)
 local L = {}
 local Deps
 local ods
-local rows = {}
+local rows = {} -- [tablero][puesto] = TextLabel
 local names = {}
 
 function L.CreateLeaderstats(player)
@@ -40,6 +40,8 @@ function L.UpdateLeaderstats(player, data)
 end
 
 local function buildBoard(part)
+	local myRows = {}
+	table.insert(rows, myRows)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -64,7 +66,7 @@ local function buildBoard(part)
 	label("🏆 TOP GLOBAL — MONEDAS 🏆", 70, Color3.fromRGB(255, 215, 0))
 	local colors = { Color3.fromRGB(255, 215, 0), Color3.fromRGB(210, 210, 230), Color3.fromRGB(220, 150, 90) }
 	for i = 1, 10 do
-		rows[i] = label("#" .. i .. "  —", 46, colors[i] or Color3.new(1, 1, 1))
+		myRows[i] = label("#" .. i .. "  —", 46, colors[i] or Color3.new(1, 1, 1))
 	end
 end
 
@@ -91,13 +93,18 @@ local function refresh()
 		return
 	end
 	for rank, entry in ipairs(pages:GetCurrentPage()) do
-		rows[rank].Text = "#" .. rank .. "  " .. nameOf(tonumber(entry.key)) .. "  —  " .. Util.Format(entry.value)
+		local text = "#" .. rank .. "  " .. nameOf(tonumber(entry.key)) .. "  —  " .. Util.Format(entry.value)
+		for _, board in ipairs(rows) do
+			board[rank].Text = text
+		end
 	end
 end
 
 function L.Init(deps)
 	Deps = deps
-	buildBoard(Deps.World.Board)
+	for _, board in ipairs(Deps.World.Boards or { Deps.World.Board }) do
+		buildBoard(board)
+	end
 	local ok, result = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, Config.LeaderboardStoreName)
 	ods = ok and result or nil
 	task.spawn(function()

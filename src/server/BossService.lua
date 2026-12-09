@@ -1,9 +1,9 @@
 --[[
 	BossService (v20) — JEFES DE ISLA.
 	· Cada isla tiene SU jefe (forma, ataques y secuaces distintos) y es más
-	  fuerte en cada isla. Aparecen solos cada 8-12 min en las islas con gente
+	  fuerte en cada isla. Aparecen solos cada 10 min en las islas con gente
 	  (cayendo del cielo, ¡sorpresa!). Cada 1 hora sale el SÚPER JEFE.
-	· Se ENFURECEN a la mitad de la vida e INVOCAN secuaces.
+	· Solo el SÚPER JEFE se ENFURECE a la mitad de la vida e INVOCA secuaces.
 	· Al morir NO dan nada directo: sueltan orbes y ⭐ estrellas EN EL SUELO,
 	  donde murieron (los secuaces también sueltan orbes).
 	· Las ⭐ solo las recogen jugadores de esa isla (o 1 más adelante), así
@@ -484,6 +484,30 @@ local function decorate(rig, def, super)
 	aura.SpreadAngle = Vector2.new(180, 180)
 	aura.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9 * rig.s), NumberSequenceKeypoint.new(1, 0) })
 	aura.Parent = root
+	-- "piel" mágica: brillitos que salen de la superficie de las piezas más grandes
+	local parts = {}
+	for _, p in ipairs(rig.model:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= root then
+			table.insert(parts, p)
+		end
+	end
+	table.sort(parts, function(x, y)
+		return x.Size.Magnitude > y.Size.Magnitude
+	end)
+	for k = 1, math.min(3, #parts) do
+		local shimmer = Instance.new("ParticleEmitter")
+		shimmer.Name = "Brillo"
+		shimmer.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		shimmer.Color = ColorSequence.new(accent, rgb(255, 255, 255))
+		shimmer.LightEmission = 1
+		shimmer.Rate = super and 14 or 7
+		shimmer.Lifetime = NumberRange.new(0.6, 1.1)
+		shimmer.Speed = NumberRange.new(0.5, 1.5)
+		shimmer.Shape = Enum.ParticleEmitterShape.Box
+		shimmer.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		shimmer.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * rig.s), NumberSequenceKeypoint.new(1, 0) })
+		shimmer.Parent = parts[k]
+	end
 	if super then
 		-- súper jefe: anillo dorado en el suelo que gira y una lluvia de destellos
 		local ring = Instance.new("ParticleEmitter")
@@ -808,6 +832,13 @@ local function spawnMinion(b, near)
 		pos = near, nextHit = 0, t = rng:NextNumber(0, 5), flying = FLYING[kind],
 	}
 	m.root:SetAttribute("Minion", true)
+	-- secuaz con brillo del color de su jefe (se lee mejor y el cliente usa ese color)
+	local ml = Instance.new("PointLight")
+	ml.Color = b.def.Accent
+	ml.Range = 12
+	ml.Brightness = 1.2
+	ml.Parent = m.root
+
 	local gy = Deps.World.GroundAt(near.X, near.Z) or b.ground
 	m.pos = Vector3.new(near.X, gy + rig.ride, near.Z)
 	-- aparece con un destello
@@ -1105,8 +1136,8 @@ local function step(b, dt)
 		finish(b, false)
 		return
 	end
-	-- FURIA
-	if not b.rage and b.hp <= b.maxHp * B.RageAt then
+	-- FURIA (solo el SÚPER JEFE se enfurece e invoca; los jefes normales pelean solos)
+	if b.super and not b.rage and b.hp <= b.maxHp * B.RageAt then
 		b.rage = true
 		b.root:SetAttribute("Rage", true)
 		b.hl.FillColor = rgb(255, 40, 40)
@@ -1175,7 +1206,9 @@ local function step(b, dt)
 	end
 	-- INVOCAR al bajar de cierta vida
 	local nextLimit = B.SummonAt[b.summonIdx]
-	if nextLimit and b.hp <= b.maxHp * nextLimit then
+	if not b.super then
+		-- nada
+	elseif nextLimit and b.hp <= b.maxHp * nextLimit then
 		b.summonIdx += 1
 		summon(b, (b.super and 4 or 2) + math.floor(b.zone / 3))
 	elseif os.clock() >= b.nextSummon and #b.minions == 0 then
@@ -1275,7 +1308,7 @@ function Boss.Init(deps)
 	end
 	ReplicatedStorage:SetAttribute("SuperBossAt", nextSuper())
 
-	-- jefes normales: en cada isla con gente, cada 8-12 min (sin cuenta regresiva: ¡sorpresa!)
+	-- jefes normales: en cada isla con gente, cada 10 min (sin cuenta regresiva: ¡sorpresa!)
 	task.spawn(function()
 		while true do
 			task.wait(rng:NextInteger(B.MinGap, B.MaxGap))
