@@ -767,13 +767,14 @@ Config.Comp = {
 		{ Id = "2v2", Name = "2 vs 2", Size = 2, Color = Color3.fromRGB(90, 170, 255), ArenaL = 144, ArenaW = 96 },
 		{ Id = "3v3", Name = "3 vs 3", Size = 3, Color = Color3.fromRGB(120, 230, 120), ArenaL = 164, ArenaW = 108 },
 		{ Id = "4v4", Name = "4 vs 4", Size = 4, Color = Color3.fromRGB(230, 110, 255), ArenaL = 184, ArenaW = 120 },
+		{ Id = "5v5", Name = "5 vs 5", Size = 5, Color = Color3.fromRGB(255, 90, 120), ArenaL = 204, ArenaW = 132 },
 	},
 	PadRadius = 7,
 	StartCountdown = 5, -- s parados en el círculo con el grupo completo
 	BotFillAfter = 20, -- si faltan jugadores, después de 20 s se completan con bots
 	PickTime = 18, -- s para elegir arma, objeto y mascotas
 	RoundTime = 90,
-	RoundsToWin = 3, -- al mejor de 5
+	RoundsToWin = 5, -- el primero en ganar 5 rondas
 	HP = 100,
 	Speed = 18,
 	PetSlots = 2,
@@ -790,6 +791,12 @@ Config.Comp = {
 	AimSpeedMult = 0.75, AimDamage = 1.1, AimProjectileSpeed = 1.25, AimSpread = 0.5,
 	AirBonus = 1.3, -- golpe cuerpo a cuerpo saltando
 	JumpPower = 50, PadLaunch = 85,
+	-- 🛝 movilidad (v25): deslizarse (C o Ctrl mientras corres), salto deslizado y cancelar
+	SlideTime = 0.75, SlideBoost = 1.55, SlideCooldown = 1.1, SlideImpulse = 38,
+	SlideJumpBoost = 30, -- impulso extra hacia adelante si saltas mientras te deslizas
+	EquipTime = 0.3, -- s para sacar un arma al cambiar (1, 2, 3)
+	HeadshotMult = 1.6, -- daño extra a la cabeza (armas de fuego)
+	RocketSelfKnock = 75, -- 🚀 salto explosivo con el lanzapetardos o la granada
 }
 -- el modo competitivo se abre desde el Volcán Rugiente (isla 4) en adelante
 Config.CompMinZone = 4
@@ -802,39 +809,84 @@ for _, m in ipairs(Config.Comp.Modes) do
 end
 
 -- ⚔️ Armas competitivas: cada una se juega distinto
--- Kind: Melee (cuerpo a cuerpo), Projectile (dispara hacia donde apuntas)
+-- Slot: Primary (principal, tecla 1), Secondary (secundaria, 2), Melee (cuerpo a cuerpo, 3)
+-- Kind: Gun (disparo instantáneo con cargador y recarga R), Rocket (proyectil que explota),
+--       Melee (cuerpo a cuerpo), Projectile (proyectil), Boomerang
+-- Gun: Damage por bala, Cooldown entre disparos, Auto (mantener clic), Mag (balas), Reload (s),
+--      Spread (grados), Range, Falloff (desde ahí el daño baja hasta 60%), Pellets, Burst,
+--      Heat = sin recarga: se calienta y se enfría sola
 Config.CompWeapons = {
-	{ Id = "Sword", Name = "Espada Rival", Icon = "🗡️", Kind = "Melee", Damage = 20, Cooldown = 0.5, Range = 8.5,
+	-- 🔫 PRINCIPALES
+	{ Id = "BlockRifle", Slot = "Primary", Name = "Rifle de Bloques", Icon = "🔫", Kind = "Gun", Damage = 14, Cooldown = 0.11, Auto = true, Mag = 30,
+		Reload = 2.0, Spread = 1.6, Range = 260, Falloff = 90, Style = "Rifle", Color = Color3.fromRGB(255, 160, 40),
+		BotRange = { 18, 60 }, Desc = "Automático. Mantén el clic: ¡ráfaga continua!" },
+	{ Id = "TriRifle", Slot = "Primary", Name = "Rifle Triple", Icon = "🎯", Kind = "Gun", Damage = 13, Burst = 3, BurstGap = 0.07, Cooldown = 0.42,
+		Mag = 24, Reload = 2.1, Spread = 0.8, Range = 280, Falloff = 120, Style = "Rifle", Color = Color3.fromRGB(80, 200, 255),
+		BotRange = { 20, 70 }, Desc = "3 balas por clic, muy precisas" },
+	{ Id = "BrickShotgun", Slot = "Primary", Name = "Escopeta Ladrillo", Icon = "🧱", Kind = "Gun", Damage = 9, Pellets = 8, Cooldown = 0.85, Mag = 5,
+		Reload = 2.3, Spread = 7, Range = 70, Falloff = 18, Style = "Shotgun", Color = Color3.fromRGB(210, 80, 60),
+		BotRange = { 5, 18 }, Desc = "8 perdigones: ¡destroza de cerca!" },
+	{ Id = "CrystalSniper", Slot = "Primary", Name = "Francotirador Cristal", Icon = "💎", Kind = "Gun", Damage = 62, Cooldown = 1.3, Mag = 5,
+		Reload = 2.6, Spread = 3.5, AimSpread = 0, Range = 450, Headshot = 2, Scope = 30, Style = "Sniper", Color = Color3.fromRGB(170, 120, 255),
+		BotRange = { 40, 110 }, Desc = "Apunta (clic derecho) para no fallar. ¡Cabeza x2!" },
+	{ Id = "Firecracker", Slot = "Primary", Name = "Lanzapetardos", Icon = "🚀", Kind = "Rocket", Damage = 58, Radius = 11, Cooldown = 1.0, Mag = 4,
+		Reload = 2.8, Speed = 120, MaxRange = 260, Style = "Launcher", Color = Color3.fromRGB(255, 90, 60), RocketJump = true,
+		BotRange = { 16, 50 }, Desc = "Explota en área. Dispara al suelo para ¡SALTO COHETE!" },
+	-- 🔫 SECUNDARIAS
+	{ Id = "SparkPistol", Slot = "Secondary", Name = "Pistola Chispa", Icon = "✨", Kind = "Gun", Damage = 19, Cooldown = 0.22, Mag = 12,
+		Reload = 1.4, Spread = 1.2, Range = 220, Falloff = 70, Style = "Pistol", Color = Color3.fromRGB(255, 230, 80), Equip = 0.18,
+		BotRange = { 12, 50 }, Desc = "Rápida de sacar. Un clic, una bala" },
+	{ Id = "Revolver", Slot = "Secondary", Name = "Revólver Vaquero", Icon = "🤠", Kind = "Gun", Damage = 36, Cooldown = 0.55, Mag = 6,
+		Reload = 2.0, Spread = 0.6, Range = 260, Falloff = 100, Style = "Revolver", Color = Color3.fromRGB(190, 140, 80),
+		BotRange = { 14, 60 }, Desc = "Lento pero fuerte. ¡Cabeza = mucho daño!" },
+	{ Id = "TwinPistols", Slot = "Secondary", Name = "Pistolas Gemelas", Icon = "🔥", Kind = "Gun", Damage = 9, Cooldown = 0.075, Auto = true, Mag = 26,
+		Heat = 12, Spread = 3.2, Range = 160, Falloff = 40, Style = "Pistol", Color = Color3.fromRGB(255, 100, 180),
+		BotRange = { 8, 35 }, Desc = "Sin recarga: se CALIENTAN y se enfrían solas" },
+	-- ⚔️ CUERPO A CUERPO
+	{ Id = "Fists", Slot = "Melee", Name = "Puños Bloque", Icon = "👊", Kind = "Melee", Damage = 14, Cooldown = 0.32, Range = 6.5, Equip = 0.1, SpeedBonus = 3,
+		Style = "Fists", Color = Color3.fromRGB(255, 210, 160), Desc = "Rapidísimos y corres más con ellos" },
+	{ Id = "SneakKnife", Slot = "Melee", Name = "Cuchillo Sigiloso", Icon = "🗡️", Kind = "Melee", Damage = 24, Cooldown = 0.55, Range = 7, Backstab = 2.5,
+		Style = "Khopesh", Color = Color3.fromRGB(70, 70, 90), Desc = "¡x2,5 de daño por la ESPALDA!" },
+	{ Id = "Sword", Slot = "Melee", Name = "Espada Rival", Icon = "🗡️", Kind = "Melee", Damage = 20, Cooldown = 0.5, Range = 8.5,
 		Style = "Sword", Color = Color3.fromRGB(205, 210, 220), Desc = "Equilibrada: buen daño y rapidez" },
-	{ Id = "Daggers", Name = "Dagas Sombra", Icon = "🔪", Kind = "Melee", Damage = 11, Cooldown = 0.22, Range = 6.5, Backstab = 2,
+	{ Id = "Daggers", Slot = "Melee", Name = "Dagas Sombra", Icon = "🔪", Kind = "Melee", Damage = 11, Cooldown = 0.22, Range = 6.5, Backstab = 2,
 		Style = "Khopesh", Color = Color3.fromRGB(150, 90, 230), Desc = "Rapidísimas. ¡x2 de daño por la ESPALDA!" },
-	{ Id = "Hammer", Name = "Mazo Aturdidor", Icon = "🔨", Kind = "Melee", Damage = 28, Cooldown = 1.2, Range = 9.5, AoE = true, Stun = 0.6, Knockback = 80,
+	{ Id = "Hammer", Slot = "Melee", Name = "Mazo Aturdidor", Icon = "🔨", Kind = "Melee", Damage = 28, Cooldown = 1.2, Range = 9.5, AoE = true, Stun = 0.6, Knockback = 80,
 		Style = "Hammer", Color = Color3.fromRGB(120, 120, 135), Desc = "Lento, golpea en área y ATURDE" },
-	{ Id = "Spear", Name = "Lanza Embestida", Icon = "🔱", Kind = "Melee", Damage = 18, Cooldown = 0.75, Range = 12, Lunge = 16,
+	{ Id = "Spear", Slot = "Melee", Name = "Lanza Embestida", Icon = "🔱", Kind = "Melee", Damage = 18, Cooldown = 0.75, Range = 12, Lunge = 16,
 		Style = "Spear", Color = Color3.fromRGB(255, 200, 80), Desc = "Largo alcance y te LANZA hacia adelante" },
-	{ Id = "Bow", Name = "Arco Certero", Icon = "🏹", Kind = "Projectile", Damage = 22, Cooldown = 0.75, Speed = 200, MaxRange = 160, FarBonus = 1.5,
+	{ Id = "Bow", Slot = "Primary", Name = "Arco Certero", Icon = "🏹", Kind = "Projectile", Damage = 22, Cooldown = 0.75, Speed = 200, MaxRange = 160, FarBonus = 1.5,
 		Style = "Bow", Color = Color3.fromRGB(150, 100, 60), Desc = "A distancia. ¡+50% de daño de LEJOS!" },
-	{ Id = "IceStaff", Name = "Bastón Helado", Icon = "❄️", Kind = "Projectile", Damage = 12, Cooldown = 0.6, Speed = 95, MaxRange = 110, Slow = 0.5, SlowTime = 2,
+	{ Id = "IceStaff", Slot = "Secondary", Name = "Bastón Helado", Icon = "❄️", Kind = "Projectile", Damage = 12, Cooldown = 0.6, Speed = 95, MaxRange = 110, Slow = 0.5, SlowTime = 2,
 		Style = "Staff", Color = Color3.fromRGB(150, 220, 255), Neon = true, Desc = "Dispara hielo que te hace LENTO" },
-	{ Id = "Boomerang", Name = "Bumerán Lunar", Icon = "🌙", Kind = "Boomerang", Damage = 16, Cooldown = 1.1, Range = 42, Speed = 75,
+	{ Id = "Boomerang", Slot = "Secondary", Name = "Bumerán Lunar", Icon = "🌙", Kind = "Boomerang", Damage = 16, Cooldown = 1.1, Range = 42, Speed = 75,
 		Style = "Boomerang", Color = Color3.fromRGB(255, 215, 110), BotRange = { 12, 30 }, Desc = "Lo LANZAS y vuelve: pega a la ida y a la vuelta" },
-	{ Id = "Blaster", Name = "Blaster Estelar", Icon = "💥", Kind = "Projectile", Damage = 8, Burst = 3, BurstGap = 0.09, Cooldown = 0.95, Speed = 230,
+	{ Id = "Blaster", Slot = "Secondary", Name = "Blaster Estelar", Icon = "💥", Kind = "Projectile", Damage = 8, Burst = 3, BurstGap = 0.09, Cooldown = 0.95, Speed = 230,
 		MaxRange = 130, Style = "Blaster", Color = Color3.fromRGB(90, 230, 255), Neon = true, Desc = "RÁFAGA de 3 disparos láser muy rápidos" },
-	{ Id = "LifeStaff", Name = "Báculo de Vida", Icon = "💚", Kind = "Projectile", Damage = 11, Cooldown = 0.7, Speed = 110, MaxRange = 100,
+	{ Id = "LifeStaff", Slot = "Primary", Name = "Báculo de Vida", Icon = "💚", Kind = "Projectile", Damage = 11, Cooldown = 0.7, Speed = 110, MaxRange = 100,
 		LifeSteal = 5, AllyHeal = 14, Style = "Staff", Color = Color3.fromRGB(110, 255, 140), Neon = true, Desc = "Te CURA al pegar y cura a tus aliados" },
-	{ Id = "Confetti", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 7, Pellets = 6, Spread = 9, Cooldown = 1.0, Speed = 140,
+	{ Id = "Confetti", Slot = "Secondary", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 7, Pellets = 6, Spread = 9, Cooldown = 1.0, Speed = 140,
 		MaxRange = 45, Style = "Cannon", Color = Color3.fromRGB(255, 120, 200), BotRange = { 5, 15 }, Desc = "Escopeta de confeti: ¡MUY fuerte de cerca!" },
 }
 Config.CompWeaponById = {}
+Config.CompSlots = { "Primary", "Secondary", "Melee" }
+Config.CompSlotNames = { Primary = "🔫 PRINCIPAL (tecla 1)", Secondary = "🔫 SECUNDARIA (tecla 2)", Melee = "⚔️ CUERPO A CUERPO (tecla 3)",
+	Utility = "🧰 UTILIDAD (tecla Q)" }
+Config.CompDefaults = { Primary = "BlockRifle", Secondary = "SparkPistol", Melee = "Fists", Utility = "Medkit" }
+Config.CompBySlot = { Primary = {}, Secondary = {}, Melee = {} }
 for _, w in ipairs(Config.CompWeapons) do
 	Config.CompWeaponById[w.Id] = w
+	table.insert(Config.CompBySlot[w.Slot], w)
 end
 
--- 🧰 Objetos de apoyo (segunda casilla de la barra; se recargan solos)
+-- 🧰 Utilidades (tecla Q; se recargan solas)
 Config.CompItems = {
+	{ Id = "JumpPad", Name = "Plataforma de Salto", Icon = "🟩", Cooldown = 12, Duration = 10, Launch = 95, Desc = "La pones en el suelo y te lanza alto" },
+	{ Id = "Smoke", Name = "Bomba de Humo", Icon = "🌫️", Cooldown = 15, Radius = 14, Duration = 7, MaxRange = 45, Desc = "Nube de humo que tapa la vista" },
 	{ Id = "Wall", Name = "Muro", Icon = "🧱", Cooldown = 14, HP = 120, Duration = 8, Desc = "Pone un muro delante tuyo para cubrirte" },
 	{ Id = "Medkit", Name = "Botiquín", Icon = "💊", Cooldown = 18, Heal = 40, Desc = "Te cura 40 de vida" },
-	{ Id = "Bomb", Name = "Bomba", Icon = "💣", Cooldown = 12, Damage = 32, Radius = 12, Fuse = 1.4, MaxRange = 50, Desc = "La lanzas y explota en área" },
+	{ Id = "Bomb", Name = "Granada", Icon = "💣", Cooldown = 12, Damage = 40, Radius = 12, Fuse = 1.4, MaxRange = 50, SelfKnock = true,
+		Desc = "Explota en área. ¡Úsala a tus pies para saltar!" },
 	{ Id = "Dash", Name = "Impulso", Icon = "💨", Cooldown = 6, Distance = 30, Desc = "Sales disparado hacia adelante" },
 	{ Id = "Bubble", Name = "Burbuja", Icon = "🛡️", Cooldown = 16, Shield = 45, Duration = 4, Desc = "Escudo que aguanta 45 de daño" },
 }

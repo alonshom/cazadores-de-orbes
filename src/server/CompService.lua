@@ -8,7 +8,10 @@
 	  justo para el modo. Al inicio cada uno elige: 1 ARMA competitiva, 1 OBJETO
 	  de apoyo y 2 MASCOTAS de su colección (cada mascota tiene un ROL:
 	  atacante, sanadora, guardiana o veloz; las más raras ayudan un poco más).
-	• Rondas al mejor de 5. Quien llega a 0 de vida queda fuera de la ronda
+	• v25 (estilo shooter de arena): 4 casillas → 1 principal, 2 secundaria, 3 cuerpo a cuerpo y
+	  Q utilidad. Armas de fuego con cargador, recarga (R), disparo instantáneo y TIRO A LA CABEZA,
+	  lanzapetardos (salto cohete), deslizarse (C), salto deslizado, primera o tercera persona (V).
+	• Gana la partida el primero en ganar 5 rondas. Quien llega a 0 de vida queda fuera de la ronda
 	  (mira desde el balcón). Gana la ronda el equipo que queda en pie.
 	• Todos tienen 100 de vida y la misma velocidad: gana la estrategia.
 	Todo se decide en el SERVIDOR (el cliente solo dice "usé mi arma hacia aquí").
@@ -135,7 +138,7 @@ local function buildLobby()
 	billboard(sign, "🏆 MODO COMPETITIVO\nPárate en un círculo para jugar", rgb(255, 220, 90), UDim2.fromScale(30, 7), Vector3.zero, 260)
 	lobby = { folder = f, pads = {} }
 	for i, mode in ipairs(C.Modes) do
-		local a = math.rad(-135 + (i - 1) * 90)
+		local a = math.rad(-135 + (i - 1) * (360 / #C.Modes))
 		local pos = O + Vector3.new(math.cos(a) * 28, 0, math.sin(a) * 28)
 		local disc = cyl({ Name = "Circulo_" .. mode.Id, Color = mode.Color, Material = M.SmoothPlastic, CanCollide = false, Parent = f },
 			pos + Vector3.new(0, 0.1, 0), C.PadRadius, 0.2)
@@ -261,13 +264,39 @@ local function prepareBody(f)
 	return true
 end
 
-local function giveWeapon(f)
+local function sendAmmo(f, w)
+	w = w or (f.loadout and f.loadout.weapon)
+	if not f.player or not w then
+		return
+	end
+	if not w.Mag then
+		Deps.Effect(f.player, "CompAmmo", w.Id, nil)
+		return
+	end
+	local reloading = f.reloadId == w.Id and math.max(0, (f.reloadUntil or 0) - now()) or 0
+	Deps.Effect(f.player, "CompAmmo", w.Id, math.floor((f.ammo[w.Id] or w.Mag) + 0.001), w.Mag, reloading,
+		w.Heat and now() < (f.overheatUntil or 0) or false)
+end
+
+-- Sacar un arma (teclas 1, 2, 3): tarda un poquito y cancela la recarga
+local function onEquip(f, w, tool)
 	if not f.loadout then
 		return
 	end
-	local backpack = f.player and f.player:FindFirstChildOfClass("Backpack")
-	removeTools(f.model, backpack)
-	local w = f.loadout.weapon
+	f.loadout.weapon = w
+	f.tool = tool
+	f.reloadId = nil
+	f.cdWeapon = math.max(f.cdWeapon or 0, now() + (w.Equip or C.EquipTime or 0.3))
+	if w.Kind == "Melee" then
+		f.aiming = false
+	end
+	sendAmmo(f, w)
+	if f.player then
+		Deps.Effect(f.player, "CompEquip", w.Id)
+	end
+end
+
+local function buildCompTool(f, w, slot)
 	local skin
 	if f.player then
 		local data = Deps.DataService.Get(f.player)
@@ -279,14 +308,46 @@ local function giveWeapon(f)
 		Neon = w.Neon }, skin)
 	tool:SetAttribute("WeaponId", nil)
 	tool:SetAttribute("CompWeapon", w.Id)
+	tool:SetAttribute("CompSlot", slot)
+	tool:SetAttribute("CompStyle", w.Style)
 	tool.ToolTip = w.Icon .. " " .. w.Name
 	tool.CanBeDropped = false
-	f.tool = tool
-	if f.player then
-		tool.Parent = backpack
-	else
-		tool.Parent = f.model
+	return tool
+end
+
+local function giveWeapon(f)
+	if not f.loadout then
+		return
 	end
+	local backpack = f.player and f.player:FindFirstChildOfClass("Backpack")
+	removeTools(f.model, backpack)
+	f.ammo = f.ammo or {}
+	if f.player and f.loadout.slots then
+		-- 3 armas en la barra: 1 principal, 2 secundaria, 3 cuerpo a cuerpo
+		f.tools = {}
+		for _, slot in ipairs(Config.CompSlots) do
+			local w = f.loadout.slots[slot]
+			if w then
+				local tool = buildCompTool(f, w, slot)
+				f.tools[slot] = tool
+				tool.Equipped:Connect(function()
+					onEquip(f, w, tool)
+				end)
+				tool.Parent = backpack
+			end
+		end
+		local first = f.tools.Primary or f.tools.Secondary or f.tools.Melee
+		f.loadout.weapon = f.loadout.slots.Primary or f.loadout.weapon
+		f.tool = first
+		if first and f.hum and f.hum.Health > 0 then
+			f.hum:EquipTool(first)
+		end
+		return
+	end
+	local w = f.loadout.weapon
+	local tool = buildCompTool(f, w, w.Slot)
+	f.tool = tool
+	tool.Parent = f.player and backpack or f.model
 	if f.hum and f.hum.Health > 0 then
 		f.hum:EquipTool(tool)
 	end
@@ -368,8 +429,14 @@ local function botLoadout()
 		table.insert(weapons, w.Id)
 	end
 	local items = { "Medkit", "Bomb", "Dash", "Bubble", "Wall" }
+	-- los bots usan más las armas de fuego (como los jugadores)
+	local pick = Config.CompWeaponById[weapons[math.random(#weapons)]]
+	if math.random() < 0.55 then
+		local guns = math.random() < 0.7 and Config.CompBySlot.Primary or Config.CompBySlot.Secondary
+		pick = guns[math.random(#guns)]
+	end
 	return {
-		weapon = Config.CompWeaponById[weapons[math.random(#weapons)]],
+		weapon = pick,
 		item = Config.CompItemById[items[math.random(#items)]],
 		pets = randomPets(C.PetSlots),
 	}
@@ -413,6 +480,7 @@ end
 -- Daño, curación y eliminación
 ---------------------------------------------------------------------------
 local eliminate -- (definida abajo)
+local startSlide -- (definida abajo)
 
 local function heal(f, amount, by)
 	if f.out or not f.hum then
@@ -494,9 +562,150 @@ local function damageWalls(match, pos, radius, amount)
 	end
 end
 
+local function fighterByPart(match, inst)
+	for _, o in ipairs(match.fighters) do
+		if o.model and inst:IsDescendantOf(o.model) then
+			return o
+		end
+	end
+	return nil
+end
+
+-- 💥 explosión (lanzapetardos y granada): daña en área y empuja; a ti solo te empuja (¡salto cohete!)
+local function explodeAt(match, pos, owner, amount, radius, selfKnock)
+	tellMatch(match, "Slam", pos - Vector3.new(0, 0.8, 0), rgb(255, 140, 40), radius)
+	tellMatch(match, "CompFx", "Boom", pos, radius)
+	make("Explosion", { Position = pos, BlastRadius = 0, BlastPressure = 0, DestroyJointRadiusPercent = 0, Parent = fxFolder })
+	for _, e in ipairs(enemiesOf(owner)) do
+		local d = (e.root.Position - pos).Magnitude
+		if d <= radius then
+			local dealt = damage(e, amount * (1 - 0.5 * d / radius), owner)
+			if dealt > 0 then
+				local away = e.root.Position - pos
+				knock(e, (away.Magnitude > 0.1 and away.Unit or Vector3.yAxis) * 45 + Vector3.new(0, 30, 0))
+				if owner.player then
+					Deps.Effect(owner.player, "Hit", e.root.Position, dealt)
+				end
+			end
+		end
+	end
+	if selfKnock and owner.root and not owner.out then
+		local away = owner.root.Position - pos
+		local d = away.Magnitude
+		if d <= radius * 0.8 then
+			local k = 1 - d / (radius * 0.8)
+			local dir = d > 0.1 and away.Unit or Vector3.yAxis
+			dir = (dir + Vector3.new(0, 1.2, 0)).Unit
+			knock(owner, dir * (C.RocketSelfKnock or 75) * (0.5 + 0.5 * k))
+			owner.slideUntil = 0
+		end
+	end
+	damageWalls(match, pos, radius, amount)
+end
+
 ---------------------------------------------------------------------------
 -- Armas
 ---------------------------------------------------------------------------
+local function eyeOf(f)
+	local head = f.model and f.model:FindFirstChild("Head")
+	return head and head.Position or (f.root.Position + Vector3.new(0, 1.5, 0))
+end
+
+-- 🔫 disparo instantáneo: el servidor traza la bala desde tu cabeza hacia donde apuntas
+local function fireGun(f, w, aim)
+	local match = f.match
+	local eye = eyeOf(f)
+	local target = typeof(aim) == "Vector3" and aim or (eye + f.root.CFrame.LookVector * 100)
+	local base = target - eye
+	if base.Magnitude < 0.5 then
+		base = f.root.CFrame.LookVector
+	end
+	base = base.Unit
+	local spreadDeg = w.Spread or 0
+	if f.aiming then
+		spreadDeg = w.AimSpread or spreadDeg * (C.AimSpread or 0.5)
+	end
+	if f.sprintActive or now() < (f.slideUntil or 0) then
+		spreadDeg *= 1.35
+	end
+	if f.hum.FloorMaterial == Enum.Material.Air then
+		spreadDeg *= 1.25
+	end
+	local spread = math.rad(spreadDeg)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
+	local exclude = { fxFolder, f.model }
+	for _, o in ipairs(match.fighters) do
+		if (o.out or o.left) and o.model then
+			table.insert(exclude, o.model)
+		end
+	end
+	params.FilterDescendantsInstances = exclude
+	local right = f.root.CFrame.RightVector
+	local muzzle = eye + base * 2.2 + right * 0.9 - Vector3.new(0, 0.7, 0)
+	local hits = {}
+	local ends = {}
+	for _ = 1, w.Pellets or 1 do
+		local dir = base
+		if spread > 0 then
+			dir = (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles((math.random() - 0.5) * spread * 2, (math.random() - 0.5) * spread * 2, 0)).LookVector
+		end
+		local res = workspace:Raycast(eye, dir * w.Range, params)
+		local endPos = res and res.Position or (eye + dir * w.Range)
+		table.insert(ends, endPos)
+		if res then
+			local victim = fighterByPart(match, res.Instance)
+			if victim and victim.team ~= f.team and not victim.out then
+				local dist = (res.Position - eye).Magnitude
+				local amount = w.Damage
+				if w.Falloff and dist > w.Falloff then
+					amount *= 1 - 0.4 * math.clamp((dist - w.Falloff) / math.max(1, w.Range - w.Falloff), 0, 1)
+				end
+				local head = res.Instance.Name == "Head"
+				if head then
+					amount *= w.Headshot or C.HeadshotMult or 1.5
+				end
+				local h = hits[victim] or { amount = 0, head = false }
+				h.amount += amount
+				h.head = h.head or head
+				hits[victim] = h
+			elseif match.walls[res.Instance] then
+				damageWalls(match, res.Position, 1, w.Damage)
+			end
+		end
+	end
+	tellMatch(match, "CompFx", "Tracers", muzzle, ends, w.Color, f.model)
+	for victim, h in pairs(hits) do
+		local dealt = damage(victim, h.amount, f, h.head and { color = rgb(255, 220, 60) } or nil)
+		if dealt > 0 then
+			if w.Pellets then
+				knock(victim, base * 22 + Vector3.new(0, 6, 0))
+			end
+			if h.head then
+				floatAt(match, victim.root.Position + Vector3.new(0, 5.5, 0), "🎯 ¡A LA CABEZA!", rgb(255, 220, 60))
+			end
+			if f.player then
+				Deps.Effect(f.player, "Hit", victim.root.Position, dealt, h.head)
+			end
+		end
+	end
+end
+
+local function startReload(f)
+	local w = f.loadout and f.loadout.weapon
+	if not w or not w.Mag or w.Heat or f.reloadId == w.Id or f.out then
+		return
+	end
+	if (f.ammo[w.Id] or w.Mag) >= w.Mag then
+		return
+	end
+	f.reloadId = w.Id
+	f.reloadUntil = now() + w.Reload
+	tellMatch(f.match, "CompAnim", f.model, "Reload")
+	sendAmmo(f, w)
+end
+
 local function aimDir(f, aim)
 	local from = f.root.Position
 	local d
@@ -580,8 +789,8 @@ local function shoot(f, w, aim)
 		base = f.root.CFrame.LookVector
 	end
 	base = base.Unit
-	-- no apuntar demasiado hacia arriba o abajo
-	if math.abs(base.Y) > 0.5 then
+	-- no apuntar demasiado hacia arriba o abajo (el lanzapetardos sí: ¡salto cohete!)
+	if math.abs(base.Y) > 0.5 and w.Kind ~= "Rocket" then
 		base = (flat(base).Unit * 0.87 + Vector3.new(0, math.sign(base.Y) * 0.5, 0)).Unit
 	end
 	local aimed = f.aiming == true
@@ -597,6 +806,8 @@ local function shoot(f, w, aim)
 			color, size, mat, shape = rgb(150, 100, 60), Vector3.new(0.25, 0.25, 2.4), M.Wood, Enum.PartType.Block
 		elseif w.Id == "Blaster" then
 			size, shape = Vector3.new(0.3, 0.3, 2.6), Enum.PartType.Block
+		elseif w.Kind == "Rocket" then
+			color, size, mat, shape = rgb(255, 220, 70), Vector3.new(0.7, 0.7, 1.8), M.Neon, Enum.PartType.Block
 		elseif w.Pellets then
 			color, size, shape = CONFETTI[(n - 1) % #CONFETTI + 1], Vector3.new(0.5, 0.5, 0.5), Enum.PartType.Block
 		end
@@ -688,6 +899,7 @@ end
 local function stepProjectiles(match, dt)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
 	for i = #match.projectiles, 1, -1 do
 		local pr = match.projectiles[i]
 		local w = pr.w
@@ -730,6 +942,9 @@ local function stepProjectiles(match, dt)
 		if healAlly then
 			heal(healAlly, w.AllyHeal, pr.owner)
 			done = true
+		elseif hitF and w.Radius then
+			explodeAt(match, nextPos, pr.owner, w.Damage, w.Radius, w.RocketJump)
+			done = true
 		elseif hitF then
 			local amount = w.Damage
 			if w.FarBonus and pr.traveled > 50 then
@@ -768,14 +983,21 @@ local function stepProjectiles(match, dt)
 			params.FilterDescendantsInstances = exclude
 			local hit = workspace:Raycast(pr.pos, nextPos - pr.pos, params)
 			if hit then
-				if match.walls[hit.Instance] then
-					damageWalls(match, hit.Position, 1, w.Damage)
+				if w.Radius then
+					explodeAt(match, hit.Position + hit.Normal * 0.5, pr.owner, w.Damage, w.Radius, w.RocketJump)
+				else
+					if match.walls[hit.Instance] then
+						damageWalls(match, hit.Position, 1, w.Damage)
+					end
+					burst(hit.Position, w.Color, 6)
 				end
-				burst(hit.Position, w.Color, 6)
 				done = true
 			end
 		end
 		pr.traveled += step
+		if not done and w.Radius and pr.traveled > w.MaxRange then
+			explodeAt(match, nextPos, pr.owner, w.Damage, w.Radius, w.RocketJump)
+		end
 		if done or pr.traveled > w.MaxRange then
 			pr.part:Destroy()
 			table.remove(match.projectiles, i)
@@ -788,7 +1010,7 @@ end
 
 -- animación del brazo que ven todos (la hace el cliente)
 local ANIM_OF = { Sword = "Slash", Daggers = "Slash", Hammer = "Slam", Spear = "Thrust", Bow = "Draw", IceStaff = "Cast", LifeStaff = "Cast",
-	Blaster = "Shoot", Confetti = "Shoot", Boomerang = "Throw" }
+	Blaster = "Shoot", Confetti = "Shoot", Boomerang = "Throw", Fists = "Punch", SneakKnife = "Slash" }
 
 local function useWeapon(f, aim)
 	local w = f.loadout.weapon
@@ -796,10 +1018,57 @@ local function useWeapon(f, aim)
 	if t < (f.cdWeapon or 0) then
 		return false
 	end
-	f.cdWeapon = t + w.Cooldown * (f.bot and (C.BotCooldownMult or 1) or 1)
+	if f.player and f.loadout.slots and (not f.tool or f.tool.Parent ~= f.model) then
+		return false -- no tiene ningún arma en la mano
+	end
 	local match = f.match
-	tellMatch(match, "CompAnim", f.model, ANIM_OF[w.Id] or "Slash")
-	if w.Kind == "Projectile" then
+	if w.Mag then
+		if f.reloadId == w.Id then
+			return false
+		end
+		if w.Heat and t < (f.overheatUntil or 0) then
+			return false
+		end
+		if (f.ammo[w.Id] or w.Mag) < 1 then
+			startReload(f)
+			return false
+		end
+	end
+	f.cdWeapon = t + w.Cooldown * (f.bot and (C.BotCooldownMult or 1) or 0.85) -- (un poco de margen por el lag)
+	f.lastShot = t
+	tellMatch(match, "CompAnim", f.model, ANIM_OF[w.Id] or ((w.Kind == "Gun" or w.Kind == "Rocket") and "Shoot" or "Slash"))
+	if w.Kind == "Gun" or w.Kind == "Rocket" then
+		for n = 1, w.Burst or 1 do
+			task.delay((n - 1) * (w.BurstGap or 0.09), function()
+				if f.out or f.left or match.phase ~= "Fight" or not f.root or not f.root.Parent or f.loadout.weapon ~= w then
+					return
+				end
+				local a = f.ammo[w.Id] or w.Mag
+				if a < 1 then
+					return
+				end
+				f.ammo[w.Id] = a - 1
+				if w.Kind == "Rocket" then
+					shoot(f, w, aim)
+				else
+					fireGun(f, w, aim)
+				end
+				if w.Heat and f.ammo[w.Id] < 1 then
+					-- ¡se calentó! no dispara un ratito
+					f.overheatUntil = now() + 1.6
+					floatAt(match, f.root.Position + Vector3.new(0, 4.5, 0), "🔥 ¡Caliente!", rgb(255, 120, 60))
+				end
+				sendAmmo(f, w)
+				if f.ammo[w.Id] < 1 and not w.Heat then
+					task.delay(0.15, function()
+						if f.loadout.weapon == w then
+							startReload(f)
+						end
+					end)
+				end
+			end)
+		end
+	elseif w.Kind == "Projectile" then
 		for n = 1, w.Burst or 1 do
 			task.delay((n - 1) * (w.BurstGap or 0.09), function()
 				if f.out or f.left or match.phase ~= "Fight" or not f.root or not f.root.Parent then
@@ -930,19 +1199,58 @@ function ITEM.Bomb(f, it, aim)
 			return
 		end
 		local pos = ball.Parent and ball.Position or land
-		tellMatch(match, "Slam", pos - Vector3.new(0, 0.8, 0), rgb(255, 140, 40), it.Radius)
-		make("Explosion", { Position = pos, BlastRadius = 0, BlastPressure = 0, DestroyJointRadiusPercent = 0, Parent = fxFolder })
-		for _, e in ipairs(enemiesOf(f)) do
-			local d = (e.root.Position - pos).Magnitude
-			if d <= it.Radius then
-				local dealt = damage(e, it.Damage * (1 - 0.5 * d / it.Radius), f)
-				if dealt > 0 then
-					knock(e, flat(e.root.Position - pos).Unit * 60 + Vector3.new(0, 30, 0))
-				end
+		explodeAt(match, pos, f, it.Damage, it.Radius, it.SelfKnock)
+	end)
+	return true
+end
+
+function ITEM.JumpPad(f, it, aim)
+	local match = f.match
+	tellMatch(match, "CompAnim", f.model, "Slam")
+	local dir = aimDir(f, aim)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { fxFolder, f.model }
+	local from = f.root.Position + dir * 4 + Vector3.new(0, 2, 0)
+	local hit = workspace:Raycast(from, Vector3.new(0, -14, 0), params)
+	if not hit then
+		return false
+	end
+	local pos = hit.Position
+	local pad = part({ Name = "PlataformaSalto", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 6, 6),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(90, 230, 110), Material = M.Neon,
+		CanCollide = false, CanQuery = false, Parent = fxFolder })
+	part({ Name = "PlataformaBorde", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 7, 7),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.TeamColors[f.team], Material = M.SmoothPlastic,
+		CanCollide = false, CanQuery = false, Parent = pad })
+	table.insert(match.map.hazards, { jump = true, pos = pos, r = 3.6, launch = it.Launch, temp = pad, shape = "circle" })
+	tellMatch(match, "CompFx", "Pad", pos)
+	task.delay(it.Duration, function()
+		pad:Destroy()
+		for k, hz in ipairs(match.map.hazards) do
+			if hz.temp == pad then
+				table.remove(match.map.hazards, k)
+				break
 			end
 		end
-		damageWalls(match, pos, it.Radius, it.Damage)
 	end)
+	return true
+end
+function ITEM.Smoke(f, it, aim)
+	local match = f.match
+	tellMatch(match, "CompAnim", f.model, "Throw")
+	local from = f.root.Position
+	local target = typeof(aim) == "Vector3" and aim or (from + f.root.CFrame.LookVector * 25)
+	local off = flat(target - from)
+	if off.Magnitude > it.MaxRange then
+		off = off.Unit * it.MaxRange
+	end
+	local pos = Vector3.new(from.X + off.X, match.map.origin.Y + 1, from.Z + off.Z)
+	tellMatch(match, "CompFx", "Smoke", pos, it.Radius, it.Duration)
+	-- los bots no ven a través del humo
+	match.smokes = match.smokes or {}
+	local sm = { pos = pos, r = it.Radius, untilT = now() + it.Duration }
+	table.insert(match.smokes, sm)
 	return true
 end
 
@@ -1047,6 +1355,18 @@ local function lineOfSight(from, to, match)
 		end
 	end
 	params.FilterDescendantsInstances = exclude
+	-- 🌫️ el humo tapa la vista
+	if match.smokes then
+		local seg = to - from
+		for _, sm in ipairs(match.smokes) do
+			if now() < sm.untilT then
+				local t = math.clamp((sm.pos - from):Dot(seg) / math.max(seg:Dot(seg), 1e-6), 0, 1)
+				if ((from + seg * t) - sm.pos).Magnitude < sm.r then
+					return false
+				end
+			end
+		end
+	end
 	return workspace:Raycast(from, to - from, params) == nil
 end
 
@@ -1229,10 +1549,13 @@ local function stepBot(f)
 		if math.random() < 0.03 then
 			f.hum.Jump = true
 		end
-		local reach = w.MaxRange or w.Range
+		local reach = w.Kind == "Gun" and math.min(w.Range, (w.BotRange and w.BotRange[2] or 60) * 1.4) or (w.MaxRange or w.Range)
+		if w.Mag and (f.ammo[w.Id] or w.Mag) < 1 then
+			startReload(f)
+		end
 		if td <= reach * 0.8 and lineOfSight(me + Vector3.new(0, 1.5, 0), tp, match) then
 			-- apunta un poco adelantado si el objetivo se mueve
-			local lead = target.root.AssemblyLinearVelocity * (td / w.Speed) * 0.7
+			local lead = w.Speed and target.root.AssemblyLinearVelocity * (td / w.Speed) * 0.7 or Vector3.zero
 			useWeapon(f, tp + flat(lead) + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 3)
 		end
 	else
@@ -1355,10 +1678,20 @@ local function resetForRound(match)
 		wall:Destroy()
 	end
 	match.walls = {}
+	match.smokes = {}
+	for k = #match.map.hazards, 1, -1 do
+		local hz = match.map.hazards[k]
+		if hz.temp then
+			hz.temp:Destroy()
+			table.remove(match.map.hazards, k)
+		end
+	end
 	for _, o in ipairs(match.fighters) do
 		if not o.left then
 			o.out = false
 			o.cdWeapon, o.cdItem = 0, 0
+			o.ammo, o.reloadId, o.overheatUntil = {}, nil, 0
+			o.slideUntil, o.slideCdUntil = 0, 0
 			o.stamina, o.tired = 100, false
 			o.shield, o.slowUntil, o.stunUntil = 0, 0, 0
 			o.lastHitBy = nil
@@ -1375,6 +1708,7 @@ local function resetForRound(match)
 			placeAt(o, match.map.spawns[o.team][o.slot])
 			if o.player then
 				Deps.Effect(o.player, "CompCooldown", "Item", 0)
+				sendAmmo(o)
 			end
 		end
 	end
@@ -1391,8 +1725,9 @@ local function applyLoadout(f)
 		Comp.Pick(f.player, f.draft)
 	end
 	if not f.loadout and f.player then
-		-- no eligió nada: espada, botiquín y sus 2 mejores mascotas
-		Comp.Pick(f.player, { Weapon = "Sword", Item = "Medkit", Pets = f.defaultPets or {} })
+		-- no eligió nada: rifle, pistola, puños, botiquín y sus 2 mejores mascotas
+		local d = Config.CompDefaults
+		Comp.Pick(f.player, { Primary = d.Primary, Secondary = d.Secondary, Melee = d.Melee, Utility = d.Utility, Pets = f.defaultPets or {} })
 	end
 	if not f.loadout then
 		f.loadout = botLoadout()
@@ -1401,7 +1736,9 @@ local function applyLoadout(f)
 	giveWeapon(f)
 	if f.player then
 		f.player:SetAttribute("Pets", petsString(f.loadout))
-		Deps.Effect(f.player, "CompLoadout", f.loadout.weapon.Id, f.loadout.item.Id)
+		local sl = f.loadout.slots or {}
+		Deps.Effect(f.player, "CompLoadout", { Primary = sl.Primary and sl.Primary.Id, Secondary = sl.Secondary and sl.Secondary.Id,
+			Melee = sl.Melee and sl.Melee.Id, Utility = f.loadout.item.Id })
 	end
 end
 
@@ -1535,6 +1872,15 @@ local function speedFor(f)
 		return 0
 	end
 	local s = C.Speed + (f.petSpeed or 0)
+	local w = f.loadout and f.loadout.weapon
+	if w and w.Kind == "Melee" then
+		s += w.SpeedBonus or 1.5 -- con el arma cuerpo a cuerpo en la mano corres un poco más
+	end
+	if t < (f.slideUntil or 0) then
+		-- 🛝 deslizándote: rapidísimo al principio y se va frenando
+		local k = (f.slideUntil - t) / (C.SlideTime or 0.75)
+		return s * (1 + ((C.SlideBoost or 1.5) - 1) * k) * (C.SprintMult or 1)
+	end
 	if f.aiming then
 		s *= C.AimSpeedMult or 1
 	elseif f.sprintActive then
@@ -1568,6 +1914,32 @@ local function stepFighters(match, dt)
 					o.stamina = math.min(100, o.stamina + (C.StaminaRegen or 20) * dt)
 				end
 			end
+			-- recarga y armas que se enfrían
+			if o.reloadId and now() >= (o.reloadUntil or 0) then
+				local rw = Config.CompWeaponById[o.reloadId]
+				o.reloadId = nil
+				if rw then
+					o.ammo[rw.Id] = rw.Mag
+					sendAmmo(o, rw)
+				end
+			end
+			if o.loadout and o.ammo then
+				for _, hw in pairs(o.loadout.slots or { o.loadout.weapon }) do
+					if hw.Heat and now() - (o.lastShot or 0) > 0.3 then
+						local a = o.ammo[hw.Id] or hw.Mag
+						if a < hw.Mag then
+							o.ammo[hw.Id] = math.min(hw.Mag, a + hw.Heat * dt)
+							o.heatSentAt = o.heatSentAt or 0
+							if now() - o.heatSentAt > 0.25 or o.ammo[hw.Id] >= hw.Mag then
+								o.heatSentAt = now()
+								if o.loadout.weapon == hw then
+									sendAmmo(o, hw)
+								end
+							end
+						end
+					end
+				end
+			end
 			local ws = o.out and C.Speed or speedFor(o)
 			if math.abs(o.hum.WalkSpeed - ws) > 0.05 then
 				o.hum.WalkSpeed = ws
@@ -1580,11 +1952,11 @@ local function stepFighters(match, dt)
 					eliminate(o, o.lastHitBy)
 				else
 					for _, hz in ipairs(map.hazards) do
-						if hzIn(hz, pos) and pos.Y < map.origin.Y + 5.5 then
+						if hzIn(hz, pos) and pos.Y < (hz.temp and hz.pos.Y or map.origin.Y) + 5.5 and pos.Y > (hz.temp and hz.pos.Y - 3 or -math.huge) then
 							if hz.jump then
 								if now() > (o.padAt or 0) then
 									o.padAt = now() + 1
-									knock(o, Vector3.new(0, C.PadLaunch or 85, 0) + flat(o.hum.MoveDirection) * 35)
+									knock(o, Vector3.new(0, hz.launch or C.PadLaunch or 85, 0) + flat(o.hum.MoveDirection) * 35)
 									tellMatch(match, "CompFx", "Pad", hz.pos)
 								end
 							elseif hz.dps then
@@ -1953,11 +2325,16 @@ function Comp.Pick(player, choice)
 	if type(choice) ~= "table" then
 		return { ok = false, err = "Elección inválida" }
 	end
-	local w = type(choice.Weapon) == "string" and Config.CompWeaponById[choice.Weapon]
-	local it = type(choice.Item) == "string" and Config.CompItemById[choice.Item]
-	if not w or not it then
-		return { ok = false, err = "Elige un arma y un objeto" }
+	local slots = {}
+	for _, slot in ipairs(Config.CompSlots) do
+		local id = choice[slot]
+		local w = type(id) == "string" and Config.CompWeaponById[id]
+		if not w or w.Slot ~= slot then
+			w = Config.CompWeaponById[Config.CompDefaults[slot]]
+		end
+		slots[slot] = w
 	end
+	local it = type(choice.Utility) == "string" and Config.CompItemById[choice.Utility] or Config.CompItemById[Config.CompDefaults.Utility]
 	local data = Deps.DataService.Get(player)
 	local pets = {}
 	local used = {}
@@ -1976,8 +2353,32 @@ function Comp.Pick(player, choice)
 			end
 		end
 	end
-	f.loadout = { weapon = w, item = it, pets = pets }
+	f.loadout = { weapon = slots.Primary, slots = slots, item = it, pets = pets }
 	return { ok = true }
+end
+
+-- 🛝 deslizarse (mientras corres): sale rápido hacia donde caminas
+startSlide = function(f)
+	if f.out or f.match.phase ~= "Fight" or not f.hum or not f.root then
+		return
+	end
+	local t = now()
+	if t < (f.slideCdUntil or 0) or t < (f.stunUntil or 0) then
+		return
+	end
+	if f.hum.FloorMaterial == Enum.Material.Air then
+		return
+	end
+	local md = flat(f.hum.MoveDirection)
+	if md.Magnitude < 0.1 then
+		md = flat(f.root.CFrame.LookVector)
+	end
+	f.slideUntil = t + (C.SlideTime or 0.75)
+	f.slideCdUntil = t + (C.SlideCooldown or 1.1)
+	f.slideDir = md.Unit
+	f.aiming = false
+	knock(f, md.Unit * (C.SlideImpulse or 38))
+	tellMatch(f.match, "CompFx", "Slide", f.model, C.SlideTime or 0.75)
 end
 
 -- El cliente dice "usé mi arma/objeto apuntando aquí"
@@ -2051,12 +2452,30 @@ function Comp.Init(deps)
 		local base = Config.CompPortalPos()
 		local gy = Deps.World.GroundAt and Deps.World.GroundAt(base.X, base.Z) or 0
 		local f = make("Folder", { Name = "PortalCompetitivo", Parent = root })
-		portalPos = buildPortal(f, Vector3.new(base.X, gy, base.Z), "🏆 COMPETITIVO", rgb(255, 190, 60), "1v1 · 2v2 · 3v3 · 4v4")
+		portalPos = buildPortal(f, Vector3.new(base.X, gy, base.Z), "🏆 COMPETITIVO", rgb(255, 190, 60), "1v1 · 2v2 · 3v3 · 4v4 · 5v5")
 	end)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Comp")
 	remote.OnServerEvent:Connect(function(player, kind, slot, aim)
 		if kind == "Use" then
 			onUse(player, slot, aim)
+		elseif kind == "Reload" then
+			local f = fighterOf[player]
+			if f and f.loadout and not f.out and f.match.phase == "Fight" then
+				startReload(f)
+			end
+		elseif kind == "Slide" then
+			local f = fighterOf[player]
+			if f and f.loadout then
+				startSlide(f)
+			end
+		elseif kind == "SlideJump" then
+			local f = fighterOf[player]
+			if f and f.loadout and now() < (f.slideUntil or 0) then
+				-- salto deslizado: conserva la velocidad y sale disparado (y termina el deslizamiento)
+				f.slideUntil = 0
+				local dir = f.slideDir or flat(f.root.CFrame.LookVector).Unit
+				knock(f, dir * (C.SlideJumpBoost or 30))
+			end
 		elseif kind == "Sprint" or kind == "Aim" then
 			local f = fighterOf[player]
 			if f then
@@ -2070,7 +2489,8 @@ function Comp.Init(deps)
 			-- lo que el jugador tiene marcado en el panel (aunque no toque "¡Listo!")
 			local f = fighterOf[player]
 			if f and f.match.phase == "Pick" and type(slot) == "table" then
-				f.draft = { Weapon = slot.Weapon, Item = slot.Item, Pets = type(slot.Pets) == "table" and slot.Pets or {} }
+				f.draft = { Primary = slot.Primary, Secondary = slot.Secondary, Melee = slot.Melee, Utility = slot.Utility,
+					Pets = type(slot.Pets) == "table" and slot.Pets or {} }
 			end
 		end
 	end)

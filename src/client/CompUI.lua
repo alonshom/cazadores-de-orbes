@@ -12,9 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Util = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Util"))
+
+local Vista = require(script.Parent:WaitForChild("CompVista"))
 
 local CompUI = {}
 local player = Players.LocalPlayer
@@ -41,6 +44,16 @@ local staminaFill, sprintBtn, aimBtn, hintLabel
 local miraGui, mira
 local mouseHidden = false
 local baseFov = 70
+-- v25: 4 casillas, munición, cambiar de arma, deslizarse y cámara
+local myLoadout = {} -- { Primary = id, Secondary = id, Melee = id, Utility = id }
+local ammo = { id = nil, n = 0, mag = 0, reloadEnds = 0, reloadLen = 1, hot = false }
+local ammoFrame, ammoName, ammoText, ammoBarFill, ammoHint
+local slotBtns = {}
+local nextFireAt, autoHeld = 0, false
+local slideUntilC, slideCdC, baseHip = 0, 0, nil
+local camBtn, reloadBtn, slideBtn
+local amOut = false
+local SLOT_KEYS = { Primary = "1", Secondary = "2", Melee = "3" }
 
 local function new(class, props, children)
 	local inst = Instance.new(class)
@@ -199,7 +212,7 @@ local function build()
 		BackgroundColor3 = rgb(30, 28, 55), BackgroundTransparency = 0.15, Visible = false, Parent = gui }, { corner(16), stroke(3) })
 	label({ Size = UDim2.new(1, -150, 0, 40), Position = UDim2.fromOffset(12, 6), Text = "🏆 Lobby competitivo", TextColor3 = rgb(255, 215, 90),
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = lobbyBar })
-	queueLabel = label({ Size = UDim2.new(1, -150, 0, 34), Position = UDim2.fromOffset(12, 52), Text = "Párate en un círculo: 1v1, 2v2, 3v3 o 4v4",
+	queueLabel = label({ Size = UDim2.new(1, -150, 0, 34), Position = UDim2.fromOffset(12, 52), Text = "Párate en un círculo: 1v1, 2v2, 3v3, 4v4 o 5v5",
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = lobbyBar })
 	button({ Size = UDim2.fromOffset(124, 70), Position = UDim2.new(1, -134, 0, 13), Color = rgb(70, 190, 110), Text = "🏝️ Salir", Parent = lobbyBar }, function()
 		action("CompExit")
@@ -247,8 +260,9 @@ local function build()
 	label({ Size = UDim2.fromOffset(30, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Text = "⚡", StrokeThickness = 0,
 		Parent = bar })
 	-- ayuda de teclas (PC) o botones (celular)
-	hintLabel = label({ Size = UDim2.fromOffset(640, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12),
-		Text = "🖱️ Clic: atacar  ·  Clic derecho: APUNTAR  ·  Shift: CORRER  ·  Espacio: saltar  ·  Q: objeto", TextXAlignment = Enum.TextXAlignment.Left,
+	hintLabel = label({ Size = UDim2.fromOffset(900, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12),
+		Text = "🖱️ Clic: disparar · Clic der.: APUNTAR · R: recargar · 1-2-3: armas · Q: utilidad · Shift: correr · C: DESLIZAR · V: cámara · F: inspeccionar",
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = rgb(230, 230, 245), Parent = hud })
 	sprintBtn = new("TextButton", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -266, 1, -40),
 		BackgroundColor3 = rgb(70, 110, 70), Text = "", Visible = false, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(3) })
@@ -269,6 +283,49 @@ local function build()
 	new("Frame", { Name = "Punto", Size = UDim2.fromOffset(4, 4), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = mira }, { corner(2), new("UIStroke", { Thickness = 1, Color = Color3.new(0, 0, 0) }) })
 
+	-- 🔫 munición (abajo a la derecha)
+	ammoFrame = new("Frame", { Size = UDim2.fromOffset(230, 84), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -266, 1, -40),
+		BackgroundColor3 = rgb(25, 25, 45), BackgroundTransparency = 0.2, Visible = false, Parent = hud }, { corner(14), stroke(3) })
+	ammoName = label({ Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 4), Text = "", TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = rgb(255, 215, 90), Parent = ammoFrame })
+	ammoText = label({ Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 28), Text = "", TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = ammoFrame })
+	local ab = new("Frame", { Size = UDim2.new(1, -16, 0, 8), Position = UDim2.fromOffset(8, 68), BackgroundColor3 = rgb(15, 15, 25), Parent = ammoFrame },
+		{ corner(4) })
+	ammoBarFill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(255, 220, 80), Parent = ab }, { corner(4) })
+	ammoHint = label({ Size = UDim2.new(1, -16, 0, 22), Position = UDim2.fromOffset(8, 32), Text = "", TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = rgb(255, 140, 110), Parent = ammoFrame })
+	-- barra de casillas: 1 principal, 2 secundaria, 3 cuerpo a cuerpo (Q = utilidad, botón redondo)
+	local bar2 = new("Frame", { Size = UDim2.fromOffset(3 * 86 + 2 * 8, 80), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -142),
+		BackgroundTransparency = 1, Parent = hud }, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	for i, slot in ipairs(Config.CompSlots) do
+		local b = new("TextButton", { Size = UDim2.fromOffset(86, 80), BackgroundColor3 = rgb(40, 40, 70), BackgroundTransparency = 0.15, Text = "",
+			LayoutOrder = i, AutoButtonColor = true, Parent = bar2 }, { corner(14), stroke(3) })
+		local ic = label({ Name = "Icono", Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 4), Text = "?", StrokeThickness = 0, Parent = b })
+		label({ Name = "Tecla", Size = UDim2.fromOffset(24, 22), Position = UDim2.fromOffset(4, 2), Text = SLOT_KEYS[slot], TextColor3 = rgb(255, 230, 120),
+			Parent = b })
+		local nm = label({ Name = "Nombre", Size = UDim2.new(1, -6, 0, 26), Position = UDim2.fromOffset(3, 50), Text = "", TextScaled = true,
+			StrokeThickness = 1, Parent = b })
+		b.MouseButton1Click:Connect(function()
+			CompUI.EquipSlot(slot)
+		end)
+		slotBtns[slot] = { btn = b, icon = ic, name = nm }
+	end
+	-- botones de celular: recargar, deslizar y cámara
+	local function round(size, pos, text, color)
+		local b = new("TextButton", { Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(1, 1), Position = pos, BackgroundColor3 = color, Text = "",
+			Visible = false, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(3) })
+		label({ Size = UDim2.fromScale(0.8, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Text = text, StrokeThickness = 0,
+			Parent = b })
+		return b
+	end
+	reloadBtn = round(70, UDim2.new(1, -40, 1, -156), "🔄", rgb(70, 90, 140))
+	slideBtn = round(70, UDim2.new(1, -266, 1, -134), "🛝", rgb(120, 90, 50))
+	camBtn = new("TextButton", { Size = UDim2.fromOffset(120, 40), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 200),
+		BackgroundColor3 = rgb(40, 40, 70), Text = "🎥 3ª persona", Font = FONT, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Parent = hud },
+		{ corner(10), stroke(2) })
+
 	bigLabel = label({ Size = UDim2.fromOffset(700, 110), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.34), Text = "",
 		Visible = false, StrokeThickness = 4, Parent = gui })
 	new("UIScale", { Parent = bigLabel })
@@ -281,30 +338,31 @@ local function openPick(info)
 	if pickFrame then
 		pickFrame:Destroy()
 	end
-	local choice = { Weapon = "Sword", Item = "Medkit", Pets = {} }
+	local d = Config.CompDefaults
+	local choice = { Primary = d.Primary, Secondary = d.Secondary, Melee = d.Melee, Utility = d.Utility, Pets = {} }
 	for i = 1, math.min(info.Slots, #info.Pets) do
 		choice.Pets[i] = info.Pets[i].U
 	end
 	local ends = os.clock() + info.Time
-	pickFrame = new("Frame", { Size = UDim2.fromOffset(880, 560), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53),
+	pickFrame = new("Frame", { Size = UDim2.fromOffset(940, 690), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
 		BackgroundColor3 = rgb(28, 28, 50), Parent = gui }, { corner(20), stroke(4) })
-	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = C.TeamColors[info.Team], Parent = pickFrame }, { corner(20) })
+	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.TeamColors[info.Team], Parent = pickFrame }, { corner(20) })
 	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. "  ·  "
 		.. C.TeamNames[info.Team], TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
-	local timer = label({ Size = UDim2.fromOffset(120, 40), Position = UDim2.new(1, -130, 0, 8), Text = "⏱️ " .. info.Time, TextColor3 = rgb(255, 240, 150), Parent = head })
+	local timer = label({ Size = UDim2.fromOffset(120, 36), Position = UDim2.new(1, -130, 0, 7), Text = "⏱️ " .. info.Time, TextColor3 = rgb(255, 240, 150), Parent = head })
 
-	local cards = { Weapon = {}, Item = {}, Pet = {} }
+	local cards = { Primary = {}, Secondary = {}, Melee = {}, Utility = {}, Pet = {} }
 	local refresh
 	local function section(y, title)
-		label({ Size = UDim2.new(1, -30, 0, 28), Position = UDim2.fromOffset(16, y), Text = title, TextColor3 = rgb(255, 215, 90),
+		label({ Size = UDim2.new(1, -30, 0, 24), Position = UDim2.fromOffset(16, y), Text = title, TextColor3 = rgb(255, 215, 90),
 			TextXAlignment = Enum.TextXAlignment.Left, Parent = pickFrame })
 	end
 	local function card(parent, key, id, icon, name, desc, color, onClick, w)
-		local b = new("TextButton", { Size = UDim2.fromOffset(w or 136, 104), BackgroundColor3 = color or rgb(55, 60, 95), Text = "", AutoButtonColor = true,
-			Parent = parent }, { corner(14), stroke(3) })
-		label({ Size = UDim2.new(1, -8, 0, 38), Position = UDim2.fromOffset(4, 4), Text = icon, StrokeThickness = 0, Parent = b })
-		label({ Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 42), Text = name, Parent = b })
-		label({ Size = UDim2.new(1, -10, 0, 34), Position = UDim2.fromOffset(5, 66), Text = desc, TextColor3 = rgb(210, 210, 230), TextWrapped = true,
+		local b = new("TextButton", { Size = UDim2.fromOffset(w or 150, 88), BackgroundColor3 = color or rgb(55, 60, 95), Text = "", AutoButtonColor = true,
+			Parent = parent }, { corner(12), stroke(3) })
+		label({ Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 3), Text = icon, StrokeThickness = 0, Parent = b })
+		label({ Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 31), Text = name, Parent = b })
+		label({ Size = UDim2.new(1, -10, 0, 32), Position = UDim2.fromOffset(5, 52), Text = desc, TextColor3 = rgb(210, 210, 230), TextWrapped = true,
 			StrokeThickness = 1, Parent = b })
 		b.MouseButton1Click:Connect(function()
 			Effects.Play("Click")
@@ -320,22 +378,28 @@ local function openPick(info)
 			Parent = pickFrame }, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
 		return r
 	end
-	section(62, "1) Elige tu ARMA")
-	local wr = row(92, 112)
-	for _, w in ipairs(Config.CompWeapons) do
-		card(wr, "Weapon", w.Id, w.Icon, w.Name, w.Desc, nil, function()
-			choice.Weapon = w.Id
-		end)
+	local y = 54
+	for _, slot in ipairs(Config.CompSlots) do
+		section(y, Config.CompSlotNames[slot])
+		local r = row(y + 24, 96)
+		for _, w in ipairs(Config.CompBySlot[slot]) do
+			local extra = w.Mag and ("  ·  " .. (w.Heat and "🔥" or "🔫") .. w.Mag) or ""
+			card(r, slot, w.Id, w.Icon, w.Name, w.Desc .. extra, nil, function()
+				choice[slot] = w.Id
+			end)
+		end
+		y += 122
 	end
-	section(210, "2) Elige tu OBJETO de apoyo (tecla Q)")
-	local ir = row(240, 112)
+	section(y, Config.CompSlotNames.Utility)
+	local ir = row(y + 24, 96)
 	for _, it in ipairs(Config.CompItems) do
-		card(ir, "Item", it.Id, it.Icon, it.Name, it.Desc, nil, function()
-			choice.Item = it.Id
+		card(ir, "Utility", it.Id, it.Icon, it.Name, it.Desc, nil, function()
+			choice.Utility = it.Id
 		end, 160)
 	end
-	section(358, "3) Elige " .. info.Slots .. " MASCOTAS (cada una tiene un rol)")
-	local pr = row(388, 112)
+	y += 122
+	section(y, "🐾 " .. info.Slots .. " MASCOTAS (cada una tiene un rol)")
+	local pr = row(y + 24, 96)
 	if #info.Pets == 0 then
 		label({ Size = UDim2.fromOffset(500, 40), Text = "Aún no tienes mascotas: ¡abre huevos en las islas! 🥚", Parent = pr })
 	end
@@ -354,9 +418,9 @@ local function openPick(info)
 					end
 					table.insert(choice.Pets, pt.U)
 				end
-			end)
+			end, 136)
 	end
-	button({ Size = UDim2.fromOffset(260, 46), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Color = rgb(70, 200, 90),
+	button({ Size = UDim2.fromOffset(260, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Color = rgb(70, 200, 90),
 		Text = "✅ ¡LISTO!", Parent = pickFrame }, function()
 		local res = action("CompPick", choice)
 		if res and res.ok then
@@ -370,18 +434,17 @@ local function openPick(info)
 	end)
 	refresh = function()
 		remote:FireServer("Draft", choice) -- el servidor guarda lo marcado por si no tocas "¡Listo!"
-		for id, b in pairs(cards.Weapon) do
-			b:FindFirstChildOfClass("UIStroke").Color = id == choice.Weapon and rgb(255, 215, 60) or rgb(20, 20, 35)
-			b:FindFirstChildOfClass("UIStroke").Thickness = id == choice.Weapon and 5 or 3
-		end
-		for id, b in pairs(cards.Item) do
-			b:FindFirstChildOfClass("UIStroke").Color = id == choice.Item and rgb(255, 215, 60) or rgb(20, 20, 35)
-			b:FindFirstChildOfClass("UIStroke").Thickness = id == choice.Item and 5 or 3
-		end
-		for id, b in pairs(cards.Pet) do
-			local on = table.find(choice.Pets, id) ~= nil
-			b:FindFirstChildOfClass("UIStroke").Color = on and rgb(255, 215, 60) or rgb(20, 20, 35)
-			b:FindFirstChildOfClass("UIStroke").Thickness = on and 5 or 3
+		for key, list in pairs(cards) do
+			for id, b in pairs(list) do
+				local on
+				if key == "Pet" then
+					on = table.find(choice.Pets, id) ~= nil
+				else
+					on = choice[key] == id
+				end
+				b:FindFirstChildOfClass("UIStroke").Color = on and rgb(255, 215, 60) or rgb(20, 20, 35)
+				b:FindFirstChildOfClass("UIStroke").Thickness = on and 5 or 3
+			end
 		end
 	end
 	refresh()
@@ -409,7 +472,7 @@ end
 ---------------------------------------------------------------------------
 local function renderState(st)
 	scoreLabel.Text = "🔴 " .. st.Score[1] .. "  —  " .. st.Score[2] .. " 🔵"
-	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. " · al mejor de 5"
+	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. " · gana el primero en 5"
 	timeLabel.Text = st.Phase == "Fight" and ("⏱️ " .. st.Left) or (st.Phase == "Pick" and "Eligiendo…" or "")
 	for t = 1, 2 do
 		for _, ch in ipairs(teamCols[t]:GetChildren()) do
@@ -476,7 +539,7 @@ end
 local function aimPoint()
 	local cam = workspace.CurrentCamera
 	local ray
-	if aiming then
+	if aiming or Vista.IsFirstPerson() then
 		local vp = cam.ViewportSize
 		ray = cam:ViewportPointToRay(vp.X / 2, vp.Y / 2)
 	else
@@ -522,16 +585,128 @@ function CompUI.UseItem()
 	remote:FireServer("Use", "Item", aimPoint())
 end
 
+local function requestReload()
+	local w = myWeapon
+	if not inMatch or matchPhase ~= "Fight" or not w or not w.Mag or w.Heat then
+		return
+	end
+	if ammo.id == w.Id and (ammo.n >= ammo.mag or os.clock() < ammo.reloadEnds) then
+		return
+	end
+	remote:FireServer("Reload")
+end
+
+-- disparar / golpear (el servidor decide si de verdad salió la bala)
+local function fireOnce()
+	local w = myWeapon
+	if not inMatch or matchPhase ~= "Fight" or not w then
+		return
+	end
+	local t = os.clock()
+	if t < nextFireAt then
+		return
+	end
+	if w.Mag and ammo.id == w.Id then
+		if t < ammo.reloadEnds or ammo.hot then
+			return
+		end
+		if ammo.n < 1 then
+			requestReload()
+			return
+		end
+	end
+	nextFireAt = t + w.Cooldown * 0.97
+	remote:FireServer("Use", "Weapon", aimPoint())
+	if w.Mag and ammo.id == w.Id then
+		ammo.n = math.max(0, ammo.n - (w.Burst or 1)) -- (el servidor manda el número exacto)
+	end
+	if w.Kind == "Gun" or w.Kind == "Rocket" or w.Kind == "Projectile" then
+		Vista.Fire(w.Pellets and 1.3 or (w.Damage >= 35 and 1.4 or 0.55))
+		if Vista.IsFirstPerson() then
+			-- la mira sube un poquito con cada disparo
+			local cam = workspace.CurrentCamera
+			cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(w.Damage >= 35 and 1.6 or (w.Pellets and 1.8 or 0.45)), math.rad((math.random() - 0.5) * 0.4), 0)
+		end
+	end
+end
+
 local function hookTool(tool)
 	if tool:GetAttribute("CompWeapon") and not tool:GetAttribute("Hooked") then
 		tool:SetAttribute("Hooked", true)
 		tool.Activated:Connect(function()
-			remote:FireServer("Use", "Weapon", aimPoint())
+			local w = Config.CompWeaponById[tool:GetAttribute("CompWeapon")]
+			autoHeld = w ~= nil and w.Auto == true
+			fireOnce()
+		end)
+		tool.Deactivated:Connect(function()
+			autoHeld = false
+		end)
+		tool.Unequipped:Connect(function()
+			autoHeld = false
 		end)
 	end
 end
 
+-- cambiar de arma (teclas 1, 2, 3, rueda del mouse o botones)
+function CompUI.EquipSlot(slot)
+	if not inMatch or not myLoadout[slot] then
+		return
+	end
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local bp = player:FindFirstChildOfClass("Backpack")
+	if not hum or not bp then
+		return
+	end
+	local held = ch:FindFirstChildOfClass("Tool")
+	if held and held:GetAttribute("CompSlot") == slot then
+		return
+	end
+	for _, t in ipairs(bp:GetChildren()) do
+		if t:IsA("Tool") and t:GetAttribute("CompSlot") == slot then
+			hum:EquipTool(t)
+			Effects.Play("Click", 0.6)
+			return
+		end
+	end
+end
+
+local function cycleSlot(step)
+	local ch = player.Character
+	local held = ch and ch:FindFirstChildOfClass("Tool")
+	local cur = held and table.find(Config.CompSlots, held:GetAttribute("CompSlot")) or 1
+	for k = 1, 3 do
+		local slot = Config.CompSlots[(cur - 1 + step * k) % 3 + 1]
+		if myLoadout[slot] then
+			CompUI.EquipSlot(slot)
+			return
+		end
+	end
+end
+
+-- 🛝 deslizarse (mientras corres)
+local function trySlide()
+	if not inMatch or matchPhase ~= "Fight" then
+		return
+	end
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.FloorMaterial == Enum.Material.Air or hum.MoveDirection.Magnitude < 0.1 then
+		return
+	end
+	local t = os.clock()
+	if t < slideCdC then
+		return
+	end
+	slideUntilC = t + (C.SlideTime or 0.75)
+	slideCdC = t + (C.SlideCooldown or 1.1)
+	remote:FireServer("Slide")
+	Vista.Slide(C.SlideTime)
+	Effects.Play("Click", 0.4)
+end
+
 local function hookCharacter(char)
+	baseHip = nil
 	for _, ch in ipairs(char:GetChildren()) do
 		if ch:IsA("Tool") then
 			hookTool(ch)
@@ -582,7 +757,7 @@ local function startAim()
 	end
 	aiming = true
 	remote:FireServer("Aim", true)
-	hum.CameraOffset = Vector3.new(1.8, 0.4, 0)
+	hum.CameraOffset = Vista.IsFirstPerson() and Vector3.zero or Vector3.new(1.8, 0.4, 0)
 	hum.AutoRotate = false
 	if aimBtn then
 		aimBtn.BackgroundColor3 = rgb(220, 70, 70)
@@ -610,6 +785,8 @@ local ARM_KEYS = {
 	Cast = { { 0.09, 45, 0, 0, -0.3 }, { 0.26, 38, 0, 0, -0.3 }, { 0.42, 0, 0, 0, 0 } },
 	Shoot = { { 0.04, 16, 0, 0, 0.45 }, { 0.16, 0, 0, 0, 0 } },
 	Throw = { { 0.1, 85, 0, -20, 0.5 }, { 0.2, -30, 0, 10, -0.7 }, { 0.38, 0, 0, 0, 0 } },
+	Punch = { { 0.05, 10, 0, 0, 0.5 }, { 0.11, 0, 0, 0, -1.2 }, { 0.24, 0, 0, 0, 0 } },
+	Reload = { { 0.25, -30, 0, 25, 0.2 }, { 1.2, -30, 0, 25, 0.2 }, { 1.5, 0, 0, 0, 0 } },
 }
 local armBase = setmetatable({}, { __mode = "k" })
 local armToken = setmetatable({}, { __mode = "k" })
@@ -761,8 +938,81 @@ function FX.Dash(model)
 	end
 end
 
+-- 🔫 trazos de las balas
+function FX.Tracers(from, ends, color, model)
+	local me = model == player.Character
+	if me and Vista.IsFirstPerson() then
+		-- desde el arma que ves (no desde la cabeza)
+		local cam = workspace.CurrentCamera
+		from = (cam.CFrame * CFrame.new(0.9, -0.8, -3.2)).Position
+	end
+	for _, to in ipairs(ends) do
+		local d = to - from
+		local len = d.Magnitude
+		if len > 0.5 then
+			local p = fxPart({ Size = Vector3.new(0.09, 0.09, len), CFrame = CFrame.lookAt(from + d / 2, to), Color = color:Lerp(Color3.new(1, 1, 1), 0.4),
+				Material = Enum.Material.Neon, Transparency = 0.15 }, 0.12)
+			fade(p, 0.08)
+			local hit = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, Position = to, Color = color, Material = Enum.Material.Neon }, 0.15)
+			fade(hit, 0.12, { Size = Vector3.one * 1.2 })
+		end
+	end
+	local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, Position = from, Color = rgb(255, 230, 140), Material = Enum.Material.Neon }, 0.08)
+	fade(flash, 0.06)
+end
+-- 💥 explosión (lanzapetardos y granada)
+function FX.Boom(pos, radius)
+	local b = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Position = pos, Color = rgb(255, 170, 60), Material = Enum.Material.Neon,
+		Transparency = 0.1 }, 0.5)
+	fade(b, 0.4, { Size = Vector3.one * radius * 2 })
+	local cam = workspace.CurrentCamera
+	if (cam.CFrame.Position - pos).Magnitude < radius * 4 then
+		task.spawn(function()
+			for _ = 1, 6 do
+				cam.CFrame *= CFrame.Angles(math.rad(math.random(-10, 10) / 10), math.rad(math.random(-10, 10) / 10), 0)
+				RunService.RenderStepped:Wait()
+			end
+		end)
+	end
+end
+-- 🌫️ humo
+function FX.Smoke(pos, radius, duration)
+	local holder = fxPart({ Size = Vector3.one, Position = pos, Transparency = 1 }, duration + 3)
+	local e = new("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(rgb(225, 225, 235)),
+		Rate = 40, Lifetime = NumberRange.new(2.5, 3.5), Speed = NumberRange.new(radius * 0.6, radius * 0.9), SpreadAngle = Vector2.new(180, 25),
+		Drag = 2.5, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.5), NumberSequenceKeypoint.new(1, radius * 0.9) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.25), NumberSequenceKeypoint.new(1, 1) }),
+		Parent = holder })
+	e:Emit(50)
+	task.delay(duration, function()
+		e.Enabled = false
+	end)
+end
+-- 🛝 polvo al deslizarse
+function FX.Slide(model, len)
+	local r = typeof(model) == "Instance" and model:FindFirstChild("HumanoidRootPart")
+	if not r then
+		return
+	end
+	local a = new("Attachment", { Position = Vector3.new(0, -2.6, 0.5), Parent = r })
+	local e = new("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(rgb(230, 220, 200)), Rate = 50,
+		Lifetime = NumberRange.new(0.3, 0.6), Speed = NumberRange.new(2, 4), Size = NumberSequence.new(1.2, 2.4),
+		Transparency = NumberSequence.new(0.4, 1), Parent = a })
+	task.delay(len or 0.75, function()
+		e.Enabled = false
+		task.delay(0.7, function()
+			a:Destroy()
+		end)
+	end)
+end
+
 local function setMode()
 	compBtn.Visible = not inLobby and not inMatch
+	pcall(function()
+		-- en la partida usamos nuestra barra de armas (1, 2, 3)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not inMatch)
+	end)
+	Vista.SetActive(inMatch)
 	lobbyBar.Visible = inLobby and not inMatch
 	hud.Visible = inMatch
 	if not inMatch then
@@ -780,7 +1030,7 @@ function CompUI.Handle(kind, ...)
 		if inLobby then
 			inMatch = false
 			myItem = nil
-			queueLabel.Text = "Párate en un círculo: 1v1, 2v2, 3v3 o 4v4"
+			queueLabel.Text = "Párate en un círculo: 1v1, 2v2, 3v3, 4v4 o 5v5"
 		end
 		setMode()
 	elseif kind == "CompQueue" then
@@ -795,6 +1045,11 @@ function CompUI.Handle(kind, ...)
 	elseif kind == "CompAnim" then
 		local model, style = ...
 		playArm(model, style)
+		if model == player.Character then
+			if style == "Slash" or style == "Punch" or style == "Thrust" or style == "Slam" then
+				Vista.Swing(style)
+			end
+		end
 	elseif kind == "CompFx" then
 		local fxKind = ...
 		local fn = FX[fxKind]
@@ -802,15 +1057,50 @@ function CompUI.Handle(kind, ...)
 			fn(select(2, ...))
 		end
 	elseif kind == "CompLoadout" then
-		local weaponId, itemId = ...
-		myWeapon = Config.CompWeaponById[weaponId]
-		myItem = Config.CompItemById[itemId]
+		local lo = ...
+		myLoadout = type(lo) == "table" and lo or {}
+		myWeapon = Config.CompWeaponById[myLoadout.Primary or ""]
+		myItem = Config.CompItemById[myLoadout.Utility or ""]
+		for slot, sb in pairs(slotBtns) do
+			local w = Config.CompWeaponById[myLoadout[slot] or ""]
+			sb.icon.Text = w and w.Icon or "—"
+			sb.name.Text = w and w.Name or ""
+		end
 		itemIcon.Text = myItem and myItem.Icon or "?"
 		itemBtn.Visible = true
 		itemReadyAt, itemCooldown = 0, myItem and myItem.Cooldown or 1
 		if pickFrame then
 			pickFrame:Destroy()
 			pickFrame = nil
+		end
+	elseif kind == "CompEquip" then
+		local id = ...
+		myWeapon = Config.CompWeaponById[id]
+		nextFireAt = math.max(nextFireAt, os.clock() + (myWeapon and myWeapon.Equip or C.EquipTime or 0.3))
+		Vista.Equip()
+		if myWeapon and myWeapon.Kind == "Melee" then
+			stopAim()
+		end
+	elseif kind == "CompAmmo" then
+		local id, n, mag, reloading, hot = ...
+		if n == nil then
+			ammo.id = nil
+		else
+			local wasReloading = os.clock() < ammo.reloadEnds
+			ammo.id, ammo.n, ammo.mag, ammo.hot = id, n, mag, hot == true
+			if reloading and reloading > 0 then
+				ammo.reloadEnds = os.clock() + reloading
+				ammo.reloadLen = reloading
+				if not wasReloading then
+					Vista.Reload(reloading)
+					Effects.Play("Click", 0.5)
+				end
+			else
+				ammo.reloadEnds = 0
+				if wasReloading then
+					Vista.Reload(nil)
+				end
+			end
 		end
 	elseif kind == "CompState" then
 		local st = ...
@@ -821,6 +1111,7 @@ function CompUI.Handle(kind, ...)
 		renderState(...)
 	elseif kind == "CompRound" then
 		local round = ...
+		amOut = false
 		big("RONDA " .. round, Color3.new(1, 1, 1), 2.2)
 		Effects.Play("HatchShake")
 		-- cámara detrás del personaje, mirando hacia la arena (no dentro de la pared)
@@ -849,6 +1140,8 @@ function CompUI.Handle(kind, ...)
 		end
 	elseif kind == "CompOut" then
 		stopAim()
+		amOut = true
+		autoHeld = false
 		local by = ...
 		big(by and ("☠️ " .. by .. " te sacó") or "☠️ Quedaste fuera", rgb(255, 120, 120), 2.2)
 		task.delay(2.3, function()
@@ -887,8 +1180,21 @@ function CompUI.Init(client, effects)
 		if processed then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.Q then
+		local kc = input.KeyCode
+		if kc == Enum.KeyCode.Q then
 			CompUI.UseItem()
+		elseif inMatch and (kc == Enum.KeyCode.One or kc == Enum.KeyCode.Two or kc == Enum.KeyCode.Three) then
+			CompUI.EquipSlot(kc == Enum.KeyCode.One and "Primary" or (kc == Enum.KeyCode.Two and "Secondary" or "Melee"))
+		elseif inMatch and kc == Enum.KeyCode.R then
+			requestReload()
+		elseif inMatch and (kc == Enum.KeyCode.C or kc == Enum.KeyCode.LeftControl) then
+			trySlide()
+		elseif inMatch and kc == Enum.KeyCode.V then
+			local fp = Vista.Toggle()
+			camBtn.Text = fp and "🎥 1ª persona" or "🎥 3ª persona"
+			Effects.Toast(fp and "🎥 Primera persona (V para cambiar)" or "🎥 Tercera persona (V para cambiar)", "info")
+		elseif inMatch and kc == Enum.KeyCode.F then
+			Vista.Inspect()
 		elseif inMatch and (input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift) then
 			setSprint(true)
 		elseif inMatch and input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -905,6 +1211,28 @@ function CompUI.Init(client, effects)
 	sprintBtn.MouseButton1Click:Connect(function()
 		setSprint(not sprintHeld)
 	end)
+	reloadBtn.MouseButton1Click:Connect(requestReload)
+	slideBtn.MouseButton1Click:Connect(trySlide)
+	camBtn.MouseButton1Click:Connect(function()
+		local fp = Vista.Toggle()
+		camBtn.Text = fp and "🎥 1ª persona" or "🎥 3ª persona"
+	end)
+	-- rueda del mouse: cambiar de arma
+	UserInputService.InputChanged:Connect(function(input, processed)
+		if processed or not inMatch or input.UserInputType ~= Enum.UserInputType.MouseWheel then
+			return
+		end
+		if Vista.IsFirstPerson() or Vista.FirstPerson then
+			cycleSlot(input.Position.Z > 0 and -1 or 1)
+		end
+	end)
+	-- saltar mientras te deslizas = SALTO DESLIZADO (y cancela el deslizamiento)
+	UserInputService.JumpRequest:Connect(function()
+		if inMatch and os.clock() < slideUntilC then
+			slideUntilC = 0
+			remote:FireServer("SlideJump")
+		end
+	end)
 	aimBtn.MouseButton1Click:Connect(function()
 		if aiming then
 			stopAim()
@@ -918,6 +1246,59 @@ function CompUI.Init(client, effects)
 		local cam = workspace.CurrentCamera
 		local hum, root = myHum()
 		local fighting = inMatch and matchPhase == "Fight"
+		-- 🔫 disparo automático (mantener el clic)
+		if autoHeld and fighting then
+			fireOnce()
+		end
+		-- 🛝 al deslizarte el cuerpo baja
+		if hum and inMatch then
+			baseHip = baseHip or hum.HipHeight
+			local sliding = inMatch and os.clock() < slideUntilC
+			local goalHip = sliding and baseHip * 0.45 or baseHip
+			if math.abs(hum.HipHeight - goalHip) > 0.01 then
+				hum.HipHeight += (goalHip - hum.HipHeight) * math.min(1, dt * 18)
+			end
+		end
+		-- 🎥 brazos en primera persona
+		Vista.Step(dt, aiming, inMatch and (matchPhase == "Fight" or matchPhase == "Ready") and not amOut)
+		-- munición y casillas
+		if inMatch then
+			local ch = player.Character
+			local held = ch and ch:FindFirstChildOfClass("Tool")
+			local heldSlot = held and held:GetAttribute("CompSlot")
+			for slot, sb in pairs(slotBtns) do
+				local on = slot == heldSlot
+				sb.btn.BackgroundColor3 = on and rgb(90, 80, 30) or rgb(40, 40, 70)
+				sb.btn:FindFirstChildOfClass("UIStroke").Color = on and rgb(255, 215, 60) or rgb(20, 20, 35)
+			end
+			local w = myWeapon
+			ammoFrame.Visible = w ~= nil
+			if w then
+				ammoName.Text = w.Icon .. " " .. w.Name
+				local reloading = os.clock() < ammo.reloadEnds
+				if not w.Mag then
+					ammoText.Text = "∞"
+					ammoHint.Text = ""
+					ammoBarFill.Size = UDim2.fromScale(1, 1)
+					ammoBarFill.BackgroundColor3 = rgb(150, 220, 255)
+				elseif ammo.id ~= w.Id then
+					ammoText.Text = w.Mag .. " / " .. w.Mag
+					ammoHint.Text = ""
+				elseif reloading then
+					ammoText.Text = ""
+					ammoHint.Text = "🔄 Recargando…"
+					local k = 1 - (ammo.reloadEnds - os.clock()) / math.max(ammo.reloadLen, 0.01)
+					ammoBarFill.Size = UDim2.fromScale(math.clamp(k, 0, 1), 1)
+					ammoBarFill.BackgroundColor3 = rgb(120, 200, 255)
+				else
+					ammoText.Text = (w.Heat and "🔥 " or "") .. ammo.n .. " / " .. ammo.mag
+					ammoHint.Text = ammo.hot and "🔥 ¡Caliente!" or (ammo.n == 0 and "Pulsa R" or "")
+					ammoBarFill.Size = UDim2.fromScale(math.clamp(ammo.n / math.max(ammo.mag, 1), 0, 1), 1)
+					ammoBarFill.BackgroundColor3 = w.Heat and rgb(255, 120, 60):Lerp(rgb(255, 220, 80), ammo.n / math.max(ammo.mag, 1))
+						or (ammo.n <= ammo.mag * 0.25 and rgb(255, 110, 90) or rgb(255, 220, 80))
+				end
+			end
+		end
 		-- energía (misma cuenta que el servidor, solo para la barra)
 		if inMatch and hum then
 			local moving = hum.MoveDirection.Magnitude > 0.1
@@ -938,7 +1319,8 @@ function CompUI.Init(client, effects)
 			end
 			staminaFill.Size = UDim2.fromScale(stamina / 100, 1)
 			staminaFill.BackgroundColor3 = tired and rgb(255, 110, 90) or rgb(255, 220, 80)
-			local goalFov = aiming and 50 or (running and baseFov + 8 or baseFov)
+			local scope = aiming and myWeapon and myWeapon.Scope
+			local goalFov = scope or (aiming and 50 or (running and baseFov + 8 or baseFov))
 			cam.FieldOfView += (goalFov - cam.FieldOfView) * math.min(1, dt * 12)
 		elseif math.abs(cam.FieldOfView - baseFov) > 0.05 and not inMatch then
 			cam.FieldOfView += (baseFov - cam.FieldOfView) * math.min(1, dt * 12)
@@ -979,6 +1361,8 @@ function CompUI.Init(client, effects)
 		if hud.Visible then
 			sprintBtn.Visible = touch
 			aimBtn.Visible = touch and myWeapon ~= nil and myWeapon.Kind ~= "Melee"
+			reloadBtn.Visible = touch and myWeapon ~= nil and myWeapon.Mag ~= nil and not myWeapon.Heat
+			slideBtn.Visible = touch
 			hintLabel.Visible = not touch
 		end
 	end)

@@ -458,6 +458,66 @@ local function buildTool(def, skin)
 		end
 		cyl(3.05, 0.2, 1.35, Color3.fromRGB(255, 215, 80), MAT.Metal)
 		cyl(3.1, 0.06, 1.05, Color3.fromRGB(255, 240, 250), MAT.Neon)
+
+	-- 🔫 armas de fuego del competitivo (v25): todo de bloques, el cañón apunta hacia +Y
+	elseif def.Style == "Rifle" then
+		local DARK = Color3.fromRGB(50, 52, 62)
+		grip(-0.55, 0.2, 0.32, DARK, def.Color)
+		add({ Size = Vector3.new(0.5, 2.7, 0.75), Color = DARK, Material = MAT.SmoothPlastic }, CFrame.new(0, 1.3, -0.25))
+		add({ Size = Vector3.new(0.54, 1.6, 0.2), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 1.4, -0.68))
+		add({ Size = Vector3.new(0.4, 1.3, 0.6), Color = DARK:Lerp(def.Color, 0.25), Material = MAT.SmoothPlastic }, CFrame.new(0, -1.0, -0.3))
+		add({ Size = Vector3.new(0.36, 0.55, 0.95), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 1.0, 0.45) * CFrame.Angles(-0.2, 0, 0))
+		cyl(3.2, 1.3, 0.26, Color3.fromRGB(35, 35, 40), MAT.Metal)
+		add({ Size = Vector3.new(0.12, 0.3, 0.3), Color = def.Color, Material = MAT.Neon }, CFrame.new(0, 2.3, -0.75))
+	elseif def.Style == "Shotgun" then
+		local WOODY = Color3.fromRGB(130, 80, 45)
+		grip(-0.55, 0.2, 0.34, WOODY, LEATHER)
+		add({ Size = Vector3.new(0.6, 1.4, 0.8), Color = Color3.fromRGB(60, 60, 70), Material = MAT.Metal }, CFrame.new(0, 0.9, -0.25))
+		add({ Size = Vector3.new(0.5, 1.4, 0.65), Color = WOODY, Material = MAT.Wood }, CFrame.new(0, -1.1, -0.3))
+		for _, x in ipairs({ -0.17, 0.17 }) do
+			add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.6, 0.32, 0.32), Color = Color3.fromRGB(45, 45, 50), Material = MAT.Metal },
+				CFrame.new(x, 2.7, -0.35) * CFrame.Angles(0, 0, math.pi / 2))
+		end
+		add({ Size = Vector3.new(0.62, 1.1, 0.35), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 2.1, 0.05))
+	elseif def.Style == "Sniper" then
+		local DARK = Color3.fromRGB(40, 40, 55)
+		grip(-0.55, 0.2, 0.3, DARK, def.Color)
+		add({ Size = Vector3.new(0.48, 2.6, 0.7), Color = DARK, Material = MAT.SmoothPlastic }, CFrame.new(0, 1.2, -0.25))
+		add({ Size = Vector3.new(0.4, 1.7, 0.7), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, -1.2, -0.3))
+		cyl(3.9, 2.9, 0.22, Color3.fromRGB(30, 30, 35), MAT.Metal)
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 0.42, 0.42), Color = Color3.fromRGB(30, 30, 40), Material = MAT.Metal },
+			CFrame.new(0, 1.3, -0.95) * CFrame.Angles(0, 0, math.pi / 2))
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, 0.36, 0.36), Color = def.Color, Material = MAT.Glass, Transparency = 0.2 },
+			CFrame.new(0, 2.12, -0.95) * CFrame.Angles(0, 0, math.pi / 2))
+		for _, k in ipairs({ -1, 1 }) do
+			add({ Size = Vector3.new(0.1, 0.5, 0.1), Color = def.Color, Material = MAT.Neon }, CFrame.new(k * 0.18, 2.6, -0.05))
+		end
+	elseif def.Style == "Launcher" then
+		grip(-0.55, 0.2, 0.32, Color3.fromRGB(50, 50, 60), def.Color)
+		cyl(1.5, 3.6, 0.95, Color3.fromRGB(70, 110, 70), MAT.SmoothPlastic)
+		cyl(3.35, 0.25, 1.1, def.Color, MAT.SmoothPlastic)
+		cyl(-0.35, 0.25, 1.1, def.Color, MAT.SmoothPlastic)
+		cyl(3.46, 0.05, 0.75, Color3.fromRGB(25, 25, 25), MAT.SmoothPlastic)
+		add({ Size = Vector3.new(0.3, 0.7, 0.45), Color = Color3.fromRGB(40, 40, 45), Material = MAT.Metal }, CFrame.new(0, 1.6, -0.65))
+		-- petardo asomando
+		add({ Size = Vector3.new(0.4, 0.5, 0.4), Color = Color3.fromRGB(255, 220, 70), Material = MAT.Neon }, CFrame.new(0, 3.55, 0))
+	elseif def.Style == "Pistol" then
+		local DARK = Color3.fromRGB(55, 55, 70)
+		grip(-0.55, 0.15, 0.3, DARK, def.Color)
+		add({ Size = Vector3.new(0.42, 1.5, 0.6), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 0.85, -0.2))
+		add({ Size = Vector3.new(0.44, 1.3, 0.22), Color = DARK, Material = MAT.SmoothPlastic }, CFrame.new(0, 0.95, -0.55))
+		cyl(1.75, 0.35, 0.24, Color3.fromRGB(35, 35, 40), MAT.Metal)
+	elseif def.Style == "Revolver" then
+		grip(-0.55, 0.15, 0.32, Color3.fromRGB(120, 75, 40), GOLD)
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 0.7, 0.7), Color = Color3.fromRGB(150, 150, 160), Material = MAT.Metal },
+			CFrame.new(0, 0.6, -0.15) * CFrame.Angles(0, 0, math.pi / 2))
+		cyl(1.55, 1.6, 0.26, Color3.fromRGB(160, 160, 170), MAT.Metal)
+		add({ Size = Vector3.new(0.08, 0.3, 0.14), Color = def.Color, Material = MAT.Metal }, CFrame.new(0, 2.2, -0.2))
+		add({ Size = Vector3.new(0.4, 0.9, 0.35), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 0.35, -0.4))
+	elseif def.Style == "Fists" then
+		-- guante de bloque (la mano queda dentro)
+		add({ Size = Vector3.new(1.1, 1.1, 1.1), Color = def.Color, Material = MAT.SmoothPlastic }, CFrame.new(0, 0.2, 0))
+		add({ Size = Vector3.new(1.16, 0.3, 1.16), Color = Color3.fromRGB(230, 60, 60), Material = MAT.SmoothPlastic }, CFrame.new(0, -0.35, 0))
 	end
 
 	-- estela del golpe (se enciende solo al atacar)
@@ -465,7 +525,9 @@ local function buildTool(def, skin)
 		Hammer = Vector3.new(0, 3.5, 0), Scythe = Vector3.new(0, 3.2, -3.8), Khopesh = Vector3.new(0, 4.2, -1.0),
 		Spear = Vector3.new(0, 5.3, 0), Axe = Vector3.new(0, 3.1, 0), Staff = Vector3.new(0, 4.1, 0),
 		Greatsword = Vector3.new(0, 5.2, 0), Cane = Vector3.new(0, 3.6, -0.9), Bow = Vector3.new(0, 2.6, 0.6),
-		Boomerang = Vector3.new(0, 1.9, 0), Blaster = Vector3.new(0, 3.3, 0), Cannon = Vector3.new(0, 3.1, 0) })[def.Style] or Vector3.new(0, 3, 0)
+		Boomerang = Vector3.new(0, 1.9, 0), Blaster = Vector3.new(0, 3.3, 0), Cannon = Vector3.new(0, 3.1, 0),
+		Rifle = Vector3.new(0, 3.9, 0), Shotgun = Vector3.new(0, 4.0, -0.35), Sniper = Vector3.new(0, 5.35, 0), Launcher = Vector3.new(0, 3.5, 0),
+		Pistol = Vector3.new(0, 1.95, 0), Revolver = Vector3.new(0, 2.35, 0), Fists = Vector3.new(0, 0.8, 0) })[def.Style] or Vector3.new(0, 3, 0)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TrailBase"
 	a0.Position = Vector3.new(0, 1.2, 0)

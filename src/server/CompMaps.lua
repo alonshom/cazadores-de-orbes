@@ -373,8 +373,8 @@ function CompMaps.Build(slotIndex, def, mode, origin, parent)
 		local barrier = box("Barrera", Vector3.new(0.8, H - 2.5, CW - 6.8), Vector3.new(cx + face * (CD / 2 - 0.8), fy + (H - 2.5) / 2, cz), team,
 			M.ForceField, { Transparency = 0.2 })
 		map.barriers[side] = barrier
-		for k, z in ipairs({ -6, 6, -2, 2 }) do
-			local p = Vector3.new(cx - face * 2, fy + 3.5, cz + z)
+		for k, z in ipairs({ -6, 6, -2, 2, 0 }) do
+			local p = Vector3.new(cx - face * (k == 5 and 5 or 2), fy + 3.5, cz + z)
 			map.spawns[side][k] = CFrame.lookAt(p, p + Vector3.new(face, 0, 0))
 			local b = Vector3.new(cx, fy + H + 4, cz + z)
 			map.balcony[side][k] = CFrame.lookAt(b, Vector3.new(O.X, b.Y, b.Z))
