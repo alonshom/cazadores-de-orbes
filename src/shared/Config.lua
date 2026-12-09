@@ -770,6 +770,8 @@ Config.Comp = {
 		{ Id = "5v5", Name = "5 vs 5", Size = 5, Color = Color3.fromRGB(255, 90, 120), ArenaL = 204, ArenaW = 132 },
 		-- 🎲 ARSENAL: cada ronda TODOS reciben la misma arma principal y secundaria al azar
 		{ Id = "Arsenal", Name = "🎲 Arsenal 2v2", Size = 2, Arsenal = true, Color = Color3.fromRGB(255, 230, 80), ArenaL = 144, ArenaW = 96 },
+		-- 🪜 ESCALERA: cada baja te sube a la siguiente arma; quien hace una baja con la última, ¡gana la partida!
+		{ Id = "GunGame", Name = "🪜 Escalera 2v2", Size = 2, GunGame = true, Color = Color3.fromRGB(90, 230, 200), ArenaL = 144, ArenaW = 96 },
 	},
 	PadRadius = 7,
 	StartCountdown = 5, -- s parados en el círculo con el grupo completo
@@ -877,6 +879,9 @@ Config.CompWeapons = {
 	{ Id = "Confetti", Slot = "Secondary", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 7, Pellets = 6, Spread = 9, Cooldown = 1.0, Speed = 140,
 		MaxRange = 45, Style = "Cannon", Color = Color3.fromRGB(255, 120, 200), BotRange = { 5, 15 }, Desc = "Escopeta de confeti: ¡MUY fuerte de cerca!" },
 }
+-- 🪜 orden de armas del modo Escalera (la última es cuerpo a cuerpo)
+Config.CompLadder = { "BlockRifle", "TriRifle", "BrickShotgun", "Revolver", "CrystalSniper", "Firecracker", "SparkPistol", "TwinPistols",
+	"HopDaggers", "Fists" }
 Config.CompWeaponById = {}
 Config.CompSlots = { "Primary", "Secondary", "Melee" }
 Config.CompSlotNames = { Primary = "🔫 PRINCIPAL (tecla 1)", Secondary = "🔫 SECUNDARIA (tecla 2)", Melee = "⚔️ CUERPO A CUERPO (tecla 3)",

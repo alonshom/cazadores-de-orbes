@@ -1107,9 +1107,16 @@ local function useWeapon(f, aim)
 			Deps.Combat.SwingVisual(f.tool, { Style = w.Style })
 		end
 		if w.Lunge then
+			-- primero el impulso y el golpe un instante después (así el impulso te acerca y pega)
 			knock(f, aimDir(f, aim) * w.Lunge * 4.5 + Vector3.new(0, 6, 0))
+			task.delay(0.18, function()
+				if not f.out and not f.left and match.phase == "Fight" and f.root and f.root.Parent then
+					meleeHit(f, w, aim)
+				end
+			end)
+		else
+			meleeHit(f, w, aim)
 		end
-		meleeHit(f, w, aim)
 	end
 	return true
 end
@@ -1649,6 +1656,9 @@ eliminate = function(f, killer)
 	killer = killer or f.lastHitBy
 	if killer and killer ~= f then
 		killer.kills = (killer.kills or 0) + 1
+		if match.mode.GunGame and not killer.left then
+			killer.ladderUp = true -- (se le cambia el arma en el ciclo de la partida)
+		end
 		tellMatch(match, "CompFeed", killer.name, f.name, C.TeamColors[killer.team], C.TeamColors[f.team])
 	else
 		tellMatch(match, "CompFeed", nil, f.name, nil, C.TeamColors[f.team])
@@ -1691,7 +1701,14 @@ end
 -- 🎲 Arsenal: misma arma principal y secundaria para todos, distinta cada ronda
 local function arsenalRound(match)
 	local P, S = Config.CompBySlot.Primary, Config.CompBySlot.Secondary
-	local p, s = P[math.random(#P)], S[math.random(#S)]
+	local p, s
+	repeat
+		p = P[math.random(#P)]
+	until p ~= match.lastArsenalP or #P < 2
+	repeat
+		s = S[math.random(#S)]
+	until s ~= match.lastArsenalS or #S < 2
+	match.lastArsenalP, match.lastArsenalS = p, s
 	for _, o in ipairs(match.fighters) do
 		if not o.left and o.loadout then
 			if o.player then
@@ -1703,9 +1720,35 @@ local function arsenalRound(match)
 			end
 			giveWeapon(o)
 			sendLoadout(o)
+			-- por si el arma no quedó en la mano
+			task.delay(0.6, function()
+				if o.tool and o.tool.Parent and o.tool.Parent ~= o.model and o.hum and o.hum.Health > 0 and not o.out then
+					o.hum:EquipTool(o.tool)
+				end
+			end)
 		end
 	end
 	tellMatch(match, "CompArsenal", p.Icon .. " " .. p.Name .. "  +  " .. s.Icon .. " " .. s.Name)
+end
+
+-- 🪜 Escalera: pone el arma del nivel del luchador
+local function ladderWeapon(o)
+	local L = Config.CompLadder
+	o.ladder = math.clamp(o.ladder or 1, 1, #L)
+	local w = Config.CompWeaponById[L[o.ladder]]
+	if o.player then
+		o.loadout.slots = { Primary = w }
+	end
+	o.loadout.weapon = w
+	if o.ammo then
+		o.ammo[w.Id] = nil
+	end
+	o.reloadId = nil
+	giveWeapon(o)
+	sendLoadout(o)
+	if o.player then
+		Deps.Effect(o.player, "CompLadder", o.ladder, #L, w.Icon .. " " .. w.Name)
+	end
 end
 
 local function resetForRound(match)
@@ -2048,7 +2091,8 @@ local function runMatch(match)
 				o.defaultPets[i] = pets[i].U
 			end
 			Deps.Effect(o.player, "CompPick", { Time = C.PickTime, Map = match.map.def.Name, MapIcon = match.map.def.Icon, Mode = match.mode.Name,
-				Team = o.team, Pets = pets, Slots = C.PetSlots, Arsenal = match.mode.Arsenal })
+				Team = o.team, Pets = pets, Slots = C.PetSlots, Arsenal = match.mode.Arsenal,
+				GunGame = match.mode.GunGame })
 		end
 	end
 	sendState(match)
@@ -2070,6 +2114,10 @@ local function runMatch(match)
 	for _, o in ipairs(match.fighters) do
 		if not o.left then
 			applyLoadout(o)
+			if match.mode.GunGame then
+				o.ladder = 1
+				ladderWeapon(o)
+			end
 		end
 	end
 	-- 2) RONDAS
@@ -2103,6 +2151,22 @@ local function runMatch(match)
 			local dt = t - last
 			last = t
 			stepFighters(match, dt)
+			-- 🪜 Escalera: el que hizo una baja sube de arma (o gana si era la última)
+			if match.mode.GunGame then
+				for _, o in ipairs(match.fighters) do
+					if o.ladderUp then
+						o.ladderUp = nil
+						if o.ladder >= #Config.CompLadder then
+							tellMatch(match, "CompFeed", nil, "🪜 ¡" .. o.name .. " completó la escalera!", nil, C.TeamColors[o.team])
+							match.score[o.team] = math.max(match.score[o.team], C.RoundsToWin)
+							endMatch(match, o.team)
+							return
+						end
+						o.ladder += 1
+						ladderWeapon(o)
+					end
+				end
+			end
 			if t - lastState > 0.4 then
 				lastState = t
 				sendState(match)

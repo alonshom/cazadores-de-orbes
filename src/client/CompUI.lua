@@ -58,6 +58,7 @@ local scopeFrame, scopeLeft, scopeRight, scopeRing
 local ghostAt, ghosted = 0, false
 local voteFrame, voteBtns, voteAt = nil, {}, 0
 local airJumps = 0 -- doble salto (Dagas Saltarinas)
+local myLadder -- nivel en el modo Escalera ("3/10")
 local pendingArsenal -- aviso de armas del Arsenal (se muestra junto a "RONDA N")
 local hiddenGuis = nil -- otras pantallas ocultas mientras miras por la mira
 local SLOT_KEYS = { Primary = "1", Secondary = "2", Melee = "3" }
@@ -383,7 +384,8 @@ local function openPick(info)
 	pickFrame = new("Frame", { Size = UDim2.fromOffset(940, 700), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
 		BackgroundColor3 = rgb(28, 28, 50), Parent = gui }, { corner(20), stroke(4) })
 	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.TeamColors[info.Team], Parent = pickFrame }, { corner(20) })
-	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. (info.Arsenal and " (armas al azar cada ronda)" or "") .. "  ·  "
+	label({ Size = UDim2.new(1, -150, 1, -12), Position = UDim2.fromOffset(16, 6), Text = info.MapIcon .. " " .. info.Map .. "  ·  " .. info.Mode .. (info.Arsenal and " (armas al azar cada ronda)" or "")
+		.. (info.GunGame and " (cada baja = arma nueva)" or "") .. "  ·  "
 		.. C.TeamNames[info.Team], TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
 	local timer = label({ Size = UDim2.fromOffset(120, 36), Position = UDim2.new(1, -130, 0, 7), Text = "⏱️ " .. info.Time, TextColor3 = rgb(255, 240, 150), Parent = head })
 
@@ -508,7 +510,7 @@ end
 ---------------------------------------------------------------------------
 local function renderState(st)
 	scoreLabel.Text = "🔴 " .. st.Score[1] .. "  —  " .. st.Score[2] .. " 🔵"
-	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. " · gana el primero en 5"
+	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. (myLadder and ("  ·  🪜 " .. myLadder) or " · gana el primero en 5")
 	timeLabel.Text = st.Phase == "Fight" and ("⏱️ " .. st.Left) or (st.Phase == "Pick" and "Eligiendo…" or "")
 	for t = 1, 2 do
 		for _, ch in ipairs(teamCols[t]:GetChildren()) do
@@ -1086,9 +1088,17 @@ function CompUI.Handle(kind, ...)
 				vb.btn.BackgroundColor3 = on and rgb(90, 80, 30) or rgb(55, 60, 95)
 			end
 		end
+	elseif kind == "CompLadder" then
+		local lvl, total, name = ...
+		if lvl > 1 then
+			big("🪜 " .. lvl .. "/" .. total .. "  " .. name, rgb(90, 230, 200), 1.6)
+			Effects.Play("Upgrade", 1.2)
+		end
+		myLadder = lvl .. "/" .. total
 	elseif kind == "CompArsenal" then
 		pendingArsenal = ...
 	elseif kind == "CompPick" then
+		myLadder = nil
 		inMatch, inLobby = true, false
 		setMode()
 		itemBtn.Visible = false -- se muestra cuando llega el objeto elegido
@@ -1112,6 +1122,12 @@ function CompUI.Handle(kind, ...)
 	elseif kind == "CompLoadout" then
 		local lo = ...
 		myLoadout = type(lo) == "table" and lo or {}
+		task.delay(0.8, function()
+			local ch = player.Character
+			if inMatch and ch and not ch:FindFirstChildOfClass("Tool") then
+				CompUI.EquipSlot("Primary")
+			end
+		end)
 		myWeapon = Config.CompWeaponById[myLoadout.Primary or ""]
 		myItem = Config.CompItemById[myLoadout.Utility or ""]
 		for slot, sb in pairs(slotBtns) do
@@ -1167,7 +1183,6 @@ function CompUI.Handle(kind, ...)
 		amOut = false
 		if pendingArsenal then
 			big("RONDA " .. round .. "\n🎲 " .. pendingArsenal, rgb(255, 230, 80), 2.8)
-			Effects.Toast("🎲 Armas de esta ronda: " .. pendingArsenal, "info")
 			pendingArsenal = nil
 		else
 			big("RONDA " .. round, Color3.new(1, 1, 1), 2.2)
