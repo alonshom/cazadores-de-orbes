@@ -1261,6 +1261,9 @@ function CompUI.Init(client, effects)
 		local hum, root = myHum()
 		local fighting = inMatch and matchPhase == "Fight"
 		-- 🔫 disparo automático (mantener el clic)
+		if autoHeld and UserInputService.MouseEnabled and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+			autoHeld = false -- (por si el clic se soltó fuera del arma)
+		end
 		if autoHeld and fighting then
 			fireOnce()
 		end
@@ -1277,6 +1280,9 @@ function CompUI.Init(client, effects)
 		local scoped = aiming and myWeapon ~= nil and myWeapon.Scope ~= nil and inMatch and matchPhase == "Fight"
 		Vista.Step(dt, aiming, inMatch and (matchPhase == "Fight" or matchPhase == "Ready") and not amOut and not scoped)
 		scopeFrame.Visible = scoped
+		if inMatch then
+			hud.Visible = not scoped -- con la mira del francotirador solo se ve la mira
+		end
 		if scoped then
 			local vp = cam.ViewportSize
 			local r = vp.Y * 0.44
@@ -1297,6 +1303,12 @@ function CompUI.Init(client, effects)
 			end
 			if hum then
 				hum.DisplayDistanceType = inMatch and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
+			end
+			-- tu cartel (nombre, título, bajas) solo se oculta para ti
+			local head = player.Character and player.Character:FindFirstChild("Head")
+			local tag = head and head:FindFirstChild("PlayerTag")
+			if tag and tag:IsA("BillboardGui") then
+				tag.Enabled = not inMatch
 			end
 		end
 		-- munición y casillas

@@ -32,7 +32,7 @@ local slideUntil = 0
 local aimK = 0 -- 0 = cadera, 1 = apuntando
 
 -- tamaño del arma que ves (la copia se achica para que no tape la pantalla)
-local VM_SCALE = { gun = 0.55, melee = 0.62, Fists = 0.75 }
+local VM_SCALE = { gun = 0.4, melee = 0.55, Fists = 0.7, Pistol = 0.55, Revolver = 0.5 }
 local GUN_STYLES = { Rifle = true, Shotgun = true, Sniper = true, Launcher = true, Pistol = true, Revolver = true, Blaster = true, Cannon = true,
 	Bow = true, Staff = true }
 
@@ -104,8 +104,8 @@ local function buildVm(tool)
 	local skin, sleeve = armColor(), sleeveColor()
 	vm = {
 		model = model, parts = parts, handle = hCopy, tool = tool, style = st, scale = S,
-		rArm = arm("BrazoDerecho", sleeve, Vector3.new(0.5, 0.5, 2.2)), rHand = arm("ManoDerecha", skin, Vector3.new(0.55, 0.55, 0.5)),
-		lArm = arm("BrazoIzquierdo", sleeve, Vector3.new(0.5, 0.5, 2.2)), lHand = arm("ManoIzquierda", skin, Vector3.new(0.55, 0.55, 0.5)),
+		rArm = arm("BrazoDerecho", sleeve, Vector3.new(0.42, 0.42, 2.2)), rHand = arm("ManoDerecha", skin, Vector3.new(0.4, 0.4, 0.4)),
+		lArm = arm("BrazoIzquierdo", sleeve, Vector3.new(0.42, 0.42, 2.2)), lHand = arm("ManoIzquierda", skin, Vector3.new(0.4, 0.4, 0.4)),
 	}
 	model.Parent = workspace.CurrentCamera
 	equipT0 = os.clock()
@@ -118,7 +118,7 @@ local function placeArm(armPart, handPart, shoulder, hand)
 	if d.Magnitude < 0.05 then
 		d = Vector3.new(0, 0, -1)
 	end
-	local len = math.clamp(d.Magnitude, 0.5, 2.6)
+	local len = math.clamp(d.Magnitude, 0.5, 3.2)
 	local dir = d.Unit
 	local up = math.abs(dir.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
 	armPart.Size = Vector3.new(armPart.Size.X, armPart.Size.Y, len)
@@ -265,7 +265,7 @@ function Vista.Step(dt, aiming, show)
 	local bobAmt = grounded and math.clamp(speed / 18, 0, 1.3) * (1 - aimK * 0.85) or 0
 	-- posición base: a la derecha (cadera) o al centro (apuntando)
 	local pistol = style == "Pistol" or style == "Revolver"
-	local hip = pistol and CFrame.new(0.62, -0.62, -1.55) or (gun and CFrame.new(0.78, -0.78, -1.6) or CFrame.new(1.0, -0.95, -1.5))
+	local hip = pistol and CFrame.new(0.55, -0.48, -1.75) or (gun and CFrame.new(0.7, -0.62, -1.7) or CFrame.new(0.95, -0.9, -1.5))
 	-- apuntando: el arma va al centro pero un poco abajo (no tapa la mira)
 	local ads = CFrame.new(0, pistol and -0.5 or -0.6, -1.35)
 	local base = hip:Lerp(ads, aimK)
@@ -331,10 +331,11 @@ function Vista.Step(dt, aiming, show)
 	workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	-- brazos
 	local camCF = cam.CFrame
-	local rShoulder = (camCF * CFrame.new(1.4, -2.4, 0.6)).Position
-	local lShoulder = (camCF * CFrame.new(-1.3, -2.4, 0.6)).Position
+	-- hombros bien abajo: el brazo sube desde el borde de la pantalla y no tapa el arma
+	local rShoulder = (camCF * CFrame.new(1.2, -3.2, 0.4)).Position
+	local lShoulder = (camCF * CFrame.new(-1.1, -3.2, 0.4)).Position
 	local S = vm.scale or 1
-	local rHand = hcf.Position
+	local rHand = (hcf * CFrame.new(0, -0.35 * S, 0.15 * S)).Position
 	placeArm(vm.rArm, vm.rHand, rShoulder, rHand)
 	if gun then
 		local front = (hcf * CFrame.new(0, (pistol and 0.1 or 1.5) * S, (pistol and 0.25 or 0.2) * S)).Position
