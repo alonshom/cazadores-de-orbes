@@ -770,8 +770,8 @@ Config.Comp = {
 		{ Id = "5v5", Name = "5 vs 5", Size = 5, Color = Color3.fromRGB(255, 90, 120), ArenaL = 204, ArenaW = 132 },
 		-- 🎲 ARSENAL: cada ronda TODOS reciben la misma arma principal y secundaria al azar
 		{ Id = "Arsenal", Name = "🎲 Arsenal 2v2", Size = 2, Arsenal = true, Color = Color3.fromRGB(255, 230, 80), ArenaL = 144, ArenaW = 96 },
-		-- 🪜 ESCALERA: cada baja te sube a la siguiente arma; quien hace una baja con la última, ¡gana la partida!
-		{ Id = "GunGame", Name = "🪜 Escalera 2v2", Size = 2, GunGame = true, Color = Color3.fromRGB(90, 230, 200), ArenaL = 144, ArenaW = 96 },
+		-- 🎖️ ESCALERA: cada baja te sube a la siguiente arma; quien hace una baja con la última, ¡gana la partida!
+		{ Id = "GunGame", Name = "🎖️ Escalera 2v2", Size = 2, GunGame = true, Color = Color3.fromRGB(90, 230, 200), ArenaL = 144, ArenaW = 96 },
 	},
 	PadRadius = 7,
 	StartCountdown = 5, -- s parados en el círculo con el grupo completo
@@ -852,7 +852,7 @@ Config.CompWeapons = {
 	{ Id = "HopDaggers", Slot = "Secondary", Name = "Dagas Saltarinas", Icon = "🦘", Kind = "Melee", Damage = 15, Cooldown = 0.3, Range = 7,
 		DoubleJump = true, SpeedBonus = 3, Equip = 0.15, Style = "Khopesh", Color = Color3.fromRGB(80, 230, 200),
 		Desc = "Con ellas en la mano tienes ¡DOBLE SALTO!" },
-	{ Id = "MoonScythe", Slot = "Melee", Name = "Guadaña Lunar", Icon = "🌙", Kind = "Melee", Damage = 24, Cooldown = 0.8, Range = 10, AoE = true,
+	{ Id = "MoonScythe", Slot = "Melee", Name = "Guadaña Lunar", Icon = "🌙", Kind = "Melee", Damage = 24, Cooldown = 0.8, Range = 12.5, AoE = true,
 		Lunge = 22, Style = "Scythe", Color = Color3.fromRGB(170, 130, 255), Desc = "Golpe en área que te IMPULSA hacia adelante" },
 	{ Id = "BattleAxe", Slot = "Melee", Name = "Hacha de Batalla", Icon = "🪓", Kind = "Melee", Damage = 38, Cooldown = 1.15, Range = 8.5,
 		Knockback = 75, Style = "Axe", Color = Color3.fromRGB(200, 90, 60), Desc = "Lenta pero pega MUY fuerte y empuja lejos" },
@@ -879,7 +879,7 @@ Config.CompWeapons = {
 	{ Id = "Confetti", Slot = "Secondary", Name = "Cañón de Confeti", Icon = "🎉", Kind = "Projectile", Damage = 7, Pellets = 6, Spread = 9, Cooldown = 1.0, Speed = 140,
 		MaxRange = 45, Style = "Cannon", Color = Color3.fromRGB(255, 120, 200), BotRange = { 5, 15 }, Desc = "Escopeta de confeti: ¡MUY fuerte de cerca!" },
 }
--- 🪜 orden de armas del modo Escalera (la última es cuerpo a cuerpo)
+-- 🎖️ orden de armas del modo Escalera (la última es cuerpo a cuerpo)
 Config.CompLadder = { "BlockRifle", "TriRifle", "BrickShotgun", "Revolver", "CrystalSniper", "Firecracker", "SparkPistol", "TwinPistols",
 	"HopDaggers", "Fists" }
 Config.CompWeaponById = {}

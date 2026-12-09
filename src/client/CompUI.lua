@@ -510,7 +510,7 @@ end
 ---------------------------------------------------------------------------
 local function renderState(st)
 	scoreLabel.Text = "🔴 " .. st.Score[1] .. "  —  " .. st.Score[2] .. " 🔵"
-	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. (myLadder and ("  ·  🪜 " .. myLadder) or " · gana el primero en 5")
+	roundLabel.Text = "Ronda " .. math.max(1, st.Round) .. (myLadder and ("  ·  🎖️ Nivel " .. myLadder) or " · gana el primero en 5")
 	timeLabel.Text = st.Phase == "Fight" and ("⏱️ " .. st.Left) or (st.Phase == "Pick" and "Eligiendo…" or "")
 	for t = 1, 2 do
 		for _, ch in ipairs(teamCols[t]:GetChildren()) do
@@ -1091,7 +1091,7 @@ function CompUI.Handle(kind, ...)
 	elseif kind == "CompLadder" then
 		local lvl, total, name = ...
 		if lvl > 1 then
-			big("🪜 " .. lvl .. "/" .. total .. "  " .. name, rgb(90, 230, 200), 1.6)
+			big("🎖️ " .. lvl .. "/" .. total .. "  " .. name, rgb(90, 230, 200), 1.6)
 			Effects.Play("Upgrade", 1.2)
 		end
 		myLadder = lvl .. "/" .. total

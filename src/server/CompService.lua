@@ -1731,7 +1731,7 @@ local function arsenalRound(match)
 	tellMatch(match, "CompArsenal", p.Icon .. " " .. p.Name .. "  +  " .. s.Icon .. " " .. s.Name)
 end
 
--- 🪜 Escalera: pone el arma del nivel del luchador
+-- 🎖️ Escalera: pone el arma del nivel del luchador
 local function ladderWeapon(o)
 	local L = Config.CompLadder
 	o.ladder = math.clamp(o.ladder or 1, 1, #L)
@@ -2151,13 +2151,13 @@ local function runMatch(match)
 			local dt = t - last
 			last = t
 			stepFighters(match, dt)
-			-- 🪜 Escalera: el que hizo una baja sube de arma (o gana si era la última)
+			-- 🎖️ Escalera: el que hizo una baja sube de arma (o gana si era la última)
 			if match.mode.GunGame then
 				for _, o in ipairs(match.fighters) do
 					if o.ladderUp then
 						o.ladderUp = nil
 						if o.ladder >= #Config.CompLadder then
-							tellMatch(match, "CompFeed", nil, "🪜 ¡" .. o.name .. " completó la escalera!", nil, C.TeamColors[o.team])
+							tellMatch(match, "CompFeed", nil, "🎖️ ¡" .. o.name .. " completó la escalera!", nil, C.TeamColors[o.team])
 							match.score[o.team] = math.max(match.score[o.team], C.RoundsToWin)
 							endMatch(match, o.team)
 							return
@@ -2202,6 +2202,18 @@ local function runMatch(match)
 		tellMatch(match, "CompRoundEnd", winner, match.score)
 		sendState(match)
 		task.wait(3.5)
+		if match.mode.GunGame then
+			-- 🎖️ Escalera: las rondas NO terminan la partida; solo completar la escalera (tope: 30 rondas)
+			if match.round >= 30 then
+				local best = { 0, 0 }
+				for _, o in ipairs(match.fighters) do
+					best[o.team] = math.max(best[o.team], o.ladder or 1)
+				end
+				endMatch(match, best[1] > best[2] and 1 or (best[2] > best[1] and 2 or nil))
+				return
+			end
+			continue
+		end
 		if winner and match.score[winner] >= C.RoundsToWin then
 			endMatch(match, winner)
 			return
