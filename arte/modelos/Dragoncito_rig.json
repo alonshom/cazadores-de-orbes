@@ -1,0 +1,130 @@
+{
+ "Cuerpo": {
+  "pivot": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "parent": null
+ },
+ "Cuello": {
+  "pivot": [
+   0.0,
+   1.3,
+   -0.55
+  ],
+  "parent": "Cuerpo"
+ },
+ "Cabeza": {
+  "pivot": [
+   0.0,
+   1.78,
+   -0.95
+  ],
+  "parent": "Cuello"
+ },
+ "PataDI": {
+  "pivot": [
+   -0.38,
+   0.92,
+   -0.42
+  ],
+  "parent": "Cuerpo"
+ },
+ "PataDI2": {
+  "pivot": [
+   -0.4,
+   0.5,
+   -0.42
+  ],
+  "parent": "PataDI"
+ },
+ "PataDD": {
+  "pivot": [
+   0.38,
+   0.92,
+   -0.42
+  ],
+  "parent": "Cuerpo"
+ },
+ "PataDD2": {
+  "pivot": [
+   0.4,
+   0.5,
+   -0.42
+  ],
+  "parent": "PataDD"
+ },
+ "PataTI": {
+  "pivot": [
+   -0.38,
+   0.92,
+   0.5
+  ],
+  "parent": "Cuerpo"
+ },
+ "PataTI2": {
+  "pivot": [
+   -0.4,
+   0.5,
+   0.5
+  ],
+  "parent": "PataTI"
+ },
+ "PataTD": {
+  "pivot": [
+   0.38,
+   0.92,
+   0.5
+  ],
+  "parent": "Cuerpo"
+ },
+ "PataTD2": {
+  "pivot": [
+   0.4,
+   0.5,
+   0.5
+  ],
+  "parent": "PataTD"
+ },
+ "Cola1": {
+  "pivot": [
+   0.0,
+   1.05,
+   0.72
+  ],
+  "parent": "Cuerpo"
+ },
+ "Cola2": {
+  "pivot": [
+   0.0,
+   0.98,
+   1.27
+  ],
+  "parent": "Cola1"
+ },
+ "Cola3": {
+  "pivot": [
+   0.0,
+   0.95,
+   1.8
+  ],
+  "parent": "Cola2"
+ },
+ "AlaI": {
+  "pivot": [
+   -0.45,
+   1.4,
+   -0.2
+  ],
+  "parent": "Cuerpo"
+ },
+ "AlaD": {
+  "pivot": [
+   0.45,
+   1.4,
+   -0.2
+  ],
+  "parent": "Cuerpo"
+ }
+}
